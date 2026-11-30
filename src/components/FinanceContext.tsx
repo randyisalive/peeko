@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney } from '@/lib/finance/currency';
 import { fetchJson, invalidateAllFinanceQueries, queryKeys } from '@/lib/query/keys';
+import { flushOfflineQueue, getOfflineQueueCount } from '@/lib/offline/queue';
 
 export interface AppSettings {
   id: number;
@@ -19,6 +20,8 @@ export interface AppSettings {
   nineRouterReasoningModel: string;
   nineRouterVisionModel: string;
   lockEnabled: boolean;
+  onboardingCompleted?: boolean;
+  activeProfileId?: number;
   hasApiKey: boolean;
   maskedApiKey: string;
 }
@@ -48,6 +51,18 @@ interface FinanceContextValue {
   isQuickAddOpen: boolean;
   openQuickAdd: () => void;
   closeQuickAdd: () => void;
+  isCommandPaletteOpen: boolean;
+  openCommandPalette: () => void;
+  closeCommandPalette: () => void;
+  isOnboardingOpen: boolean;
+  openOnboarding: () => void;
+  closeOnboarding: () => void;
+  activeProfileId: number;
+  setActiveProfile: (profileId: number) => Promise<void>;
+  isOnline: boolean;
+  pendingOfflineCount: number;
+  refreshOfflineCount: () => Promise<void>;
+  syncOfflineQueue: () => Promise<number>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -63,6 +78,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
   const [dataVersion, setDataVersion] = useState(0);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
 
   const applyThemeClass = useCallback((pref: 'light' | 'dark' | 'system') => {
     if (typeof window === 'undefined') return;
@@ -107,7 +126,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const settings = settingsQuery.data?.settings ?? null;
 
-  // Sync local theme on initial mount & listen to OS theme changes
+  const refreshOfflineCount = useCallback(async () => {
+    const count = await getOfflineQueueCount();
+    setPendingOfflineCount(count);
+  }, []);
+
+  const bumpDataVersion = useCallback(() => {
+    setDataVersion((v) => v + 1);
+    void invalidateAllFinanceQueries(queryClient);
+  }, [queryClient]);
+
+  const syncOfflineQueue = useCallback(async () => {
+    const { syncedCount, remainingCount } = await flushOfflineQueue();
+    setPendingOfflineCount(remainingCount);
+    if (syncedCount > 0) {
+      bumpDataVersion();
+    }
+    return syncedCount;
+  }, [bumpDataVersion]);
+
   useEffect(() => {
     const isDarkNow = document.documentElement.classList.contains('dark');
     setResolvedTheme(isDarkNow ? 'dark' : 'light');
@@ -119,10 +156,31 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (pref === 'system') applyThemeClass('system');
     };
     media.addEventListener('change', onSystemChange);
-    return () => media.removeEventListener('change', onSystemChange);
-  }, [applyThemeClass]);
 
-  // Apply fetched settings theme if localStorage wasn't explicitly set yet
+    setIsOnline(navigator.onLine);
+    void syncOfflineQueue();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      void syncOfflineQueue();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      media.removeEventListener('change', onSystemChange);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [applyThemeClass, syncOfflineQueue]);
+
   useEffect(() => {
     if (!settings) return;
     const localPref = localStorage.getItem('finance_theme') as 'light' | 'dark' | 'system' | null;
@@ -162,6 +220,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [applyThemeClass, queryClient]
   );
 
+  const setActiveProfile = useCallback(
+    async (profileId: number) => {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeProfileId: profileId }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { settings: AppSettings };
+        queryClient.setQueryData(queryKeys.settings, json);
+        bumpDataVersion();
+      }
+    },
+    [queryClient, bumpDataVersion]
+  );
+
   const toggleTheme = useCallback(() => {
     const next = resolvedTheme === 'dark' ? 'light' : 'dark';
     void setThemePreference(next);
@@ -181,17 +255,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const currency = settings?.currency || 'USD';
+  const activeProfileId = settings?.activeProfileId ?? 1;
 
   const format = useCallback(
     (minor: number, opts?: { compact?: boolean; signed?: boolean }) =>
       formatMoney(minor, currency, opts),
     [currency]
   );
-
-  const bumpDataVersion = useCallback(() => {
-    setDataVersion((v) => v + 1);
-    void invalidateAllFinanceQueries(queryClient);
-  }, [queryClient]);
 
   const routerHealth: RouterHealth = routerHealthQuery.data ?? {
     checked: false,
@@ -219,6 +289,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         isQuickAddOpen,
         openQuickAdd: () => setIsQuickAddOpen(true),
         closeQuickAdd: () => setIsQuickAddOpen(false),
+        isCommandPaletteOpen,
+        openCommandPalette: () => setIsCommandPaletteOpen(true),
+        closeCommandPalette: () => setIsCommandPaletteOpen(false),
+        isOnboardingOpen,
+        openOnboarding: () => setIsOnboardingOpen(true),
+        closeOnboarding: () => setIsOnboardingOpen(false),
+        activeProfileId,
+        setActiveProfile,
+        isOnline,
+        pendingOfflineCount,
+        refreshOfflineCount,
+        syncOfflineQueue,
       }}
     >
       {children}

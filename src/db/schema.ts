@@ -1,4 +1,6 @@
-import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+import type { StoredStatementEntry } from '@/lib/finance/statement-review';
 
 export const settings = sqliteTable('settings', {
   id: integer('id').primaryKey(),
@@ -17,6 +19,8 @@ export const settings = sqliteTable('settings', {
   lockEnabled: integer('lock_enabled', { mode: 'boolean' }).notNull().default(false),
   lockHash: text('lock_hash').notNull().default(''),
   lockSecret: text('lock_secret').notNull().default(''),
+  onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }).notNull().default(false),
+  activeProfileId: integer('active_profile_id').notNull().default(1),
   updatedAt: text('updated_at').notNull(),
 });
 
@@ -31,9 +35,22 @@ export const accounts = sqliteTable('accounts', {
   paymentDueDay: integer('payment_due_day'),
   isLiquid: integer('is_liquid', { mode: 'boolean' }).notNull().default(true),
   institution: text('institution').notNull().default(''),
+  profileId: integer('profile_id').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const statementReviews = sqliteTable('statement_reviews', {
+  accountId: integer('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  month: text('month').notNull(),
+  currency: text('currency').notNull(),
+  startDate: text('start_date').notNull(),
+  endDate: text('end_date').notNull(),
+  openingBalance: integer('opening_balance').notNull(),
+  closingBalance: integer('closing_balance').notNull(),
+  statementRows: text('statement_rows', { mode: 'json' }).$type<StoredStatementEntry[]>().notNull().default([]),
+  completedAt: text('completed_at'),
+}, (table) => [primaryKey({ columns: [table.accountId, table.month] })]);
 
 export const categories = sqliteTable('categories', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -42,6 +59,7 @@ export const categories = sqliteTable('categories', {
   bucket: text('bucket').notNull(), // 'needs' | 'wants' | 'savings' | 'debt' | 'income'
   isFixed: integer('is_fixed', { mode: 'boolean' }).notNull().default(false),
   monthlyBudget: integer('monthly_budget').notNull().default(0),
+  rolloverEnabled: integer('rollover_enabled', { mode: 'boolean' }).notNull().default(false),
   color: text('color').notNull().default('#0ea5e9'),
   icon: text('icon').notNull().default('tag'),
 });
@@ -59,6 +77,7 @@ export const loans = sqliteTable('loans', {
   termMonths: integer('term_months').notNull().default(36),
   startDate: text('start_date').notNull(),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  profileId: integer('profile_id').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -72,6 +91,7 @@ export const savingsGoals = sqliteTable('savings_goals', {
   monthlyContribution: integer('monthly_contribution').notNull().default(0),
   category: text('category').notNull().default('sinking_fund'),
   priority: integer('priority').notNull().default(1),
+  profileId: integer('profile_id').notNull().default(1),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -83,6 +103,8 @@ export const recurringTransactions = sqliteTable('recurring_transactions', {
   type: text('type').notNull(),
   frequency: text('frequency').notNull().default('monthly'),
   dayOfMonth: integer('day_of_month').notNull().default(1),
+  dateRule: text('date_rule').notNull().default('fixed_day'), // 'fixed_day' | 'working_days_before_month_end' | 'last_day_of_month'
+  businessDayOffset: integer('business_day_offset').notNull().default(2),
   nextDueDate: text('next_due_date').notNull(),
   categoryId: integer('category_id').references(() => categories.id, { onDelete: 'set null' }),
   accountId: integer('account_id').references(() => accounts.id, { onDelete: 'set null' }),
@@ -106,6 +128,7 @@ export const transactions = sqliteTable('transactions', {
   loanId: integer('loan_id').references(() => loans.id, { onDelete: 'set null' }),
   goalId: integer('goal_id').references(() => savingsGoals.id, { onDelete: 'set null' }),
   recurringId: integer('recurring_id').references(() => recurringTransactions.id, { onDelete: 'set null' }),
+  profileId: integer('profile_id').notNull().default(1),
   createdAt: text('created_at').notNull(),
 });
 
@@ -154,6 +177,9 @@ export const netWorthSnapshots = sqliteTable('net_worth_snapshots', {
   totalAssets: integer('total_assets').notNull(),
   totalLiabilities: integer('total_liabilities').notNull(),
   netWorth: integer('net_worth').notNull(),
+  savingsRatePct: real('savings_rate_pct').notNull().default(0),
+  monthlyIncome: integer('monthly_income').notNull().default(0),
+  monthlyExpenses: integer('monthly_expenses').notNull().default(0),
   createdAt: text('created_at').notNull(),
 });
 
@@ -195,4 +221,40 @@ export const syncTargets = sqliteTable('sync_targets', {
   lastStatus: text('last_status').notNull().default('never'),
   lastError: text('last_error').notNull().default(''),
   createdAt: text('created_at').notNull(),
+});
+
+export const categorizationRules = sqliteTable('categorization_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  pattern: text('pattern').notNull(),
+  matchType: text('match_type').notNull().default('contains'), // 'contains' | 'starts_with' | 'exact'
+  txType: text('tx_type').notNull().default('any'), // 'any' | 'expense' | 'income'
+  categoryId: integer('category_id').references(() => categories.id, { onDelete: 'set null' }),
+  accountId: integer('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+  tags: text('tags').notNull().default('[]'),
+  priority: integer('priority').notNull().default(100),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+export const profiles = sqliteTable('profiles', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  color: text('color').notNull().default('#0ea5e9'),
+  icon: text('icon').notNull().default('user'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const ious = sqliteTable('ious', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  personName: text('person_name').notNull(),
+  direction: text('direction').notNull().default('owed_to_me'), // 'owed_to_me' | 'i_owe'
+  amount: integer('amount').notNull(),
+  settledAmount: integer('settled_amount').notNull().default(0),
+  description: text('description').notNull(),
+  dueDate: text('due_date'),
+  status: text('status').notNull().default('open'), // 'open' | 'partial' | 'settled'
+  transactionId: integer('transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
+  profileId: integer('profile_id').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
 });

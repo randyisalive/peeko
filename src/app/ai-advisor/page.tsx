@@ -20,6 +20,7 @@ import { useFinance } from '@/components/FinanceContext';
 import { AnimatedTabPanel, AnimatedTabs, MotionButton } from '@/components/MotionPrimitives';
 import { RadixCheckbox } from '@/components/form';
 import type { StructuredBreakdownResponse } from '@/lib/ai/prompts';
+import type { SanitizedFinancialSummary } from '@/lib/ai/summary-builder';
 import { toMinor } from '@/lib/finance/currency';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
@@ -64,16 +65,25 @@ interface ChatItem {
   content: string;
 }
 
-const STARTER_PROMPTS = [
-  'Can I afford a $1,500 purchase next month without hurting my goals?',
-  'How should I split my extra cash between my high-APR debt and emergency fund?',
-  'What 3 expenses should I trim first to save an extra $250/month?',
-  'How many months faster can I pay off my loans if I add $300/month?',
-];
+function renderChatContent(content: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const boldPattern = /\*\*(.+?)\*\*/gs;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = boldPattern.exec(content)) !== null) {
+    if (match.index > cursor) parts.push(content.slice(cursor, match.index));
+    parts.push(<strong key={`bold-${match.index}`} className="font-semibold">{match[1]}</strong>);
+    cursor = boldPattern.lastIndex;
+  }
+
+  if (cursor < content.length) parts.push(content.slice(cursor));
+  return parts;
+}
 
 export default function AiAdvisorPage() {
   const queryClient = useQueryClient();
-  const { month, settings, routerHealth, refreshRouterHealth, bumpDataVersion } = useFinance();
+  const { month, currency, settings, format, routerHealth, refreshRouterHealth, bumpDataVersion } = useFinance();
   const [tab, setTab] = useState<'breakdown' | 'chat' | 'reports' | 'usage'>('breakdown');
 
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -92,9 +102,9 @@ export default function AiAdvisorPage() {
   const [chatError, setChatError] = useState<string | null>(null);
 
   const { data: previewData } = useQuery({
-    queryKey: queryKeys.aiPayloadPreview(month),
+    queryKey: queryKeys.aiPayloadPreview(month, currency),
     queryFn: () =>
-      fetchJson<{ summary: unknown; estimatedTokens: number }>(
+      fetchJson<{ summary: SanitizedFinancialSummary; estimatedTokens: number }>(
         `/api/ai/payload-preview?month=${encodeURIComponent(month)}`
       ),
   });
@@ -112,6 +122,23 @@ export default function AiAdvisorPage() {
   const previewJson = JSON.stringify(previewData?.summary ?? {}, null, 2);
   const estimatedTokens = previewData?.estimatedTokens ?? 0;
   const savedReports = reportsData?.reports ?? [];
+  const monthlyIncome = previewData?.summary.cashFlow.projectedMonthlyIncome ?? 0;
+  const sampleAmount = (incomePct: number) => format(toMinor(Math.round((monthlyIncome * incomePct) / 100)));
+  const purchaseExample = monthlyIncome > 0 ? sampleAmount(10) : null;
+  const starterPrompts =
+    monthlyIncome > 0
+      ? [
+          `Can I afford a ${sampleAmount(10)} purchase next month without hurting my goals?`,
+          'How should I split my extra cash between my high-APR debt and emergency fund?',
+          `What 3 expenses should I trim first to free up about ${sampleAmount(5)} per month?`,
+          `How many months faster can I pay off my loans if I add ${sampleAmount(5)} per month?`,
+        ]
+      : [
+          'Can I afford a purchase next month without hurting my goals?',
+          'How should I split my extra cash between my high-APR debt and emergency fund?',
+          'What 3 expenses should I trim first to save more each month?',
+          'How can I pay off my loans faster?',
+        ];
 
   useEffect(() => {
     if (!selectedReport && savedReports.length > 0) {
@@ -574,7 +601,7 @@ export default function AiAdvisorPage() {
                     </p>
                   </div>
                   <div className="mx-auto grid max-w-2xl gap-2 sm:grid-cols-2">
-                    {STARTER_PROMPTS.map((p, idx) => (
+                    {starterPrompts.map((p, idx) => (
                       <MotionButton
                         key={idx}
                         type="button"
@@ -602,7 +629,9 @@ export default function AiAdvisorPage() {
                           : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
                       }`}
                     >
-                      {msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : '')}
+                      {msg.role === 'assistant'
+                        ? renderChatContent(msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : ''))
+                        : msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : '')}
                     </div>
                   </motion.div>
                 ))
@@ -624,7 +653,11 @@ export default function AiAdvisorPage() {
               <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5 pl-3.5 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800">
                 <input
                   type="text"
-                  placeholder='Ask e.g. "Can I afford a $500 trip?" or "How can I save more?"'
+                  placeholder={
+                    purchaseExample
+                      ? `Ask e.g. "Can I afford a ${purchaseExample} trip?" or "How can I save more?"`
+                      : 'Ask e.g. "Can I afford a trip?" or "How can I save more?"'
+                  }
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   disabled={streaming}

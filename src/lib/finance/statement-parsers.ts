@@ -1,4 +1,5 @@
 import { toMinor } from './currency';
+import { statementDateSchema } from './statement-review';
 
 export interface ParsedStatementRow {
   date: string; // YYYY-MM-DD
@@ -7,12 +8,12 @@ export interface ParsedStatementRow {
   type: 'income' | 'expense';
 }
 
-function normalizeOfxDate(raw: string): string {
+function normalizeOfxDate(raw: string, strict: boolean): string {
   const digits = raw.replace(/[^0-9]/g, '');
   if (digits.length >= 8) {
     return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
   }
-  return new Date().toISOString().slice(0, 10);
+  return strict ? '' : new Date().toISOString().slice(0, 10);
 }
 
 function extractOfxTag(block: string, tag: string): string {
@@ -24,7 +25,7 @@ function extractOfxTag(block: string, tag: string): string {
 /**
  * Parses SGML or XML OFX/QFX bank statement <STMTTRN> blocks.
  */
-export function parseOfx(text: string): ParsedStatementRow[] {
+export function parseOfx(text: string, options?: { strictDates?: boolean; useAmountSign?: boolean }): ParsedStatementRow[] {
   const blocks = text.split(/<STMTTRN>/i).slice(1);
   const results: ParsedStatementRow[] = [];
 
@@ -40,11 +41,15 @@ export function parseOfx(text: string): ParsedStatementRow[] {
     if (signedMinor === 0) continue;
 
     const isIncome =
-      signedMinor > 0 && trnType !== 'DEBIT' && trnType !== 'PAYMENT' && trnType !== 'FEE';
+      signedMinor > 0 && (options?.useAmountSign || !['DEBIT', 'PAYMENT', 'FEE'].includes(trnType));
     const description = [name, memo && memo !== name ? memo : ''].filter(Boolean).join(' — ');
 
+    const date = normalizeOfxDate(rawDate, options?.strictDates ?? false);
+    if (options?.strictDates && !statementDateSchema.safeParse(date).success) {
+      throw new Error('The OFX file contains a missing or invalid posting date.');
+    }
     results.push({
-      date: normalizeOfxDate(rawDate),
+      date,
       description: description || 'OFX Transaction',
       amount: Math.abs(signedMinor),
       type: isIncome ? 'income' : 'expense',
@@ -54,7 +59,7 @@ export function parseOfx(text: string): ParsedStatementRow[] {
   return results;
 }
 
-function normalizeQifDate(raw: string): string {
+function normalizeQifDate(raw: string, strict: boolean): string {
   const trimmed = raw.trim().replace(/'/g, '/');
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
 
@@ -76,6 +81,7 @@ function normalizeQifDate(raw: string): string {
     return `${p3}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 
+  if (strict) return '';
   const dt = new Date(trimmed);
   return Number.isNaN(dt.getTime())
     ? new Date().toISOString().slice(0, 10)
@@ -85,7 +91,7 @@ function normalizeQifDate(raw: string): string {
 /**
  * Parses Quicken Interchange Format (QIF) records separated by '^'.
  */
-export function parseQif(text: string): ParsedStatementRow[] {
+export function parseQif(text: string, options?: { strictDates?: boolean }): ParsedStatementRow[] {
   const lines = text.split(/\r?\n/);
   const results: ParsedStatementRow[] = [];
 
@@ -98,8 +104,14 @@ export function parseQif(text: string): ParsedStatementRow[] {
     const signedMinor = toMinor(amountStr);
     if (signedMinor !== 0) {
       const desc = [payee, memo && memo !== payee ? memo : ''].filter(Boolean).join(' — ');
+      const normalizedDate = date
+        ? normalizeQifDate(date, options?.strictDates ?? false)
+        : options?.strictDates ? '' : new Date().toISOString().slice(0, 10);
+      if (options?.strictDates && !statementDateSchema.safeParse(normalizedDate).success) {
+        throw new Error('The QIF file contains a missing or invalid posting date.');
+      }
       results.push({
-        date: date ? normalizeQifDate(date) : new Date().toISOString().slice(0, 10),
+        date: normalizedDate,
         description: desc || 'QIF Transaction',
         amount: Math.abs(signedMinor),
         type: signedMinor > 0 ? 'income' : 'expense',

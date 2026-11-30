@@ -9,6 +9,7 @@ const patchSchema = z.object({
   bucket: z.enum(['needs', 'wants', 'savings', 'debt', 'income']).optional(),
   isFixed: z.boolean().optional(),
   monthlyBudget: z.number().int().min(0).optional(),
+  rolloverEnabled: z.boolean().optional(),
   color: z.string().optional(),
 });
 

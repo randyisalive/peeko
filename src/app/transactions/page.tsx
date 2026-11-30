@@ -12,6 +12,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
+import { StatementReview } from '@/components/StatementReview';
 import { useFinance } from '@/components/FinanceContext';
 import { EditableTransaction, TransactionModal } from '@/components/TransactionModal';
 import {
@@ -26,13 +28,23 @@ import {
   DateInput,
   FileDropzone,
   FormField,
+  RadixCheckbox,
   RadixSegmentedControl,
   RadixSelect,
   RadixSwitch,
   SearchInput,
+  TagInput,
 } from '@/components/form';
 import { fromMinor, toMinor } from '@/lib/finance/currency';
+import type { MonthlyBudgetSuggestion, MonthlyBudgetSuggestionResponse } from '@/lib/ai/prompts';
 import { parseCsv } from '@/lib/finance/csv';
+import {
+  computeNextDynamicDueDate,
+  formatRecurringRuleLabel,
+  previewUpcomingRecurringDates,
+  type RecurringDateRule,
+} from '@/lib/finance/recurring-dates';
+import { calculatePaycheckAllocation } from '@/lib/finance/rollover';
 import { parseOfx, parseQif, type ParsedStatementRow } from '@/lib/finance/statement-parsers';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
@@ -60,7 +72,6 @@ interface TxRow {
   goalId: number | null;
   splits: SplitItem[];
   categoryName: string;
-  categoryColor: string;
   accountName: string;
 }
 
@@ -70,8 +81,24 @@ interface CategoryRow {
   type: 'expense' | 'income';
   bucket: 'needs' | 'wants' | 'savings' | 'debt' | 'income';
   isFixed: boolean;
+  rolloverEnabled?: boolean;
   monthlyBudget: number;
+  carryOverMinor?: number;
+  effectiveBudgetMinor?: number;
   color: string;
+  icon?: string;
+}
+
+interface RuleRow {
+  id: number;
+  pattern: string;
+  matchType: 'contains' | 'starts_with' | 'exact';
+  txType: 'any' | 'expense' | 'income';
+  categoryId: number | null;
+  accountId: number | null;
+  tags: string[];
+  priority: number;
+  isActive: boolean;
 }
 
 interface RecurringRow {
@@ -81,6 +108,8 @@ interface RecurringRow {
   type: 'income' | 'expense';
   frequency: 'weekly' | 'biweekly' | 'monthly' | 'yearly';
   dayOfMonth: number;
+  dateRule?: RecurringDateRule;
+  businessDayOffset?: number;
   nextDueDate: string;
   categoryId: number | null;
   accountId: number | null;
@@ -115,8 +144,14 @@ function formatBucketLabel(bucket: string): string {
 }
 
 export default function TransactionsPage() {
-  const { month, format, bumpDataVersion, currency } = useFinance();
-  const [tab, setTab] = useState<'transactions' | 'budgets' | 'recurring'>('transactions');
+  const { month, format, bumpDataVersion, currency, activeProfileId } = useFinance();
+  const [tab, setTab] = useState<'transactions' | 'budgets' | 'recurring' | 'rules' | 'review'>('transactions');
+
+  // Bulk select & actions
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkCategoryId, setBulkCategoryId] = useState('');
+  const [bulkTagInput, setBulkTagInput] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -142,6 +177,7 @@ export default function TransactionsPage() {
   const [colAmount, setColAmount] = useState(2);
   const [presetName, setPresetName] = useState('');
   const [importAccountId, setImportAccountId] = useState<string>('');
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [selectedImportFile, setSelectedImportFile] = useState<string | null>(null);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
   const [importing, setImporting] = useState(false);
@@ -150,19 +186,43 @@ export default function TransactionsPage() {
 
   // Budget & Category Manager state
   const [budgetDrafts, setBudgetDrafts] = useState<Record<number, string>>({});
+  const [budgetSuggestionData, setBudgetSuggestionData] = useState<{
+    scope: string;
+    suggestions: Record<number, MonthlyBudgetSuggestion>;
+  } | null>(null);
+  const [suggestingBudgets, setSuggestingBudgets] = useState(false);
+  const [applyingBudgetSuggestions, setApplyingBudgetSuggestions] = useState(false);
+  const [budgetFeedback, setBudgetFeedback] = useState<{
+    scope: string;
+    message: string;
+    isError?: boolean;
+  } | null>(null);
   const [editCat, setEditCat] = useState<CategoryRow | null>(null);
   const [catName, setCatName] = useState('');
   const [catType, setCatType] = useState<'expense' | 'income'>('expense');
   const [catBucket, setCatBucket] = useState<'needs' | 'wants' | 'savings' | 'debt' | 'income'>('wants');
   const [catFixed, setCatFixed] = useState(false);
+  const [catRollover, setCatRollover] = useState(false);
   const [catBudget, setCatBudget] = useState('0');
   const [catColor, setCatColor] = useState('#0ea5e9');
+  const [paycheckInput, setPaycheckInput] = useState('2500');
+
+  // Auto-categorization Rule builder state
+  const [rulePattern, setRulePattern] = useState('');
+  const [ruleMatchType, setRuleMatchType] = useState<'contains' | 'starts_with' | 'exact'>('contains');
+  const [ruleTxType, setRuleTxType] = useState<'any' | 'expense' | 'income'>('expense');
+  const [ruleCatId, setRuleCatId] = useState('');
+  const [ruleAccId, setRuleAccId] = useState('');
+  const [ruleTags, setRuleTags] = useState<string[]>([]);
 
   // Recurring modal state
+  const [editRec, setEditRec] = useState<RecurringRow | null>(null);
   const [recName, setRecName] = useState('');
   const [recAmount, setRecAmount] = useState('');
   const [recType, setRecType] = useState<'income' | 'expense'>('expense');
   const [recFreq, setRecFreq] = useState<'weekly' | 'biweekly' | 'monthly' | 'yearly'>('monthly');
+  const [recDateRule, setRecDateRule] = useState<RecurringDateRule>('fixed_day');
+  const [recBusinessOffset, setRecBusinessOffset] = useState<number>(2);
   const [recNextDue, setRecNextDue] = useState(() => new Date().toISOString().slice(0, 10));
   const [recCatId, setRecCatId] = useState('');
   const [recAccId, setRecAccId] = useState('');
@@ -174,6 +234,7 @@ export default function TransactionsPage() {
     type: filterType,
     categoryId: filterCat,
     accountId: filterAcc,
+    profileId: String(activeProfileId),
   };
 
   const { data: txData } = useQuery({
@@ -185,14 +246,23 @@ export default function TransactionsPage() {
       if (filterType !== 'all') params.set('type', filterType);
       if (filterCat !== 'all') params.set('categoryId', filterCat);
       if (filterAcc !== 'all') params.set('accountId', filterAcc);
+      params.set('profileId', activeProfileId > 0 ? String(activeProfileId) : 'all');
       return fetchJson<{ transactions: TxRow[] }>(`/api/transactions?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
   });
 
   const { data: catData } = useQuery({
-    queryKey: queryKeys.categories,
-    queryFn: () => fetchJson<{ categories: CategoryRow[] }>('/api/categories'),
+    queryKey: [...queryKeys.categories, month],
+    queryFn: () =>
+      fetchJson<{ categories: CategoryRow[] }>(
+        `/api/categories?month=${encodeURIComponent(month)}`
+      ),
+  });
+
+  const { data: rulesData } = useQuery({
+    queryKey: queryKeys.rules,
+    queryFn: () => fetchJson<{ rules: RuleRow[] }>('/api/rules'),
   });
 
   const { data: accData } = useQuery({
@@ -220,9 +290,34 @@ export default function TransactionsPage() {
 
   const transactions = txData?.transactions ?? [];
   const categories = catData?.categories ?? [];
+  const budgetScope = `${activeProfileId}:${month}:${currency}`;
+  const budgetSuggestions = budgetSuggestionData?.scope === budgetScope
+    ? budgetSuggestionData.suggestions
+    : {};
+  const availableBudgetSuggestions = categories.flatMap((category) => {
+    const amount = budgetSuggestions[category.id]?.suggestedMonthlyBudget;
+    return category.type === 'expense' && amount != null
+      ? [{ categoryId: category.id, suggestedMonthlyBudget: toMinor(amount) }]
+      : [];
+  });
+  const categoriesById = new Map<number | null, CategoryRow>(categories.map((category) => [category.id, category]));
+  const rules = rulesData?.rules ?? [];
   const accounts = accData?.accounts ?? [];
   const recurring = recData?.recurring ?? [];
   const presets = presetData?.presets ?? [];
+
+  const paycheckPlan = calculatePaycheckAllocation({
+    paycheckMinor: toMinor(paycheckInput || '0'),
+    fixedBillsMinor: categories
+      .filter((c) => c.type === 'expense' && c.isFixed)
+      .reduce((s, c) => s + Math.round(c.monthlyBudget / 2), 0),
+    loanMinsMinor: categories
+      .filter((c) => c.bucket === 'debt')
+      .reduce((s, c) => s + Math.round(c.monthlyBudget / 2), 0),
+    savingsTargetsMinor: categories
+      .filter((c) => c.bucket === 'savings')
+      .reduce((s, c) => s + Math.round(c.monthlyBudget / 2), 0),
+  });
 
   const categorySpend: Record<number, number> = {};
   for (const item of dashData?.categoryBreakdown ?? []) {
@@ -231,11 +326,11 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     const drafts: Record<number, string> = {};
-    categories.forEach((c) => {
+    catData?.categories.forEach((c) => {
       drafts[c.id] = String(fromMinor(c.monthlyBudget));
     });
     setBudgetDrafts(drafts);
-  }, [categories]);
+  }, [catData, currency]);
 
   async function handleDeleteTx(id: number) {
     await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
@@ -252,6 +347,164 @@ export default function TransactionsPage() {
     bumpDataVersion();
   }
 
+  async function handleSuggestMonthlyBudgets() {
+    setSuggestingBudgets(true);
+    setBudgetFeedback(null);
+    try {
+      const res = await fetch('/api/ai/budget-suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error || 'Could not generate budget suggestions.');
+      }
+      const json = (await res.json()) as MonthlyBudgetSuggestionResponse & {
+        month: string;
+        currency: string;
+      };
+      if (json.month !== month || json.currency !== currency) {
+        throw new Error('Budget settings changed. Generate suggestions again.');
+      }
+
+      const byCategory = Object.fromEntries(
+        json.suggestions.map((suggestion) => [suggestion.categoryId, suggestion])
+      );
+      const count = json.suggestions.filter((suggestion) => suggestion.suggestedMonthlyBudget !== null).length;
+      setBudgetSuggestionData({ scope: budgetScope, suggestions: byCategory });
+      let message = 'No limits to apply. Check the category cards for what to add.';
+      if (json.suggestions.length === 0) {
+        message = 'Add an expense category to get budget suggestions.';
+      } else if (count > 0) {
+        message = `${count} of ${json.suggestions.length} expense categories have a suggested limit. Review them before saving.`;
+      }
+      setBudgetFeedback({
+        scope: budgetScope,
+        message,
+      });
+    } catch (error) {
+      setBudgetFeedback({
+        scope: budgetScope,
+        message: error instanceof Error ? error.message : 'Could not generate budget suggestions.',
+        isError: true,
+      });
+    } finally {
+      setSuggestingBudgets(false);
+    }
+  }
+
+  async function handleApplyAllBudgetSuggestions() {
+    if (availableBudgetSuggestions.length === 0) return;
+
+    setApplyingBudgetSuggestions(true);
+    setBudgetFeedback(null);
+    try {
+      const res = await fetch('/api/ai/apply-budgets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ proposals: availableBudgetSuggestions }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { updatedCount?: number; error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not apply budget suggestions.');
+
+      bumpDataVersion();
+      setBudgetFeedback({
+        scope: budgetScope,
+        message: `Saved ${json.updatedCount ?? availableBudgetSuggestions.length} monthly budgets.`,
+      });
+    } catch (error) {
+      setBudgetFeedback({
+        scope: budgetScope,
+        message: error instanceof Error ? error.message : 'Could not apply budget suggestions.',
+        isError: true,
+      });
+    } finally {
+      setApplyingBudgetSuggestions(false);
+    }
+  }
+
+  function toggleSelectTx(id: number, checked: boolean) {
+    setSelectedIds((prev) =>
+      checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)
+    );
+  }
+
+  function toggleSelectAllVisible(checked: boolean) {
+    setSelectedIds(checked ? transactions.map((t) => t.id) : []);
+  }
+
+  async function handleBulkAction(
+    action: 'categorize' | 'tag' | 'tax_deductible' | 'delete'
+  ) {
+    if (selectedIds.length === 0) return;
+    if (action === 'tag' && !bulkTagInput.trim()) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/transactions/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ids: selectedIds,
+          action,
+          categoryId:
+            action === 'categorize'
+              ? bulkCategoryId
+                ? parseInt(bulkCategoryId, 10)
+                : null
+              : undefined,
+          tag: action === 'tag' ? bulkTagInput.trim() : undefined,
+          isTaxDeductible: action === 'tax_deductible' ? true : undefined,
+        }),
+      });
+      if (res.ok) {
+        setSelectedIds([]);
+        setBulkTagInput('');
+        bumpDataVersion();
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleCreateRule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rulePattern.trim()) return;
+    const res = await fetch('/api/rules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pattern: rulePattern.trim(),
+        matchType: ruleMatchType,
+        txType: ruleTxType,
+        categoryId: ruleCatId ? parseInt(ruleCatId, 10) : null,
+        accountId: ruleAccId ? parseInt(ruleAccId, 10) : null,
+        tags: ruleTags,
+      }),
+    });
+    if (res.ok) {
+      setRulePattern('');
+      setRuleCatId('');
+      setRuleAccId('');
+      setRuleTags([]);
+      bumpDataVersion();
+    }
+  }
+
+  async function handleToggleRule(r: RuleRow) {
+    await fetch(`/api/rules/${r.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive: !r.isActive }),
+    });
+    bumpDataVersion();
+  }
+
+  async function handleDeleteRule(id: number) {
+    await fetch(`/api/rules/${id}`, { method: 'DELETE' });
+    bumpDataVersion();
+  }
+
   function openCategoryModal(existing?: CategoryRow) {
     if (existing) {
       setEditCat(existing);
@@ -259,6 +512,7 @@ export default function TransactionsPage() {
       setCatType(existing.type);
       setCatBucket(existing.bucket);
       setCatFixed(existing.isFixed);
+      setCatRollover(Boolean(existing.rolloverEnabled));
       setCatBudget(String(fromMinor(existing.monthlyBudget)));
       setCatColor(existing.color);
     } else {
@@ -267,6 +521,7 @@ export default function TransactionsPage() {
       setCatType('expense');
       setCatBucket('wants');
       setCatFixed(false);
+      setCatRollover(false);
       setCatBudget('0');
       setCatColor('#0ea5e9');
     }
@@ -281,6 +536,7 @@ export default function TransactionsPage() {
       type: catType,
       bucket: catType === 'income' ? 'income' : catBucket,
       isFixed: catFixed,
+      rolloverEnabled: catRollover,
       monthlyBudget: Math.max(0, toMinor(catBudget || '0')),
       color: catColor,
     };
@@ -426,15 +682,25 @@ export default function TransactionsPage() {
       const res = await fetch('/api/transactions/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: normalized }),
+        body: JSON.stringify({ skipDuplicates, rows: normalized }),
       });
       if (res.ok) {
+        const importRes = (await res.json()) as {
+          importedCount?: number;
+          skippedDuplicates?: number;
+          ruleMatchedCount?: number;
+        };
         setImportModalOpen(false);
         setCsvHeaders([]);
         setCsvRows([]);
         setStatementRows([]);
         setSelectedImportFile(null);
         setSelectedPresetId('');
+        setAiMessage(
+          `Imported ${importRes.importedCount ?? 0} row(s)` +
+            (importRes.skippedDuplicates ? `, skipped ${importRes.skippedDuplicates} duplicate(s)` : '') +
+            (importRes.ruleMatchedCount ? `, auto-sorted ${importRes.ruleMatchedCount} via rules.` : '.')
+        );
         bumpDataVersion();
       }
     } finally {
@@ -442,13 +708,43 @@ export default function TransactionsPage() {
     }
   }
 
-  async function handleCreateRecurring(e: React.FormEvent) {
+  function openRecurringModal(existing?: RecurringRow) {
+    if (existing) {
+      setEditRec(existing);
+      setRecName(existing.name);
+      setRecAmount(String(fromMinor(existing.amount)));
+      setRecType(existing.type);
+      setRecFreq(existing.frequency);
+      setRecDateRule(existing.dateRule ?? 'fixed_day');
+      setRecBusinessOffset(existing.businessDayOffset ?? 2);
+      setRecNextDue(existing.nextDueDate);
+      setRecCatId(existing.categoryId ? String(existing.categoryId) : '');
+      setRecAccId(existing.accountId ? String(existing.accountId) : '');
+      setRecAutoPost(existing.autoPost);
+    } else {
+      setEditRec(null);
+      setRecName('');
+      setRecAmount('');
+      setRecType('expense');
+      setRecFreq('monthly');
+      setRecDateRule('fixed_day');
+      setRecBusinessOffset(2);
+      setRecNextDue(new Date().toISOString().slice(0, 10));
+      setRecCatId('');
+      setRecAccId('');
+      setRecAutoPost(false);
+    }
+    setRecModalOpen(true);
+  }
+
+  async function handleSaveRecurring(e: React.FormEvent) {
     e.preventDefault();
     const minor = toMinor(recAmount);
     if (minor <= 0 || !recName.trim()) return;
+    const effectiveRule: RecurringDateRule = recFreq === 'monthly' ? recDateRule : 'fixed_day';
     const day = parseInt(recNextDue.slice(8, 10), 10) || 1;
-    const res = await fetch('/api/recurring', {
-      method: 'POST',
+    const res = await fetch(editRec ? `/api/recurring/${editRec.id}` : '/api/recurring', {
+      method: editRec ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: recName.trim(),
@@ -456,6 +752,8 @@ export default function TransactionsPage() {
         type: recType,
         frequency: recFreq,
         dayOfMonth: day,
+        dateRule: effectiveRule,
+        businessDayOffset: recBusinessOffset,
         nextDueDate: recNextDue,
         categoryId: recCatId ? parseInt(recCatId, 10) : null,
         accountId: recAccId ? parseInt(recAccId, 10) : null,
@@ -464,8 +762,11 @@ export default function TransactionsPage() {
     });
     if (res.ok) {
       setRecModalOpen(false);
+      setEditRec(null);
       setRecName('');
       setRecAmount('');
+      setRecDateRule('fixed_day');
+      setRecBusinessOffset(2);
       setRecAutoPost(false);
       bumpDataVersion();
     }
@@ -557,10 +858,27 @@ export default function TransactionsPage() {
           { key: 'transactions', label: 'Transactions' },
           { key: 'budgets', label: 'Monthly Budgets' },
           { key: 'recurring', label: 'Bills & Subscriptions' },
+          { key: 'rules', label: 'Auto-Sort Rules' },
+          { key: 'review', label: 'Statement Review' },
         ]}
       />
 
       <AnimatedTabPanel panelKey={tab}>
+        {tab === 'review' && (
+          <StatementReview
+            key={`${activeProfileId}-${month}`}
+            profileId={activeProfileId}
+            month={month}
+            onViewTransactions={(accountId) => {
+              setFilterAcc(String(accountId));
+              setFilterType('all');
+              setFilterCat('all');
+              setSearch('');
+              setMonthScope('all');
+              setTab('transactions');
+            }}
+          />
+        )}
         {tab === 'transactions' && (
           <div className="space-y-4">
             <div className="grid items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 sm:p-4 lg:grid-cols-5">
@@ -606,7 +924,7 @@ export default function TransactionsPage() {
                   ...categories.map((c) => ({
                     value: String(c.id),
                     label: c.name,
-                    color: c.color,
+                    icon: <CategoryIcon name={c.name} icon={c.icon} />,
                   })),
                 ]}
               />
@@ -626,6 +944,80 @@ export default function TransactionsPage() {
               />
             </div>
 
+            {selectedIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/90 p-3 dark:border-sky-900 dark:bg-sky-950/50">
+                <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 dark:text-sky-100">
+                  <span>{selectedIds.length} selected</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="rounded-lg px-2 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                  >
+                    Clear
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="w-40">
+                    <RadixSelect
+                      size="sm"
+                      ariaLabel="Bulk assign category"
+                      value={bulkCategoryId}
+                      onValueChange={setBulkCategoryId}
+                      placeholder="Set category..."
+                      options={[
+                        { value: '', label: 'Uncategorized' },
+                        ...categories.map((c) => ({
+                          value: String(c.id),
+                          label: c.name,
+                          icon: <CategoryIcon name={c.name} icon={c.icon} />,
+                        })),
+                      ]}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void handleBulkAction('categorize')}
+                    className="h-9 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  >
+                    Apply Category
+                  </button>
+                  <input
+                    type="text"
+                    placeholder="Add tag..."
+                    value={bulkTagInput}
+                    onChange={(e) => setBulkTagInput(e.target.value)}
+                    className="h-9 w-28 rounded-xl border border-slate-200 bg-white px-2.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={bulkBusy || !bulkTagInput.trim()}
+                    onClick={() => void handleBulkAction('tag')}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Add Tag
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void handleBulkAction('tax_deductible')}
+                    className="h-9 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  >
+                    Mark Tax
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void handleBulkAction('delete')}
+                    className="h-9 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               {/* Mobile Card List */}
               <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
@@ -637,9 +1029,24 @@ export default function TransactionsPage() {
                   transactions.map((tx) => (
                     <div key={tx.id} className="space-y-2 p-4">
                       <div className="flex items-start justify-between gap-3">
+                        <div className="pt-0.5">
+                          <RadixCheckbox
+                            checked={selectedIds.includes(tx.id)}
+                            onCheckedChange={(c) => toggleSelectTx(tx.id, c)}
+                            ariaLabel={`Select ${tx.description}`}
+                          />
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-white">
-                            <span className="break-words">{tx.description}</span>
+                            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
+                              <TransactionIcon
+                                description={tx.description}
+                                type={tx.type}
+                                categoryName={tx.categoryName}
+                                categoryIcon={categoriesById.get(tx.categoryId)?.icon}
+                              />
+                              <span className="min-w-0 [overflow-wrap:anywhere]">{tx.description}</span>
+                            </span>
                             {tx.isTaxDeductible && (
                               <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                 Tax
@@ -647,12 +1054,13 @@ export default function TransactionsPage() {
                             )}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                              <span
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{ backgroundColor: tx.categoryColor }}
+                            <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              <CategoryIcon
+                                name={tx.categoryName}
+                                icon={categoriesById.get(tx.categoryId)?.icon}
+                                split={tx.splits.length > 0}
                               />
-                              {tx.categoryName}
+                              <span className="truncate">{tx.categoryName}</span>
                             </span>
                             <span>{tx.date}</span>
                             {tx.accountName && <span>· {tx.accountName}</span>}
@@ -676,9 +1084,12 @@ export default function TransactionsPage() {
                       {tx.splits && tx.splits.length > 0 && (
                         <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                           {tx.splits.map((sp) => (
-                            <div key={sp.id}>
-                              • {sp.categoryName}: {format(sp.amount)}
-                              {sp.note ? ` (${sp.note})` : ''}
+                            <div key={sp.id} className="flex items-start gap-1.5">
+                              <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
+                              <span className="min-w-0 [overflow-wrap:anywhere]">
+                                {sp.categoryName}: {format(sp.amount)}
+                                {sp.note ? ` (${sp.note})` : ''}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -729,6 +1140,16 @@ export default function TransactionsPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
                     <tr>
+                      <th className="w-10 px-4 py-3">
+                        <RadixCheckbox
+                          checked={
+                            transactions.length > 0 &&
+                            selectedIds.length === transactions.length
+                          }
+                          onCheckedChange={toggleSelectAllVisible}
+                          ariaLabel="Select all visible transactions"
+                        />
+                      </th>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Description</th>
                       <th className="px-4 py-3">Category</th>
@@ -740,7 +1161,7 @@ export default function TransactionsPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {transactions.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                           No transactions match your current filters.
                         </td>
                       </tr>
@@ -750,12 +1171,27 @@ export default function TransactionsPage() {
                           key={tx.id}
                           className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                         >
+                          <td className="px-4 py-3">
+                            <RadixCheckbox
+                              checked={selectedIds.includes(tx.id)}
+                              onCheckedChange={(c) => toggleSelectTx(tx.id, c)}
+                              ariaLabel={`Select ${tx.description}`}
+                            />
+                          </td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                             {tx.date}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900 dark:text-white">
-                              <span>{tx.description}</span>
+                              <span className="inline-flex min-w-0 items-center gap-1.5">
+                                <TransactionIcon
+                                  description={tx.description}
+                                  type={tx.type}
+                                  categoryName={tx.categoryName}
+                                  categoryIcon={categoriesById.get(tx.categoryId)?.icon}
+                                />
+                                <span>{tx.description}</span>
+                              </span>
                               {tx.isTaxDeductible && (
                                 <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                   Tax
@@ -765,9 +1201,12 @@ export default function TransactionsPage() {
                             {tx.splits && tx.splits.length > 0 && (
                               <div className="mt-1 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                                 {tx.splits.map((sp) => (
-                                  <div key={sp.id}>
-                                    • {sp.categoryName}: {format(sp.amount)}
-                                    {sp.note ? ` (${sp.note})` : ''}
+                                  <div key={sp.id} className="flex items-start gap-1.5">
+                                    <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                                      {sp.categoryName}: {format(sp.amount)}
+                                      {sp.note ? ` (${sp.note})` : ''}
+                                    </span>
                                   </div>
                                 ))}
                               </div>
@@ -787,9 +1226,10 @@ export default function TransactionsPage() {
                           </td>
                           <td className="px-4 py-3">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: tx.categoryColor }}
+                              <CategoryIcon
+                                name={tx.categoryName}
+                                icon={categoriesById.get(tx.categoryId)?.icon}
+                                split={tx.splits.length > 0}
                               />
                               {tx.categoryName}
                             </span>
@@ -847,24 +1287,66 @@ export default function TransactionsPage() {
         {tab === 'budgets' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Set a monthly spending limit for each category and group them into Essentials, Fun &amp; Extras, Savings, or Debt.
+              <p className="max-w-2xl text-xs text-slate-500 dark:text-slate-400">
+                AI uses recent spending, saved limits, and income to suggest monthly limits.
               </p>
-              <MotionButton
-                type="button"
-                onClick={() => openCategoryModal()}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
-              >
-                <Plus className="h-4 w-4" />
-                New Category
-              </MotionButton>
+              <div className="flex flex-wrap items-center gap-2">
+                {availableBudgetSuggestions.length > 0 && (
+                  <MotionButton
+                    type="button"
+                    onClick={() => void handleApplyAllBudgetSuggestions()}
+                    disabled={applyingBudgetSuggestions || suggestingBudgets}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    {applyingBudgetSuggestions ? 'Saving...' : 'Apply All Suggestions'}
+                  </MotionButton>
+                )}
+                <MotionButton
+                  type="button"
+                  onClick={() => void handleSuggestMonthlyBudgets()}
+                  disabled={suggestingBudgets || applyingBudgetSuggestions}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {suggestingBudgets
+                    ? 'Generating...'
+                    : Object.keys(budgetSuggestions).length > 0
+                      ? 'Regenerate Suggestions'
+                      : 'Suggest Budgets with AI'}
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => openCategoryModal()}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Category
+                </MotionButton>
+              </div>
             </div>
+
+            {budgetFeedback?.scope === budgetScope && (
+              <div
+                role={budgetFeedback.isError ? 'alert' : 'status'}
+                className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
+                  budgetFeedback.isError
+                    ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {budgetFeedback.message}
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categories.map((cat) => {
                 const spent = categorySpend[cat.id] ?? 0;
+                const suggestion = budgetSuggestions[cat.id];
+                const suggestedAmount = suggestion?.suggestedMonthlyBudget;
+                const carryOver = cat.carryOverMinor ?? 0;
+                const effectiveBudget = cat.effectiveBudgetMinor ?? cat.monthlyBudget;
                 const pct =
-                  cat.monthlyBudget > 0 ? Math.round((spent / cat.monthlyBudget) * 1000) / 10 : 0;
+                  effectiveBudget > 0 ? Math.round((spent / effectiveBudget) * 1000) / 10 : 0;
                 const barColor =
                   pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
                 const badgeText =
@@ -878,15 +1360,14 @@ export default function TransactionsPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: cat.color }}
-                          />
+                          <CategoryIcon name={cat.name} icon={cat.icon} />
                           <h3 className="truncate text-sm font-semibold">{cat.name}</h3>
+                          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
                         </div>
                         <div className="mt-0.5 text-[11px] uppercase tracking-wider text-slate-400">
                           {cat.type === 'income' ? 'Income' : 'Expense'} · {formatBucketLabel(cat.bucket)} ·{' '}
                           {cat.isFixed ? 'Regular Bill' : 'Flexible'}
+                          {cat.rolloverEnabled ? ' · Rollover On' : ''}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -914,8 +1395,15 @@ export default function TransactionsPage() {
                     {cat.type === 'expense' && (
                       <>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-medium">Spent: {format(spent)}</span>
-                          {cat.monthlyBudget > 0 && (
+                          <span className="font-medium">
+                            Spent: {format(spent)}
+                            {carryOver > 0 && (
+                              <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+                                +{format(carryOver)} rolled over
+                              </span>
+                            )}
+                          </span>
+                          {effectiveBudget > 0 && (
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                 pct >= 100
@@ -932,6 +1420,40 @@ export default function TransactionsPage() {
                         <div className="mt-1.5">
                           <AnimatedProgressBar pct={pct} colorClass={barColor} />
                         </div>
+
+                        {suggestion && (
+                          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                                  AI suggested monthly limit
+                                </div>
+                                <div className="mt-0.5 break-words text-sm font-bold tabular-nums">
+                                  {suggestedAmount == null ? 'No limit suggested' : format(toMinor(suggestedAmount))}
+                                </div>
+                              </div>
+                              {suggestedAmount != null && (
+                                <button
+                                  type="button"
+                                  aria-label={`Use AI budget suggestion for ${cat.name}`}
+                                  disabled={applyingBudgetSuggestions}
+                                  onClick={() =>
+                                    setBudgetDrafts((prev) => ({
+                                      ...prev,
+                                      [cat.id]: String(suggestedAmount),
+                                    }))
+                                  }
+                                  className="min-h-9 rounded-lg border border-emerald-300 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+                                >
+                                  Use suggestion
+                                </button>
+                              )}
+                            </div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                              {suggestion.rationale}
+                            </p>
+                          </div>
+                        )}
 
                         <div className="mt-4 flex items-center gap-2">
                           <CurrencyInput
@@ -958,6 +1480,51 @@ export default function TransactionsPage() {
                 );
               })}
             </div>
+
+            {/* Paycheck Planner Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+              <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
+                <div className="sm:col-span-4">
+                  <FormField
+                    label={`Next Paycheck Amount (${currency})`}
+                    hint="Splits your paycheck using half of monthly fixed bills, loan limits, and savings budgets"
+                  >
+                    <CurrencyInput
+                      size="sm"
+                      currency={currency}
+                      value={paycheckInput}
+                      onChange={setPaycheckInput}
+                    />
+                  </FormField>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:col-span-8 sm:grid-cols-4">
+                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Fixed Bills</div>
+                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.bills)}</div>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Loans</div>
+                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.loans)}</div>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Savings</div>
+                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.savings)}</div>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/50">
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Free to Spend</div>
+                    <div
+                      className={`mt-0.5 text-sm font-bold ${
+                        paycheckPlan.isDeficit
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      {format(paycheckPlan.freeToSpend)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -966,7 +1533,7 @@ export default function TransactionsPage() {
             <div className="flex justify-end">
               <MotionButton
                 type="button"
-                onClick={() => setRecModalOpen(true)}
+                onClick={() => openRecurringModal()}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
               >
                 <Plus className="h-4 w-4" />
@@ -975,7 +1542,9 @@ export default function TransactionsPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {recurring.map((r) => (
+              {recurring.map((r) => {
+                const ruleLabel = formatRecurringRuleLabel(r.dateRule, r.businessDayOffset);
+                return (
                 <div
                   key={r.id}
                   className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
@@ -983,7 +1552,15 @@ export default function TransactionsPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold">{r.name}</h3>
+                        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                          <TransactionIcon
+                            description={r.name}
+                            type={r.type}
+                            categoryName={r.categoryName}
+                            categoryIcon={categoriesById.get(r.categoryId)?.icon}
+                          />
+                          <span className="truncate">{r.name}</span>
+                        </h3>
                         <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                           {r.categoryName} · {r.accountName}
                         </p>
@@ -1006,7 +1583,14 @@ export default function TransactionsPage() {
                       </div>
                     </div>
                     <div className="mt-3 break-words text-xl font-bold">{format(r.amount)}</div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Next due: {r.nextDueDate}</div>
+                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Next due: {r.nextDueDate}
+                    </div>
+                    {ruleLabel && (
+                      <div className="mt-1.5 inline-flex items-center rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                        {ruleLabel}
+                      </div>
+                    )}
 
                     <div className="mt-3">
                       <RadixSwitch
@@ -1026,18 +1610,193 @@ export default function TransactionsPage() {
                       <Play className="h-3 w-3" />
                       Record Now
                     </MotionButton>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${r.name}`}
-                      onClick={() => handleDeleteRecurring(r.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${r.name}`}
+                        onClick={() => openRecurringModal(r)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${r.name}`}
+                        onClick={() => handleDeleteRecurring(r.id)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
+          </div>
+        )}
+
+        {tab === 'rules' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleCreateRule}
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+            >
+              <div>
+                <h2 className="text-base font-semibold">Zero-AI Auto-Sort Rules</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Match store names or keywords automatically whenever you add a transaction or import a bank file — instant and works offline without using AI tokens.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
+                <FormField label="When description..." required>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Starbucks"
+                    value={rulePattern}
+                    onChange={(e) => setRulePattern(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  />
+                </FormField>
+                <FormField label="Match style">
+                  <RadixSelect
+                    size="sm"
+                    value={ruleMatchType}
+                    onValueChange={(v) =>
+                      setRuleMatchType(v as 'contains' | 'starts_with' | 'exact')
+                    }
+                    options={[
+                      { value: 'contains', label: 'Contains text' },
+                      { value: 'starts_with', label: 'Starts with' },
+                      { value: 'exact', label: 'Exact match' },
+                    ]}
+                  />
+                </FormField>
+                <FormField label="For type">
+                  <RadixSelect
+                    size="sm"
+                    value={ruleTxType}
+                    onValueChange={(v) => setRuleTxType(v as 'any' | 'expense' | 'income')}
+                    options={[
+                      { value: 'expense', label: 'Expense' },
+                      { value: 'income', label: 'Income' },
+                      { value: 'any', label: 'Any' },
+                    ]}
+                  />
+                </FormField>
+                <FormField label="Assign Category">
+                  <RadixSelect
+                    size="sm"
+                    value={ruleCatId}
+                    onValueChange={setRuleCatId}
+                    placeholder="Keep uncategorized"
+                    options={[
+                      { value: '', label: 'Keep uncategorized' },
+                      ...categories.map((c) => ({
+                        value: String(c.id),
+                        label: c.name,
+                        icon: <CategoryIcon name={c.name} icon={c.icon} />,
+                      })),
+                    ]}
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                <FormField label="Assign Account (optional)">
+                  <RadixSelect
+                    size="sm"
+                    value={ruleAccId}
+                    onValueChange={setRuleAccId}
+                    placeholder="Optional"
+                    options={[
+                      { value: '', label: 'Do not change account' },
+                      ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+                    ]}
+                  />
+                </FormField>
+                <FormField label="Auto-Add Tags (optional)">
+                  <TagInput
+                    size="sm"
+                    tags={ruleTags}
+                    onChange={setRuleTags}
+                    placeholder="e.g., coffee, work"
+                  />
+                </FormField>
+              </div>
+
+              <div className="flex justify-end">
+                <MotionButton
+                  type="submit"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                >
+                  <Plus className="h-4 w-4" />
+                  Save Auto-Sort Rule
+                </MotionButton>
+              </div>
+            </form>
+
+            {rules.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                No auto-sort rules created yet. Add one above to automatically categorize everyday merchants.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {rules.map((r) => {
+                  const cat = categories.find((c) => c.id === r.categoryId);
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                          <span>&ldquo;{r.pattern}&rdquo;</span>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            {r.matchType.replace('_', ' ')} · {r.txType}
+                          </span>
+                          {cat && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800">
+                              <CategoryIcon name={cat.name} icon={cat.icon} />
+                              {cat.name}
+                            </span>
+                          )}
+                        </div>
+                        {r.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {r.tags.map((t, idx) => (
+                              <span
+                                key={idx}
+                                className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                              >
+                                #{t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <RadixSwitch
+                          checked={r.isActive}
+                          onCheckedChange={() => void handleToggleRule(r)}
+                          label={r.isActive ? 'On' : 'Paused'}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Delete rule ${r.pattern}`}
+                          onClick={() => void handleDeleteRule(r.id)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </AnimatedTabPanel>
@@ -1120,11 +1879,16 @@ export default function TransactionsPage() {
                 />
               </FormField>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
                 <RadixSwitch
                   checked={catFixed}
                   onCheckedChange={setCatFixed}
                   label="Regular monthly bill"
+                />
+                <RadixSwitch
+                  checked={catRollover}
+                  onCheckedChange={setCatRollover}
+                  label="Roll over unused limit to next month"
                 />
               </div>
             </>
@@ -1281,6 +2045,15 @@ export default function TransactionsPage() {
                 />
               </FormField>
 
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+                <RadixSwitch
+                  checked={skipDuplicates}
+                  onCheckedChange={setSkipDuplicates}
+                  label="Skip likely duplicate rows"
+                  description="Ignores rows matching existing amount, merchant, and +/- 1 day"
+                />
+              </div>
+
               <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs dark:border-slate-800">
                 <div className="mb-1 font-semibold text-slate-500 dark:text-slate-400">
                   Preview ({importCount} items)
@@ -1327,20 +2100,31 @@ export default function TransactionsPage() {
         </div>
       </AnimatedModal>
 
-      {/* New Recurring Modal */}
-      <AnimatedModal open={recModalOpen} onClose={() => setRecModalOpen(false)}>
+      {/* New / Edit Recurring Modal */}
+      <AnimatedModal
+        open={recModalOpen}
+        onClose={() => {
+          setRecModalOpen(false);
+          setEditRec(null);
+        }}
+      >
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">New Regular Bill or Income</h2>
+          <h2 className="text-lg font-semibold">
+            {editRec ? 'Edit Regular Bill or Income' : 'New Regular Bill or Income'}
+          </h2>
           <button
             type="button"
             aria-label="Close recurring modal"
-            onClick={() => setRecModalOpen(false)}
+            onClick={() => {
+              setRecModalOpen(false);
+              setEditRec(null);
+            }}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={handleCreateRecurring} className="space-y-4">
+        <form onSubmit={handleSaveRecurring} className="space-y-4">
           <RadixSegmentedControl
             layoutId="rec-type-seg"
             fullWidth
@@ -1359,7 +2143,7 @@ export default function TransactionsPage() {
               placeholder="Name (e.g., Apartment Rent, Salary)"
               value={recName}
               onChange={(e) => setRecName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
             />
           </FormField>
 
@@ -1384,7 +2168,12 @@ export default function TransactionsPage() {
               size="sm"
               fullWidth
               value={recFreq}
-              onValueChange={setRecFreq}
+              onValueChange={(nextFreq) => {
+                setRecFreq(nextFreq);
+                if (nextFreq !== 'monthly') {
+                  setRecDateRule('fixed_day');
+                }
+              }}
               options={[
                 { value: 'weekly', label: 'Weekly' },
                 { value: 'biweekly', label: 'Biweekly' },
@@ -1393,6 +2182,81 @@ export default function TransactionsPage() {
               ]}
             />
           </FormField>
+
+          {recFreq === 'monthly' && (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <div
+                className={`grid grid-cols-1 gap-3 ${
+                  recDateRule === 'working_days_before_month_end' ? 'sm:grid-cols-2 sm:items-end' : ''
+                }`}
+              >
+                <FormField label="Payment Day Rule">
+                  <RadixSelect
+                    size="sm"
+                    value={recDateRule}
+                    onValueChange={(val) => {
+                      const nextRule = val as RecurringDateRule;
+                      setRecDateRule(nextRule);
+                      if (nextRule !== 'fixed_day') {
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        setRecNextDue(
+                          computeNextDynamicDueDate(nextRule, todayIso, recBusinessOffset)
+                        );
+                      }
+                    }}
+                    options={[
+                      { value: 'fixed_day', label: 'Fixed date (same day each month)' },
+                      {
+                        value: 'working_days_before_month_end',
+                        label: 'Working days before next month (e.g. Salary)',
+                      },
+                      { value: 'last_day_of_month', label: 'Last day of every month' },
+                    ]}
+                  />
+                </FormField>
+
+                {recDateRule === 'working_days_before_month_end' && (
+                  <FormField label="Working days before next month">
+                    <RadixSelect
+                      size="sm"
+                      value={String(recBusinessOffset)}
+                      onValueChange={(val) => {
+                        const n = parseInt(val, 10) || 2;
+                        setRecBusinessOffset(n);
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        setRecNextDue(
+                          computeNextDynamicDueDate('working_days_before_month_end', todayIso, n)
+                        );
+                      }}
+                      options={[
+                        { value: '1', label: '1 (Last working day)' },
+                        { value: '2', label: '2 working days before' },
+                        { value: '3', label: '3 working days before' },
+                        { value: '4', label: '4 working days before' },
+                        { value: '5', label: '5 working days before' },
+                        { value: '7', label: '7 working days before' },
+                        { value: '10', label: '10 working days before' },
+                      ]}
+                    />
+                  </FormField>
+                )}
+              </div>
+
+              {recDateRule !== 'fixed_day' && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                  <span className="font-semibold">Next 3 dates:</span>
+                  {previewUpcomingRecurringDates(recDateRule, recBusinessOffset, 3).map((dt) => (
+                    <span
+                      key={dt}
+                      className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-sky-700 shadow-2xs dark:bg-slate-800 dark:text-sky-300"
+                    >
+                      {dt}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
             <FormField label="Category">
@@ -1405,7 +2269,7 @@ export default function TransactionsPage() {
                   ...categories.map((c) => ({
                     value: String(c.id),
                     label: c.name,
-                    color: c.color,
+                    icon: <CategoryIcon name={c.name} icon={c.icon} />,
                   })),
                 ]}
               />

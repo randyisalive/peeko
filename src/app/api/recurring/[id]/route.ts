@@ -10,6 +10,10 @@ const patchSchema = z.object({
   type: z.enum(['income', 'expense']).optional(),
   frequency: z.enum(['weekly', 'biweekly', 'monthly', 'yearly']).optional(),
   dayOfMonth: z.number().int().min(1).max(31).optional(),
+  dateRule: z
+    .enum(['fixed_day', 'working_days_before_month_end', 'last_day_of_month'])
+    .optional(),
+  businessDayOffset: z.number().int().min(1).max(10).optional(),
   nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   categoryId: z.number().int().positive().nullable().optional(),
   accountId: z.number().int().positive().nullable().optional(),

@@ -3,20 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   CreditCard,
   Globe,
   PiggyBank,
   Plus,
+  RefreshCw,
   ShieldAlert,
   Trash2,
   TrendingUp,
@@ -400,12 +391,65 @@ export default function SavingsPage() {
     }
   }
 
+  const [syncingFx, setSyncingFx] = useState(false);
+  const [syncPricesBusy, setSyncPricesBusy] = useState(false);
+  const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
+
+  async function handleRefreshLiveFx() {
+    setSyncingFx(true);
+    setSyncStatusMsg(null);
+    try {
+      const res = await fetch('/api/fx-rates/sync', { method: 'POST' });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        updatedCount?: number;
+        rates?: Array<{ currency: string; rateToBase: number }>;
+        error?: string;
+      };
+      if (!res.ok) {
+        setSyncStatusMsg(json.error || 'Could not reach live FX service.');
+        return;
+      }
+      if (Array.isArray(json.rates)) {
+        const next: Record<string, string> = {};
+        for (const r of json.rates) next[r.currency] = String(r.rateToBase);
+        setFxDrafts((prev) => ({ ...prev, ...next }));
+      }
+      setSyncStatusMsg(`Updated ${json.updatedCount ?? 0} live currency rate(s).`);
+      bumpDataVersion();
+    } finally {
+      setSyncingFx(false);
+    }
+  }
+
+  async function handleRefreshLivePrices() {
+    setSyncPricesBusy(true);
+    setSyncStatusMsg(null);
+    try {
+      const res = await fetch('/api/holdings/sync-prices', { method: 'POST' });
+      const json = (await res.json()) as {
+        updated?: Array<{ symbol: string }>;
+        skipped?: Array<{ symbol: string; reason: string }>;
+        error?: string;
+      };
+      if (!res.ok) {
+        setSyncStatusMsg(json.error || 'Could not fetch live investment prices.');
+        return;
+      }
+      const uCount = json.updated?.length ?? 0;
+      const sCount = json.skipped?.length ?? 0;
+      setSyncStatusMsg(
+        `Refreshed ${uCount} holding(s)${sCount > 0 ? `, ${sCount} skipped` : ''}.`
+      );
+      bumpDataVersion();
+    } finally {
+      setSyncPricesBusy(false);
+    }
+  }
+
   const targetMonths = settings?.emergencyFundTargetMonths ?? 6;
-  const allocationChartData = (portfolioSummary?.allocationByClass ?? []).map((a) => ({
-    assetClass: a.assetClass.toUpperCase(),
-    Actual: a.actualPct,
-    Target: a.targetPct,
-  }));
+  const allocation = portfolioSummary?.allocationByClass ?? [];
+  const allocationMaximum = Math.max(100, ...allocation.flatMap((item) => [item.actualPct, item.targetPct]));
 
   return (
     <div className="space-y-6">
@@ -569,15 +613,34 @@ export default function SavingsPage() {
               )}
             </div>
           </div>
-          <MotionButton
-            type="button"
-            onClick={() => setHoldingModalOpen(true)}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            <Plus className="h-4 w-4" />
-            Add Investment
-          </MotionButton>
+          <div className="flex flex-wrap gap-2">
+            {holdingsList.length > 0 && (
+              <MotionButton
+                type="button"
+                disabled={syncPricesBusy}
+                onClick={() => void handleRefreshLivePrices()}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncPricesBusy ? 'animate-spin' : ''}`} />
+                {syncPricesBusy ? 'Updating...' : 'Refresh Live Prices'}
+              </MotionButton>
+            )}
+            <MotionButton
+              type="button"
+              onClick={() => setHoldingModalOpen(true)}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-4 w-4" />
+              Add Investment
+            </MotionButton>
+          </div>
         </div>
+
+        {syncStatusMsg && (
+          <p className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+            {syncStatusMsg}
+          </p>
+        )}
 
         {holdingsList.length === 0 ? (
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
@@ -585,29 +648,31 @@ export default function SavingsPage() {
           </p>
         ) : (
           <div className="mt-5 grid gap-6 lg:grid-cols-2">
-            <div className="h-64 w-full min-w-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={allocationChartData} margin={{ top: 10, right: 8, left: -8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="assetClass" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
-                  <YAxis width={42} unit="%" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <Tooltip
-                    formatter={(val) => `${Number(val) || 0}%`}
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: '1px solid rgba(148,163,184,0.25)',
-                      backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                      color: '#f8fafc',
-                      fontSize: '12px',
-                    }}
-                    itemStyle={{ color: '#f8fafc' }}
-                    labelStyle={{ color: '#cbd5e1' }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="Actual" name="Current Mix" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Target" name="Goal Mix" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="min-w-0 space-y-3">
+              <ul aria-label="Investment chart legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
+                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-indigo-500" /> Current Mix</li>
+                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-slate-400" /> Goal Mix</li>
+              </ul>
+              <ul aria-label="Current and goal investment mix" className="space-y-3">
+                {allocation.map((item) => (
+                  <li key={item.assetClass} className="space-y-1">
+                    <div className="text-xs font-semibold uppercase">{item.assetClass}</div>
+                    {[
+                      { label: 'Current Mix', percent: item.actualPct, color: 'bg-indigo-500' },
+                      { label: 'Goal Mix', percent: item.targetPct, color: 'bg-slate-400' },
+                    ].map(({ label, percent, color }) => (
+                      <div key={label} className="flex min-w-0 items-center gap-2">
+                        <div aria-hidden="true" className="h-2.5 min-w-0 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
+                          <div className={`h-full rounded ${color}`} style={{ width: `${percent / allocationMaximum * 100}%` }} />
+                        </div>
+                        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                          <span className="sr-only">{label} </span>{percent}%
+                        </span>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="min-w-0 overflow-x-auto">
@@ -973,9 +1038,25 @@ export default function SavingsPage() {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          Set how much 1 USD equals in each currency so foreign accounts convert cleanly into {currency}.
-        </p>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Set how much 1 USD equals in each currency so foreign accounts convert cleanly into {currency}.
+          </p>
+          <MotionButton
+            type="button"
+            disabled={syncingFx}
+            onClick={() => void handleRefreshLiveFx()}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingFx ? 'animate-spin' : ''}`} />
+            {syncingFx ? 'Refreshing...' : 'Refresh Live Rates'}
+          </MotionButton>
+        </div>
+        {syncStatusMsg && (
+          <div className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+            {syncStatusMsg}
+          </div>
+        )}
         <form onSubmit={handleSaveFxRates} className="space-y-2.5">
           {Object.keys(CURRENCIES).map((code) => (
             <div key={code} className="flex items-center justify-between gap-3">

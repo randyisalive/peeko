@@ -99,6 +99,17 @@ async function initSchemaAndDefaults() {
       }))
     );
   }
+
+  const [{ total: profileCount }] = await db.select({ total: count() }).from(schema.profiles);
+  if (profileCount === 0) {
+    await db.insert(schema.profiles).values({
+      id: 1,
+      name: 'Personal',
+      color: '#0ea5e9',
+      icon: 'user',
+      createdAt: nowIso,
+    });
+  }
 }
 
 export async function ensureDbReady(): Promise<void> {

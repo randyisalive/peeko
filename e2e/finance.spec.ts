@@ -20,7 +20,7 @@ test.describe('FinSight Local core user flows', () => {
     await page.getByRole('button', { name: 'Add Transaction' }).last().click();
 
     await page.goto('/transactions');
-    await expect(page.getByText('Playwright Test Coffee')).toBeVisible();
+    await expect(page.getByText('Playwright Test Coffee').filter({ visible: true })).toBeVisible();
 
     // Verify Loans page & Analytics page
     await page.goto('/loans');

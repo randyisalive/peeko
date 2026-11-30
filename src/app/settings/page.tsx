@@ -15,8 +15,10 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
+  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -57,6 +59,9 @@ export default function SettingsPage() {
     refreshRouterHealth,
     setThemePreference,
     bumpDataVersion,
+    openOnboarding,
+    activeProfileId,
+    setActiveProfile,
   } = useFinance();
 
   const [currency, setCurrency] = useState('USD');
@@ -103,8 +108,22 @@ export default function SettingsPage() {
   const [syncUser, setSyncUser] = useState('');
   const [syncSecret, setSyncSecret] = useState('');
   const [syncEncrypt, setSyncEncrypt] = useState(true);
+  const [syncSchedule, setSyncSchedule] = useState<'manual' | 'daily' | 'weekly'>('manual');
   const [runningSyncId, setRunningSyncId] = useState<number | null>(null);
+  const [checkingDueSync, setCheckingDueSync] = useState(false);
   const [showAdvancedAi, setShowAdvancedAi] = useState(false);
+
+  // Profiles / Workspaces state
+  const { data: profileData } = useQuery({
+    queryKey: queryKeys.profiles,
+    queryFn: () =>
+      fetchJson<{
+        profiles: Array<{ id: number; name: string; color: string; icon: string }>;
+      }>('/api/profiles'),
+  });
+  const profiles = profileData?.profiles ?? [];
+  const [newProfileName, setNewProfileName] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
 
   useEffect(() => {
     if (!settings) return;
@@ -311,6 +330,7 @@ export default function SettingsPage() {
         username: syncUser.trim(),
         secret: syncSecret.trim(),
         encryptBackup: syncEncrypt,
+        schedule: syncSchedule,
       }),
     });
     if (res.ok) {
@@ -318,8 +338,70 @@ export default function SettingsPage() {
       setSyncEndpoint('');
       setSyncUser('');
       setSyncSecret('');
+      setSyncSchedule('manual');
       await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
     }
+  }
+
+  async function handleChangeSyncSchedule(
+    id: number,
+    schedule: 'manual' | 'daily' | 'weekly'
+  ) {
+    await fetch(`/api/sync/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schedule }),
+    });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+  }
+
+  async function handleCheckDueSync() {
+    setCheckingDueSync(true);
+    setSavedMsg(null);
+    try {
+      const res = await fetch('/api/sync/check-due', { method: 'POST' });
+      const json = (await res.json()) as {
+        checked?: number;
+        ran?: number;
+        error?: string;
+      };
+      if (res.ok) {
+        setSavedMsg(
+          `Checked ${json.checked ?? 0} destination(s); ran ${json.ran ?? 0} due backup(s).`
+        );
+      } else {
+        setSavedMsg(json.error || 'Could not check scheduled backups.');
+      }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    } finally {
+      setCheckingDueSync(false);
+    }
+  }
+
+  async function handleCreateProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newProfileName.trim()) return;
+    setProfileBusy(true);
+    try {
+      const res = await fetch('/api/profiles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newProfileName.trim() }),
+      });
+      if (res.ok) {
+        setNewProfileName('');
+        await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
+      }
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function handleDeleteProfile(id: number) {
+    await fetch(`/api/profiles/${id}`, { method: 'DELETE' });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
+    await refreshSettings();
+    bumpDataVersion();
   }
 
   async function handleRunSync(id: number) {
@@ -724,16 +806,112 @@ export default function SettingsPage() {
         </FormField>
       </div>
 
+      {/* Multi-Profile Workspaces & First-Run Wizard */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 shrink-0 text-sky-500" />
+            <div>
+              <h2 className="text-base font-semibold">Workspaces &amp; Guided Setup</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Keep separate money spaces (like Personal, Household, or Freelance), or view all of them together.
+              </p>
+            </div>
+          </div>
+          <MotionButton
+            type="button"
+            onClick={openOnboarding}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Run 1-Minute Setup Wizard
+          </MotionButton>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void setActiveProfile(0)}
+            className={`min-h-9 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              activeProfileId === 0
+                ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            Combined Overview
+          </button>
+          {profiles.map((p) => (
+            <div
+              key={p.id}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border pl-3 pr-1.5 text-xs font-semibold transition ${
+                activeProfileId === p.id
+                  ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                  : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => void setActiveProfile(p.id)}
+                className="py-1.5 pr-1"
+              >
+                {p.name}
+              </button>
+              {p.id !== 1 && (
+                <button
+                  type="button"
+                  aria-label={`Delete workspace ${p.name}`}
+                  onClick={() => void handleDeleteProfile(p.id)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleCreateProfile} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            placeholder="New workspace name (e.g., Household, Side Business)"
+            value={newProfileName}
+            onChange={(e) => setNewProfileName(e.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+          />
+          <MotionButton
+            type="submit"
+            disabled={profileBusy || !newProfileName.trim()}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            Add Workspace
+          </MotionButton>
+        </form>
+      </div>
+
       {/* Auto-Backup Folders & Cloud Sync */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="flex items-center gap-2">
-          <CloudUpload className="h-5 w-5 shrink-0 text-indigo-500" />
-          <div>
-            <h2 className="text-base font-semibold">Auto-Backup Folders &amp; Cloud Sync</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Save backup copies to a synced folder on your computer or your own cloud storage (WebDAV or S3).
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CloudUpload className="h-5 w-5 shrink-0 text-indigo-500" />
+            <div>
+              <h2 className="text-base font-semibold">Auto-Backup Folders &amp; Cloud Sync</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Save backup copies to a synced folder on your computer or your own cloud storage (WebDAV or S3).
+              </p>
+            </div>
           </div>
+          {syncTargets.length > 0 && (
+            <MotionButton
+              type="button"
+              disabled={checkingDueSync}
+              onClick={() => void handleCheckDueSync()}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingDueSync ? 'animate-spin' : ''}`} />
+              {checkingDueSync ? 'Running...' : 'Run Due Backups Now'}
+            </MotionButton>
+          )}
         </div>
 
         <form onSubmit={handleAddSyncTarget} className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end">
@@ -836,6 +1014,18 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          <FormField label="Auto-Backup Schedule" className="sm:col-span-2">
+            <RadixSelect
+              value={syncSchedule}
+              onValueChange={(v) => setSyncSchedule(v as 'manual' | 'daily' | 'weekly')}
+              options={[
+                { value: 'manual', label: 'Manual only' },
+                { value: 'daily', label: 'Automatic — Daily (runs in background)' },
+                { value: 'weekly', label: 'Automatic — Weekly (runs in background)' },
+              ]}
+            />
+          </FormField>
+
           <div className="sm:col-span-2">
             <MotionButton
               type="submit"
@@ -873,7 +1063,25 @@ export default function SettingsPage() {
                   </div>
                   {t.lastError && <div className="text-[11px] text-rose-500">{t.lastError}</div>}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="w-28">
+                    <RadixSelect
+                      size="sm"
+                      ariaLabel={`Schedule for ${t.name}`}
+                      value={t.schedule || 'manual'}
+                      onValueChange={(v) =>
+                        void handleChangeSyncSchedule(
+                          t.id,
+                          v as 'manual' | 'daily' | 'weekly'
+                        )
+                      }
+                      options={[
+                        { value: 'manual', label: 'Manual' },
+                        { value: 'daily', label: 'Daily' },
+                        { value: 'weekly', label: 'Weekly' },
+                      ]}
+                    />
+                  </div>
                   <MotionButton
                     type="button"
                     disabled={runningSyncId === t.id}

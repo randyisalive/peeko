@@ -8,6 +8,7 @@ export interface SelectOption {
   value: string;
   label: string;
   color?: string;
+  icon?: React.ReactNode;
   badge?: string;
   disabled?: boolean;
 }
@@ -58,12 +59,12 @@ export function RadixSelect({
         className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white text-left text-slate-900 outline-none transition hover:border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:border-slate-600 ${triggerSizeClass} ${className}`}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
-          {selectedOption?.color && (
+          {selectedOption?.icon ?? (selectedOption?.color && (
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: selectedOption.color }}
             />
-          )}
+          ))}
           <span className="truncate">
             <Select.Value placeholder={placeholder} />
           </span>
@@ -90,12 +91,12 @@ export function RadixSelect({
                   className="relative flex min-h-9 cursor-pointer select-none items-center justify-between gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-sm text-slate-800 outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-sky-50 data-[highlighted]:text-sky-900 dark:text-slate-100 dark:data-[highlighted]:bg-sky-950/70 dark:data-[highlighted]:text-sky-100"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    {opt.color && (
+                    {opt.icon ?? (opt.color && (
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: opt.color }}
                       />
-                    )}
+                    ))}
                     <Select.ItemText>{opt.label}</Select.ItemText>
                     {opt.badge && (
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">

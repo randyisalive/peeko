@@ -5,6 +5,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { CalendarDays, X } from 'lucide-react';
 
 export interface DayOfMonthPickerProps {
+  compact?: boolean;
   value: string;
   onChange: (val: string) => void;
   placeholder?: string;
@@ -43,6 +44,7 @@ export function DayOfMonthPicker({
   size = 'md',
   className = '',
   ariaLabel,
+  compact = false,
 }: DayOfMonthPickerProps) {
   const [open, setOpen] = useState(false);
   const numericDay = parseInt(value, 10);
@@ -64,7 +66,7 @@ export function DayOfMonthPicker({
           <span className={`flex min-w-0 items-center gap-2 truncate ${!hasDay ? 'text-slate-400' : ''}`}>
             <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
             <span className="truncate">
-              {hasDay ? `${formatOrdinal(numericDay)} of month` : placeholder}
+              {hasDay ? `${formatOrdinal(numericDay)}${compact ? '' : ' of month'}` : placeholder}
             </span>
           </span>
         </button>

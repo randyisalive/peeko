@@ -12,7 +12,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calculator, DollarSign, Plus, Trash2, X } from 'lucide-react';
+import { Calculator, CheckCircle2, DollarSign, Plus, Trash2, Users, X } from 'lucide-react';
+import { LenderIcon } from '@/components/FinanceIcons';
 import { useFinance } from '@/components/FinanceContext';
 import {
   AnimatedModal,
@@ -33,6 +34,7 @@ import {
   DayOfMonthPicker,
   FormField,
   PercentInput,
+  RadixSegmentedControl,
   RadixSelect,
   RadixSlider,
 } from '@/components/form';
@@ -62,6 +64,24 @@ interface AccountOption {
   name: string;
 }
 
+interface IouItem {
+  id: number;
+  personName: string;
+  direction: 'owed_to_me' | 'i_owe';
+  amount: number;
+  settledAmount: number;
+  description: string;
+  dueDate: string | null;
+  status: 'open' | 'partial' | 'settled';
+}
+
+interface IouSummaryData {
+  totalOwedToMe: number;
+  totalIOwe: number;
+  netReimbursable: number;
+  openCount: number;
+}
+
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
@@ -74,7 +94,10 @@ function formatCompactAxis(val: number): string {
 export default function LoansPage() {
   const { format, bumpDataVersion, currency } = useFinance();
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
-  const [extraMonthlyMajor, setExtraMonthlyMajor] = useState<number>(250);
+  const [extraByCurrency, setExtraByCurrency] = useState<Record<string, number>>({});
+  const currencyCode = currency.toUpperCase();
+  const extraPaymentScale = currencyCode === 'IDR' ? 1_000 : 1;
+  const extraMonthlyMajor = extraByCurrency[currencyCode] ?? 250 * extraPaymentScale;
 
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
@@ -92,6 +115,14 @@ export default function LoansPage() {
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [payAccId, setPayAccId] = useState('');
 
+  // IOUs & Reimbursements state
+  const [iouOpen, setIouOpen] = useState(false);
+  const [iouPerson, setIouPerson] = useState('');
+  const [iouDir, setIouDir] = useState<'owed_to_me' | 'i_owe'>('owed_to_me');
+  const [iouAmount, setIouAmount] = useState('');
+  const [iouDesc, setIouDesc] = useState('');
+  const [iouDueDate, setIouDueDate] = useState('');
+
   const { data: loansData } = useQuery({
     queryKey: queryKeys.loans,
     queryFn: () => fetchJson<{ loans: LoanItem[] }>('/api/loans'),
@@ -100,9 +131,20 @@ export default function LoansPage() {
     queryKey: queryKeys.accounts,
     queryFn: () => fetchJson<{ accounts: AccountOption[] }>('/api/accounts'),
   });
+  const { data: iousData } = useQuery({
+    queryKey: queryKeys.ious,
+    queryFn: () => fetchJson<{ ious: IouItem[]; summary: IouSummaryData }>('/api/ious'),
+  });
 
   const loans = useMemo(() => loansData?.loans ?? [], [loansData]);
   const accounts = accountsData?.accounts ?? [];
+  const ious = iousData?.ious ?? [];
+  const iouSummary = iousData?.summary ?? {
+    totalOwedToMe: 0,
+    totalIOwe: 0,
+    netReimbursable: 0,
+    openCount: 0,
+  };
 
   const activeLoans = useMemo(() => loans.filter((l) => l.currentBalance > 0), [loans]);
 
@@ -212,6 +254,45 @@ export default function LoansPage() {
     }
   }
 
+  async function handleCreateIou(e: React.FormEvent) {
+    e.preventDefault();
+    const minor = toMinor(iouAmount);
+    if (minor <= 0 || !iouPerson.trim() || !iouDesc.trim()) return;
+    const res = await fetch('/api/ious', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        personName: iouPerson.trim(),
+        direction: iouDir,
+        amount: minor,
+        description: iouDesc.trim(),
+        dueDate: iouDueDate || null,
+      }),
+    });
+    if (res.ok) {
+      setIouOpen(false);
+      setIouPerson('');
+      setIouAmount('');
+      setIouDesc('');
+      setIouDueDate('');
+      bumpDataVersion();
+    }
+  }
+
+  async function handleSettleIou(id: number) {
+    await fetch(`/api/ious/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markSettled: true }),
+    });
+    bumpDataVersion();
+  }
+
+  async function handleDeleteIou(id: number) {
+    await fetch(`/api/ious/${id}`, { method: 'DELETE' });
+    bumpDataVersion();
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -275,7 +356,10 @@ export default function LoansPage() {
                     {loan.loanType.replace('_', ' ')}
                   </span>
                   <h3 className="mt-1.5 truncate text-base font-semibold">{loan.name}</h3>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{loan.lender || 'Lender'}</p>
+                  <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <LenderIcon name={loan.lender || loan.name} loanType={loan.loanType} />
+                    <span className="truncate">{loan.lender || 'Lender'}</span>
+                  </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
                   {loan.apr}% / yr
@@ -354,19 +438,19 @@ export default function LoansPage() {
             <div className="w-full sm:w-80">
               <RadixSlider
                 min={0}
-                max={2000}
-                step={25}
+                max={2_000 * extraPaymentScale}
+                step={25 * extraPaymentScale}
                 value={extraMonthlyMajor}
-                onValueChange={setExtraMonthlyMajor}
+                onValueChange={(value) =>
+                  setExtraByCurrency((previous) => ({ ...previous, [currencyCode]: value }))
+                }
                 label="Extra Paid Per Month"
                 valueLabel={`+${format(toMinor(extraMonthlyMajor))} / mo`}
                 accent="sky"
-                presets={[
-                  { label: `+${format(0, { compact: true })}`, value: 0 },
-                  { label: `+${format(toMinor(100), { compact: true })}`, value: 100 },
-                  { label: `+${format(toMinor(250), { compact: true })}`, value: 250 },
-                  { label: `+${format(toMinor(500), { compact: true })}`, value: 500 },
-                ]}
+                presets={[0, 100, 250, 500].map((amount) => {
+                  const value = amount * extraPaymentScale;
+                  return { label: `+${format(toMinor(value), { compact: true })}`, value };
+                })}
               />
             </div>
           </div>
@@ -539,6 +623,190 @@ export default function LoansPage() {
         </div>
       )}
 
+      {/* IOUs & Reimbursements */}
+      <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 shrink-0 text-indigo-500" />
+            <div>
+              <h2 className="text-lg font-semibold">IOUs &amp; Reimbursements</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Track split bills or work expenses owed to you separately from your loans.
+              </p>
+            </div>
+          </div>
+          <MotionButton
+            type="button"
+            onClick={() => setIouOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
+          >
+            <Plus className="h-4 w-4" />
+            Add IOU
+          </MotionButton>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-emerald-50/80 p-3 dark:bg-emerald-950/40">
+            <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Owed to You</div>
+            <div className="mt-0.5 text-base font-bold text-emerald-700 dark:text-emerald-300">
+              {format(iouSummary.totalOwedToMe)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-rose-50/80 p-3 dark:bg-rose-950/40">
+            <div className="text-[11px] text-rose-700 dark:text-rose-300">You Owe Others</div>
+            <div className="mt-0.5 text-base font-bold text-rose-700 dark:text-rose-300">
+              {format(iouSummary.totalIOwe)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">Net Balance</div>
+            <div className="mt-0.5 text-base font-bold">
+              {format(iouSummary.netReimbursable, { signed: true })}
+            </div>
+          </div>
+        </div>
+
+        {ious.length === 0 ? (
+          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+            No IOUs tracked right now.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-2">
+            {ious.map((item) => {
+              const remaining = Math.max(0, item.amount - item.settledAmount);
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span>{item.personName}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          item.direction === 'owed_to_me'
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                        }`}
+                      >
+                        {item.direction === 'owed_to_me' ? 'Owes you' : 'You owe'}
+                      </span>
+                      {item.status === 'settled' && (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          Settled
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-slate-500 dark:text-slate-400">
+                      {item.description}
+                      {item.dueDate ? ` · Due ${item.dueDate}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="text-sm font-bold tabular-nums">
+                      {format(item.status === 'settled' ? item.amount : remaining)}
+                    </span>
+                    {item.status !== 'settled' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSettleIou(item.id)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Settle
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Delete IOU ${item.personName}`}
+                      onClick={() => void handleDeleteIou(item.id)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Add IOU Modal */}
+      <AnimatedModal open={iouOpen} onClose={() => setIouOpen(false)} maxWidthClass="max-w-md">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Add IOU / Reimbursement</h2>
+          <button
+            type="button"
+            aria-label="Close IOU modal"
+            onClick={() => setIouOpen(false)}
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <form onSubmit={handleCreateIou} className="space-y-4">
+          <RadixSegmentedControl
+            layoutId="iou-dir-seg"
+            fullWidth
+            value={iouDir}
+            onValueChange={setIouDir}
+            options={[
+              { value: 'owed_to_me', label: 'Owed to Me' },
+              { value: 'i_owe', label: 'I Owe Someone' },
+            ]}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+            <FormField label="Person or Work" required>
+              <input
+                type="text"
+                required
+                placeholder="e.g., Alex, Employer"
+                value={iouPerson}
+                onChange={(e) => setIouPerson(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              />
+            </FormField>
+            <FormField label={`Amount (${currency})`} required>
+              <CurrencyInput
+                currency={currency}
+                required
+                value={iouAmount}
+                onChange={setIouAmount}
+              />
+            </FormField>
+          </div>
+          <FormField label="What is it for?" required>
+            <input
+              type="text"
+              required
+              placeholder="e.g., Concert tickets, travel reimbursement"
+              value={iouDesc}
+              onChange={(e) => setIouDesc(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+            />
+          </FormField>
+          <FormField label="Due Date (optional)">
+            <DateInput value={iouDueDate} onChange={setIouDueDate} />
+          </FormField>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setIouOpen(false)}
+              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <MotionButton
+              type="submit"
+              className="min-h-10 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              Save IOU
+            </MotionButton>
+          </div>
+        </form>
+      </AnimatedModal>
+
       {/* Add Loan Modal */}
       <AnimatedModal open={addOpen} onClose={() => setAddOpen(false)}>
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -622,7 +890,7 @@ export default function LoansPage() {
               />
             </FormField>
             <FormField label="Due Day">
-              <DayOfMonthPicker value={dueDay} onChange={setDueDay} placeholder="Due day" />
+              <DayOfMonthPicker value={dueDay} onChange={setDueDay} placeholder="Pick day" compact />
             </FormField>
           </div>
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

@@ -9,6 +9,26 @@ export interface BudgetProposalItem {
   rationale: string;
 }
 
+export interface MonthlyBudgetSuggestion {
+  categoryId: number;
+  suggestedMonthlyBudget: number | null;
+  rationale: string;
+}
+
+export interface MonthlyBudgetSuggestionResponse {
+  suggestions: MonthlyBudgetSuggestion[];
+}
+
+export interface BudgetSuggestionCategory {
+  categoryId: number;
+  categoryName: string;
+  bucket: string;
+  isFixed: boolean;
+  currentBudget: number;
+  spentThisMonth: number;
+  spentLastMonth: number;
+}
+
 export interface StructuredBreakdownResponse {
   executiveSummary: string;
   varianceHighlights?: string[];
@@ -43,6 +63,34 @@ export interface StructuredBreakdownResponse {
   }>;
   budgetProposals?: BudgetProposalItem[];
   actionPlan: string[];
+}
+
+export function buildMonthlyBudgetSuggestionMessages(
+  summary: SanitizedFinancialSummary,
+  categories: BudgetSuggestionCategory[]
+): ChatMessage[] {
+  const system = `You are a careful personal budgeting assistant. Recommend a monthly budget for every expense category supplied by the user, using ${summary.currency}.
+Use spending in the selected and previous months, existing limits, category priorities, and available income. Use the previous month's income as a planning reference when no income is available for the selected month. Protect essential bills first. When an essential category such as groceries has no spending or limit, suggest a modest starter amount from available income if there is room in the overall plan.
+Return ONLY valid JSON in this shape: {"suggestions":[{"categoryId":1,"suggestedMonthlyBudget":null}]}.
+Return exactly one entry for every supplied categoryId. Use positive numbers in ${summary.currency} major units, or null when you cannot recommend a useful limit. In this app a zero limit means no cap. Never invent income, recorded spending, or category IDs.`;
+  const user = JSON.stringify(
+    {
+      period: summary.period,
+      previousPeriod: summary.monthOverMonthVariance.previousPeriod,
+      previousIncome: summary.monthOverMonthVariance.previousIncome,
+      currency: summary.currency,
+      cashFlow: summary.cashFlow,
+      budgetFrameworkComparison: summary.budgetFrameworkComparison,
+      categories,
+    },
+    null,
+    2
+  );
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
 }
 
 export function buildMonthlyBreakdownMessages(summary: SanitizedFinancialSummary): ChatMessage[] {

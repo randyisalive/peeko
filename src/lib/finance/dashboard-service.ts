@@ -70,7 +70,10 @@ function getPreviousMonths(month: string, count: number): string[] {
   return result;
 }
 
-export async function getMonthlyDashboardData(requestedMonth?: string) {
+export async function getMonthlyDashboardData(
+  requestedMonth?: string,
+  requestedProfileId?: number | 'all'
+) {
   await ensureDbReady();
   await processAutoPostRecurring();
 
@@ -82,12 +85,12 @@ export async function getMonthlyDashboardData(requestedMonth?: string) {
 
   const [
     [cfg],
-    allAccounts,
+    rawAccounts,
     allCategories,
-    allLoans,
-    allGoals,
+    rawLoans,
+    rawGoals,
     allRecurring,
-    allTransactions,
+    rawTransactions,
     allSplits,
     allFxRates,
     allHoldings,
@@ -107,6 +110,21 @@ export async function getMonthlyDashboardData(requestedMonth?: string) {
     db.select().from(netWorthSnapshots),
     db.select().from(aiReports).orderBy(desc(aiReports.createdAt)).limit(3),
   ]);
+
+  const effectiveProfile =
+    requestedProfileId === 'all'
+      ? 0
+      : typeof requestedProfileId === 'number'
+        ? requestedProfileId
+        : (cfg?.activeProfileId ?? 1);
+
+  const matchProfile = <T extends { profileId: number }>(row: T) =>
+    effectiveProfile <= 0 || row.profileId === effectiveProfile;
+
+  const allAccounts = rawAccounts.filter(matchProfile);
+  const allLoans = rawLoans.filter(matchProfile);
+  const allGoals = rawGoals.filter(matchProfile);
+  const allTransactions = rawTransactions.filter(matchProfile);
 
   const baseCurrency = cfg?.currency ?? 'USD';
   const fxMap = new Map(allFxRates.map((r) => [r.currency.toUpperCase(), r.rateToBase]));

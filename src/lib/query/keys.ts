@@ -7,19 +7,25 @@ export const queryKeys = {
   transactions: (params: Record<string, string>) => ['transactions', params] as const,
   categories: ['categories'] as const,
   accounts: ['accounts'] as const,
+  statementReview: (profileId: number, month: string, accountId?: number) =>
+    ['statementReview', profileId, month, accountId] as const,
   recurring: ['recurring'] as const,
   csvPresets: ['csvPresets'] as const,
   loans: ['loans'] as const,
   goals: ['goals'] as const,
   holdings: ['holdings'] as const,
   fxRates: ['fxRates'] as const,
-  analytics: (horizon: number, year: string, month: string) =>
-    ['analytics', horizon, year, month] as const,
-  aiPayloadPreview: (month: string) => ['aiPayloadPreview', month] as const,
+  analytics: (horizon: number, year: string, month: string, currency: string) =>
+    ['analytics', horizon, year, month, currency] as const,
+  aiPayloadPreview: (month: string, currency: string) => ['aiPayloadPreview', month, currency] as const,
   aiReports: ['aiReports'] as const,
   aiUsage: ['aiUsage'] as const,
   authStatus: ['authStatus'] as const,
   syncTargets: ['syncTargets'] as const,
+  rules: ['rules'] as const,
+  snapshots: ['snapshots'] as const,
+  profiles: ['profiles'] as const,
+  ious: ['ious'] as const,
 };
 
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {

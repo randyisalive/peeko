@@ -82,6 +82,7 @@ export function RadixSlider({
           <Slider.Range className={`absolute h-full rounded-full ${colors.range}`} />
         </Slider.Track>
         <Slider.Thumb
+          aria-valuetext={valueLabel}
           className={`block h-5 w-5 cursor-grab rounded-full border-2 bg-white shadow-md transition-transform hover:scale-105 focus:outline-none focus:ring-4 active:cursor-grabbing ${colors.thumb}`}
         />
       </Slider.Root>

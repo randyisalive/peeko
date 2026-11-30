@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { recurringTransactions } from '@/db/schema';
 import { advanceDueDate, insertTransactionWithEffects } from '@/lib/finance/ledger';
+import type { RecurringDateRule } from '@/lib/finance/recurring-dates';
 
 export async function POST(
   _req: NextRequest,
@@ -42,7 +43,12 @@ export async function POST(
       createdAt: new Date().toISOString(),
     });
 
-    const nextDue = advanceDueDate(rec.nextDueDate, rec.frequency);
+    const nextDue = advanceDueDate(
+      rec.nextDueDate,
+      rec.frequency,
+      (rec.dateRule as RecurringDateRule) || 'fixed_day',
+      rec.businessDayOffset ?? 2
+    );
     const [updatedRec] = await db
       .update(recurringTransactions)
       .set({ nextDueDate: nextDue })

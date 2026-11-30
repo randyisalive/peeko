@@ -9,6 +9,7 @@ export interface TagInputProps {
   placeholder?: string;
   suggestions?: string[];
   id?: string;
+  size?: 'sm' | 'md';
   className?: string;
 }
 
@@ -19,6 +20,7 @@ export function TagInput({
   placeholder = 'Type a tag and press Enter',
   suggestions = [],
   id,
+  size = 'md',
   className = '',
 }: TagInputProps) {
   const [draft, setDraft] = useState('');
@@ -39,22 +41,24 @@ export function TagInput({
   const unusedSuggestions = suggestions.filter(
     (s) => !tags.some((t) => t.toLowerCase() === s.toLowerCase())
   );
+  const fieldSize = size === 'sm' ? 'min-h-9 py-0.5' : 'min-h-11 py-1.5';
+  const inputSize = size === 'sm' ? 'py-0.5 sm:text-xs' : 'py-1 sm:text-sm';
 
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800">
+      <div className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 ${fieldSize}`}>
         {tags.map((tag, idx) => (
           <span
             key={`${tag}-${idx}`}
-            className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/70 dark:text-sky-200"
+            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/70 dark:text-sky-200"
           >
-            <Hash className="h-3 w-3 opacity-70" />
-            <span>{tag}</span>
+            <Hash className="h-3 w-3 shrink-0 opacity-70" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{tag}</span>
             <button
               type="button"
               aria-label={`Remove ${tag}`}
               onClick={() => removeTag(idx)}
-              className="rounded p-0.5 text-sky-600 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-sky-900"
+              className="shrink-0 rounded p-0.5 text-sky-600 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-sky-900"
             >
               <X className="h-3 w-3" />
             </button>
@@ -88,7 +92,7 @@ export function TagInput({
               removeTag(tags.length - 1);
             }
           }}
-          className="min-w-[110px] flex-1 bg-transparent py-1 text-base text-slate-900 outline-none placeholder:text-slate-400 dark:text-white sm:text-sm"
+          className={`min-w-[110px] flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400 dark:text-white ${inputSize}`}
         />
       </div>
 

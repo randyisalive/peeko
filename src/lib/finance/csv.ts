@@ -7,7 +7,7 @@ export interface ParsedCsv {
  * RFC-4180 compliant CSV parser supporting quoted fields, embedded commas,
  * escaped quotes (""), and CRLF/LF line endings.
  */
-export function parseCsv(text: string): ParsedCsv {
+export function parseCsv(text: string, delimiter: ',' | ';' = ','): ParsedCsv {
   const cleaned = text.replace(/^\uFEFF/, '');
   const records: string[][] = [];
   let currentField = '';
@@ -32,7 +32,7 @@ export function parseCsv(text: string): ParsedCsv {
 
     if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ',') {
+    } else if (ch === delimiter) {
       currentRow.push(currentField.trim());
       currentField = '';
     } else if (ch === '\r' && next === '\n') {

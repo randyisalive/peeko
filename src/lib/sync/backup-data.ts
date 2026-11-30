@@ -13,9 +13,25 @@ import {
   recurringTransactions,
   savingsGoals,
   settings,
+  statementReviews,
   transactions,
   transactionSplits,
 } from '@/db/schema';
+import {
+  statementDateSchema, statementMoneySchema, statementMonthSchema, storedStatementEntrySchema,
+} from '@/lib/finance/statement-review';
+
+const statementReviewBackupSchema = z.object({
+  accountId: z.number().int().positive(),
+  month: statementMonthSchema,
+  currency: z.string().min(1).max(10),
+  startDate: statementDateSchema,
+  endDate: statementDateSchema,
+  openingBalance: statementMoneySchema,
+  closingBalance: statementMoneySchema,
+  statementRows: z.array(storedStatementEntrySchema).max(5_000),
+  completedAt: z.iso.datetime().nullable(),
+});
 
 export const backupSnapshotSchema = z.object({
   schemaVersion: z.number().int().min(1).max(3),
@@ -33,8 +49,23 @@ export const backupSnapshotSchema = z.object({
     fxRates: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     holdings: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     netWorthSnapshots: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+    statementReviews: z.array(statementReviewBackupSchema).optional().default([]),
     aiReports: z.array(z.record(z.string(), z.unknown())).optional().default([]),
   }),
+}).superRefine(({ data }, context) => {
+  const accountIds = new Set(data.accounts.map((account) => account.id));
+  const reviewKeys = new Set<string>();
+  for (const [index, review] of data.statementReviews.entries()) {
+    const key = `${review.accountId}:${review.month}`;
+    if (!accountIds.has(review.accountId) || reviewKeys.has(key)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['data', 'statementReviews', index],
+        message: 'Statement reviews must refer to an existing account and have a unique account and month.',
+      });
+    }
+    reviewKeys.add(key);
+  }
 });
 
 export type BackupSnapshot = z.infer<typeof backupSnapshotSchema>;
@@ -55,6 +86,7 @@ export async function buildBackupSnapshotObject() {
     holdingRows,
     snapshotRows,
     reportRows,
+    reviewRows,
   ] = await Promise.all([
     db.select().from(settings),
     db.select().from(accounts),
@@ -69,6 +101,7 @@ export async function buildBackupSnapshotObject() {
     db.select().from(holdings),
     db.select().from(netWorthSnapshots),
     db.select().from(aiReports),
+    db.select().from(statementReviews),
   ]);
 
   return {
@@ -93,6 +126,7 @@ export async function buildBackupSnapshotObject() {
       holdings: holdingRows,
       netWorthSnapshots: snapshotRows,
       aiReports: reportRows,
+      statementReviews: reviewRows,
     },
   };
 }
@@ -102,6 +136,7 @@ export async function restoreBackupSnapshotObject(snapshot: BackupSnapshot) {
   const d = snapshot.data;
   const [existingCfg] = await db.select().from(settings).where(eq(settings.id, 1));
 
+  await db.delete(statementReviews);
   await db.delete(transactionSplits);
   await db.delete(transactions);
   await db.delete(holdings);
@@ -166,6 +201,9 @@ export async function restoreBackupSnapshotObject(snapshot: BackupSnapshot) {
     await db
       .insert(transactionSplits)
       .values(d.transactionSplits as Array<typeof transactionSplits.$inferInsert>);
+  }
+  for (const review of d.statementReviews) {
+    await db.insert(statementReviews).values(review);
   }
   if (d.csvPresets.length > 0) {
     await db.insert(csvPresets).values(d.csvPresets as Array<typeof csvPresets.$inferInsert>);

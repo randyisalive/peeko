@@ -11,8 +11,11 @@ describe('versioned SQLite migrations', () => {
       '0000_initial',
       '0001_phase1_phase2',
       '0002_phase3_phase4',
+      '0003_phase5_phase6',
+      '0004_dynamic_recurring_date',
+      '0005_statement_reviews',
     ]);
-    expect(firstRun.totalApplied).toBe(3);
+    expect(firstRun.totalApplied).toBe(6);
 
     const tablesRes = await client.execute(
       `SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;`
@@ -22,10 +25,14 @@ describe('versioned SQLite migrations', () => {
     expect(tableNames).toContain('transaction_splits');
     expect(tableNames).toContain('ai_usage_logs');
     expect(tableNames).toContain('sync_targets');
+    expect(tableNames).toContain('categorization_rules');
+    expect(tableNames).toContain('profiles');
+    expect(tableNames).toContain('ious');
+    expect(tableNames).toContain('statement_reviews');
     expect(tableNames).toContain('_finsight_migrations');
 
     const secondRun = await runVersionedMigrations(client);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(3);
+    expect(secondRun.totalApplied).toBe(6);
   });
 });

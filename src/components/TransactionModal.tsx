@@ -3,9 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Camera, Plus, Trash2, X } from 'lucide-react';
-import { fromMinor, toMinor } from '@/lib/finance/currency';
+import { formatMoney, fromMinor, toMinor } from '@/lib/finance/currency';
+import { enqueueOfflineTransaction } from '@/lib/offline/queue';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
+import { CategoryIcon } from './FinanceIcons';
 import { AnimatedModal, MotionButton } from './MotionPrimitives';
 import {
   CurrencyInput,
@@ -22,6 +24,7 @@ export interface TxOptionItem {
   name: string;
   type?: string;
   color?: string;
+  icon?: string;
 }
 
 export interface EditableSplit {
@@ -51,6 +54,8 @@ interface TransactionModalProps {
   open: boolean;
   onClose: () => void;
   initialTx?: EditableTransaction | null;
+  entryCurrency?: string;
+  entryProfileId?: number;
   onSaved?: () => void;
 }
 
@@ -60,8 +65,10 @@ interface SplitDraftRow {
   note: string;
 }
 
-export function TransactionModal({ open, onClose, initialTx, onSaved }: TransactionModalProps) {
-  const { bumpDataVersion, currency, format } = useFinance();
+export function TransactionModal({ open, onClose, initialTx, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
+  const { bumpDataVersion, currency: workspaceCurrency, refreshOfflineCount } = useFinance();
+  const currency = entryCurrency ?? workspaceCurrency;
+  const format = (amount: number) => formatMoney(amount, currency);
 
   const { data: catData } = useQuery({
     queryKey: queryKeys.categories,
@@ -216,6 +223,7 @@ export function TransactionModal({ open, onClose, initialTx, onSaved }: Transact
     try {
       const payload = {
         date,
+        profileId: entryProfileId,
         amount: totalMinor,
         type,
         description: description.trim(),
@@ -231,21 +239,41 @@ export function TransactionModal({ open, onClose, initialTx, onSaved }: Transact
       };
 
       const isEdit = Boolean(initialTx?.id);
-      const res = await fetch(isEdit ? `/api/transactions/${initialTx!.id}` : '/api/transactions', {
-        method: isEdit ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
 
-      if (!res.ok) {
-        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(errJson.error || 'Failed to save transaction.');
+      if (!isEdit && typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueOfflineTransaction(payload);
+        await refreshOfflineCount();
+        onSaved?.();
+        onClose();
         return;
       }
 
-      bumpDataVersion();
-      onSaved?.();
-      onClose();
+      try {
+        const res = await fetch(isEdit ? `/api/transactions/${initialTx!.id}` : '/api/transactions', {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+          setError(errJson.error || 'Failed to save transaction.');
+          return;
+        }
+
+        bumpDataVersion();
+        onSaved?.();
+        onClose();
+      } catch (networkErr) {
+        if (!isEdit) {
+          await enqueueOfflineTransaction(payload);
+          await refreshOfflineCount();
+          onSaved?.();
+          onClose();
+          return;
+        }
+        throw networkErr;
+      }
     } catch {
       setError('Network error while saving transaction.');
     } finally {
@@ -402,7 +430,7 @@ export function TransactionModal({ open, onClose, initialTx, onSaved }: Transact
                   ...filteredCategories.map((c) => ({
                     value: String(c.id),
                     label: c.name,
-                    color: c.color,
+                    icon: <CategoryIcon name={c.name} icon={c.icon} />,
                   })),
                 ]}
               />
@@ -471,7 +499,7 @@ export function TransactionModal({ open, onClose, initialTx, onSaved }: Transact
                           ...filteredCategories.map((c) => ({
                             value: String(c.id),
                             label: c.name,
-                            color: c.color,
+                            icon: <CategoryIcon name={c.name} icon={c.icon} />,
                           })),
                         ]}
                       />

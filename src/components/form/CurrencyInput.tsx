@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { getCurrencyConfig } from '@/lib/finance/currency';
+import { fromMinor, getCurrencyConfig, toMinor } from '@/lib/finance/currency';
 
 export interface CurrencyInputProps {
   value: string;
@@ -34,25 +34,31 @@ function sanitizeDecimalInput(raw: string, allowNegative: boolean): string {
   return sign + rest;
 }
 
-function formatWithCommas(raw: string): string {
+function formatWithCurrencyLocale(raw: string, locale: string, fractionDigits: number): string {
   if (!raw || raw === '-' || raw === '.') return raw;
-  const neg = raw.startsWith('-');
-  const unsigned = neg ? raw.slice(1) : raw;
-  const [wholePart = '', fracPart] = unsigned.split('.');
-  const formattedWhole = wholePart
-    ? Number(wholePart).toLocaleString('en-US')
-    : '0';
-  const result = fracPart !== undefined ? `${formattedWhole}.${fracPart}` : formattedWhole;
-  return neg ? `-${result}` : result;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount)) return raw;
+  const displayAmount = fractionDigits === 0 ? Math.round(amount) : amount;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(displayAmount);
 }
 
-/** Decimal-safe currency input with currency symbol badge and clean comma formatting on blur. */
+function normalizeCurrencyInput(raw: string, fractionDigits: number): string {
+  if (!raw || raw === '-' || raw === '.') return raw;
+  const minor = toMinor(raw);
+  if (fractionDigits === 0) return String(Math.round(minor / 100));
+  return fromMinor(minor).toFixed(fractionDigits);
+}
+
+/** Decimal-safe amount input localized to its currency on blur. */
 export function CurrencyInput({
   value,
   onChange,
   currency = 'USD',
   id,
-  placeholder = '0.00',
+  placeholder,
   required = false,
   disabled = false,
   allowNegative = false,
@@ -65,7 +71,12 @@ export function CurrencyInput({
 
   const wrapperHeight = size === 'sm' ? 'h-9' : 'h-11';
   const textClass = size === 'sm' ? 'text-base sm:text-xs' : 'text-base sm:text-sm';
-  const displayValue = focused ? value : formatWithCommas(value);
+  const displayValue = focused
+    ? value
+    : formatWithCurrencyLocale(value, cfg.locale, cfg.fractionDigits);
+  const defaultPlaceholder = cfg.fractionDigits > 0 ? `0.${'0'.repeat(cfg.fractionDigits)}` : '0';
+  const effectivePlaceholder =
+    placeholder && !/^0(?:[.,]0+)?$/.test(placeholder) ? placeholder : defaultPlaceholder;
 
   return (
     <div
@@ -79,14 +90,18 @@ export function CurrencyInput({
       <input
         id={id}
         type="text"
-        inputMode={allowNegative ? 'text' : 'decimal'}
+        inputMode={allowNegative ? 'text' : cfg.fractionDigits === 0 ? 'numeric' : 'decimal'}
         required={required}
         disabled={disabled}
         aria-label={ariaLabel}
-        placeholder={placeholder}
+        placeholder={effectivePlaceholder}
         value={displayValue}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          const normalized = normalizeCurrencyInput(value, cfg.fractionDigits);
+          if (normalized !== value) onChange(normalized);
+        }}
         onChange={(e) => onChange(sanitizeDecimalInput(e.target.value, allowNegative))}
         className={`h-full w-full min-w-0 bg-transparent px-3 text-slate-900 tabular-nums outline-none placeholder:text-slate-400 dark:text-white ${textClass}`}
       />

@@ -131,7 +131,7 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
-  const { month, format, bumpDataVersion, openQuickAdd } = useFinance();
+  const { month, format, bumpDataVersion, openQuickAdd, openOnboarding } = useFinance();
   const [seeding, setSeeding] = useState(false);
 
   const { data, isLoading } = useQuery({
@@ -199,7 +199,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Monthly Overview</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            See what came in, what went out, and how much is safe to spend in {month}.
+            See what came in, what went out, and what is left for everyday spending in {month}.
           </p>
         </div>
         {data && !data.hasData && (
@@ -235,6 +235,14 @@ export default function DashboardPage() {
                 className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
               >
                 {seeding ? 'Loading...' : 'Load Sample Data'}
+              </MotionButton>
+              <MotionButton
+                type="button"
+                onClick={openOnboarding}
+                className="min-h-10 rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-medium text-sky-700 hover:bg-sky-50 dark:border-sky-800 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+              >
+                <Sparkles className="mr-1.5 inline h-4 w-4" />
+                1-Minute Setup
               </MotionButton>
               <MotionButton
                 type="button"

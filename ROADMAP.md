@@ -104,39 +104,56 @@ Focus: Harden local security, enable mobile/tablet convenience, and automate ful
 
 ---
 
-## Phase 5 — v1.1: Everyday Polish, Rules & Offline-First Speed (Planned)
+## Phase 5 — v1.1: Everyday Polish, Rules & Offline-First Speed (Completed)
 
 Focus: Make daily tracking faster with zero-token local automation, smoother onboarding, and true offline mobile entry.
 
-- [ ] **Local Auto-Categorization Rules (Zero-AI)**
+- [x] **Local Auto-Categorization Rules (Zero-AI)**
   - Create reusable merchant/keyword rules (e.g., `"Starbucks" → Dining`, `"Spotify" → Subscriptions`) that auto-assign category, account, and tags instantly on manual entry and CSV/OFX import without calling 9Router.
-- [ ] **Bulk Transaction Actions & Duplicate Guard**
+- [x] **Bulk Transaction Actions & Duplicate Guard**
   - Multi-select rows in `/transactions` to bulk-recategorize, bulk-tag, mark tax-deductible, or delete, plus automatic duplicate warnings during bank statement imports.
-- [ ] **Budget Rollover & Paycheck Planner**
+- [x] **Budget Rollover & Paycheck Planner**
   - Optional category rollover (carry leftover budget into next month for irregular spending) and a simple paycheck allocation view alongside Safe-to-Spend.
-- [ ] **True Offline Mobile Queue (Service Worker + IndexedDB)**
+- [x] **True Offline Mobile Queue (Service Worker + IndexedDB)**
   - Cache the app shell and queue quick mobile entries offline so expenses logged away from home sync automatically to local SQLite once back on LAN/VPN.
-- [ ] **Plain-English First-Run Onboarding Wizard**
+- [x] **Plain-English First-Run Onboarding Wizard**
   - Guided 3-step setup for new users: choose currency, add starting accounts, and pick a starter budget template (Solo, Family, Freelancer) instead of an empty screen.
-- [ ] **Command Palette & Keyboard Shortcuts (`Cmd/Ctrl + K`)**
+- [x] **Command Palette & Keyboard Shortcuts (`Cmd/Ctrl + K`)**
   - Instant search across transactions, accounts, loans, and goals, plus single-key shortcuts for quick-add and navigation on desktop.
 
 ---
 
-## Phase 6 — v1.2: Historical Wealth, Shared Ledgers & Automated Feeds (Planned)
+## Phase 6 — v1.2: Historical Wealth, Shared Ledgers & Automated Feeds (Completed)
 
 Focus: Long-term wealth tracking, household/side-business separation, and optional hands-free updates.
 
-- [ ] **Monthly Net Worth & Debt History Snapshots**
+- [x] **Monthly Net Worth & Debt History Snapshots**
   - Store automatic end-of-month snapshots in SQLite to chart real Net Worth, Debt Paydown, and Savings Rate trends across months and years.
-- [ ] **Optional Live FX & Investment Price Sync**
+- [x] **Optional Live FX & Investment Price Sync**
   - Opt-in refresh for currency exchange rates and stock/ETF/crypto prices from public endpoints, with manual offline overrides always preserved.
-- [ ] **Multi-Profile / Household Workspaces**
+- [x] **Multi-Profile / Household Workspaces**
   - Switch between separate local ledgers (e.g., *Personal*, *Household*, *Freelance*) with isolated budgets and an optional combined overview.
-- [ ] **Reimbursements & IOU Tracker**
+- [x] **Reimbursements & IOU Tracker**
   - Track shared bills or work expenses owed back to you so reimbursed spending does not skew your real monthly budget.
-- [ ] **Background Auto-Backup Scheduler**
+- [x] **Background Auto-Backup Scheduler**
   - Built-in cron runner for Docker/self-hosted deployments to automatically run WebDAV, S3, or local folder backups on a schedule with last-run status alerts.
+
+---
+
+## Phase 7 — v1.3: Statement Reconciliation & Month-End Review (Completed)
+
+Help users match their FinSight records to bank and credit card statements and resolve differences before reviewing the month.
+
+- [x] **Icons for categories, lenders, and transactions**
+  - Use local Lucide and SVG icons to help identify entries at a glance. Show the GoPay mark for GoPay lenders, a dumbbell for gym transactions, and general-purpose icons for names FinSight does not recognize.
+- [x] **Statement matching**
+  - Reuse the existing CSV, OFX, and QIF parsers to suggest matches against entries in the selected account and workspace. Start with signed amounts in the account currency and nearby dates. Let users confirm uncertain matches, enter missing transactions through the existing form, and undo a match. Match split transactions at the parent transaction amount and transfers at the amount posted to the selected account.
+- [x] **Balance checks**
+  - Let users enter a statement end date and closing balance, then show the difference between that balance and the balance accounted for by cleared entries. Calculate the difference in integer minor units in the account currency. Save reconciliation progress locally so users can resume a review and see when a later edit or deletion affects a completed review.
+- [x] **Month-end checklist**
+  - Show which accounts still need a statement review, which imported rows remain unmatched, and which reconciled balances need another look. Link each item to the relevant account or transaction view and keep the checklist scoped to the active workspace.
+
+Verify that reimporting a statement never creates another copy of an already matched entry. Cover split transactions, both sides of transfers, refunds, and workspace isolation with focused tests. Exercise statement import through balance review in Playwright and check the review flow in light and dark modes at widths from 360px to 412px.
 
 ---
 
@@ -145,3 +162,4 @@ Focus: Long-term wealth tracking, household/side-business separation, and option
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.
 2. Validate all API inputs with `zod` and maintain server-side proxying for all 9Router calls.
 3. Run `npm test`, `npx tsc --noEmit`, and `npm run build` before committing changes.
+4. For every phase update, review form alignment across the app, including modal forms. Check multi-column rows on desktop and stacked fields at widths from 360px to 412px in both light and dark modes. Verify that adjacent controls line up even when labels wrap or helper text appears, and that forms fit without horizontal scrolling. Fix any misalignment and recheck the affected forms before marking the phase complete.

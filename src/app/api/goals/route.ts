@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
-import { savingsGoals } from '@/db/schema';
+import { savingsGoals, settings } from '@/db/schema';
 import { calculateGoalProgress } from '@/lib/finance/metrics';
 
 const createGoalSchema = z.object({
@@ -15,12 +15,29 @@ const createGoalSchema = z.object({
     .enum(['emergency', 'sinking_fund', 'investment', 'purchase', 'other'])
     .default('sinking_fund'),
   priority: z.number().int().min(1).max(10).optional().default(1),
+  profileId: z.number().int().positive().optional(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await ensureDbReady();
-    const rows = await db.select().from(savingsGoals).orderBy(asc(savingsGoals.priority));
+    const rawProfile = req.nextUrl.searchParams.get('profileId');
+    let rows = await db.select().from(savingsGoals).orderBy(asc(savingsGoals.priority));
+
+    if (rawProfile !== 'all' && rawProfile !== '0') {
+      let filterProfileId: number | null = null;
+      if (rawProfile) {
+        const parsed = parseInt(rawProfile, 10);
+        if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
+      } else {
+        const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+        if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
+      }
+      if (filterProfileId !== null) {
+        rows = rows.filter((g) => g.profileId === filterProfileId);
+      }
+    }
+
     const enriched = rows.map((g) => ({
       ...g,
       ...calculateGoalProgress(g),
@@ -41,6 +58,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid savings goal payload' }, { status: 400 });
     }
     const d = parsed.data;
+    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+    const effectiveProfileId =
+      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+
     const nowIso = new Date().toISOString();
     const [created] = await db
       .insert(savingsGoals)
@@ -52,6 +73,7 @@ export async function POST(req: NextRequest) {
         monthlyContribution: d.monthlyContribution,
         category: d.category,
         priority: d.priority,
+        profileId: effectiveProfileId,
         createdAt: nowIso,
         updatedAt: nowIso,
       })

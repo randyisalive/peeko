@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Area,
   Bar,
@@ -20,14 +20,17 @@ import {
   Download,
   FileSpreadsheet,
   Printer,
+  RefreshCw,
   RotateCcw,
   Sliders,
   TrendingUp,
 } from 'lucide-react';
 import { useFinance } from '@/components/FinanceContext';
+import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
 import {
   AnimatedTabPanel,
   AnimatedTabs,
+  MotionButton,
   StaggerContainer,
   StaggerItem,
 } from '@/components/MotionPrimitives';
@@ -71,6 +74,17 @@ interface AnalyticsPayload {
   scenarioBaseline: ScenarioBaseline;
 }
 
+interface SnapshotItem {
+  id: number;
+  month: string;
+  totalAssets: number;
+  totalLiabilities: number;
+  netWorth: number;
+  savingsRatePct: number;
+  monthlyIncome: number;
+  monthlyExpenses: number;
+}
+
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
@@ -80,36 +94,63 @@ function formatCompactAxis(val: number): string {
   return `${val}`;
 }
 
+function amountFromIncomePercent(monthlyIncomeMinor: number, incomePct: number): number {
+  return Math.round((monthlyIncomeMinor * incomePct) / 100);
+}
+
 export default function AnalyticsPage() {
-  const { month, format, currency } = useFinance();
+  const { month, format, currency, bumpDataVersion } = useFinance();
   const [tab, setTab] = useState<'forecast' | 'scenario' | 'subscriptions' | 'tax'>('forecast');
   const [horizon, setHorizon] = useState<3 | 6 | 12>(6);
   const [taxYear, setTaxYear] = useState<string>(() => String(new Date().getFullYear()));
+  const [savingSnapshot, setSavingSnapshot] = useState(false);
 
   const [incomePct, setIncomePct] = useState(0);
-  const [extraSavings, setExtraSavings] = useState(0);
-  const [extraDebt, setExtraDebt] = useState(0);
-  const [extraExpense, setExtraExpense] = useState(0);
+  const [extraSavingsPct, setExtraSavingsPct] = useState(0);
+  const [extraDebtPct, setExtraDebtPct] = useState(0);
+  const [extraExpensePct, setExtraExpensePct] = useState(0);
   const [newLoanAmtInput, setNewLoanAmtInput] = useState('0');
   const [newLoanAprInput, setNewLoanAprInput] = useState('6.5');
   const [newLoanTerm, setNewLoanTerm] = useState(36);
 
   const { data, isLoading } = useQuery({
-    queryKey: queryKeys.analytics(horizon, taxYear, month),
+    queryKey: queryKeys.analytics(horizon, taxYear, month, currency),
     queryFn: () =>
       fetchJson<AnalyticsPayload>(
         `/api/analytics?months=${horizon}&year=${encodeURIComponent(taxYear)}&month=${encodeURIComponent(month)}`
       ),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData) =>
+      previousData?.currency === currency ? previousData : undefined,
   });
+
+  const { data: snapshotData } = useQuery({
+    queryKey: queryKeys.snapshots,
+    queryFn: () => fetchJson<{ snapshots: SnapshotItem[] }>('/api/snapshots'),
+  });
+
+  async function handleSaveSnapshot() {
+    setSavingSnapshot(true);
+    try {
+      const res = await fetch('/api/snapshots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month }),
+      });
+      if (res.ok) {
+        bumpDataVersion();
+      }
+    } finally {
+      setSavingSnapshot(false);
+    }
+  }
 
   const scenarioResult = useMemo(() => {
     if (!data?.scenarioBaseline) return null;
     return simulateFinancialScenario(data.scenarioBaseline, {
       incomeChangePct: incomePct,
-      extraMonthlySavings: toMinor(extraSavings),
-      extraMonthlyDebt: toMinor(extraDebt),
-      additionalMonthlyExpense: toMinor(extraExpense),
+      extraMonthlySavings: amountFromIncomePercent(data.scenarioBaseline.monthlyIncome, extraSavingsPct),
+      extraMonthlyDebt: amountFromIncomePercent(data.scenarioBaseline.monthlyIncome, extraDebtPct),
+      additionalMonthlyExpense: amountFromIncomePercent(data.scenarioBaseline.monthlyIncome, extraExpensePct),
       newLoanAmount: toMinor(newLoanAmtInput),
       newLoanApr: parseFloat(newLoanAprInput) || 0,
       newLoanTermMonths: newLoanTerm,
@@ -117,9 +158,9 @@ export default function AnalyticsPage() {
   }, [
     data,
     incomePct,
-    extraSavings,
-    extraDebt,
-    extraExpense,
+    extraSavingsPct,
+    extraDebtPct,
+    extraExpensePct,
     newLoanAmtInput,
     newLoanAprInput,
     newLoanTerm,
@@ -127,9 +168,9 @@ export default function AnalyticsPage() {
 
   function resetScenario() {
     setIncomePct(0);
-    setExtraSavings(0);
-    setExtraDebt(0);
-    setExtraExpense(0);
+    setExtraSavingsPct(0);
+    setExtraDebtPct(0);
+    setExtraExpensePct(0);
     setNewLoanAmtInput('0');
     setNewLoanAprInput('6.5');
     setNewLoanTerm(36);
@@ -141,6 +182,13 @@ export default function AnalyticsPage() {
     Income: fromMinor(p.projectedIncome),
     Outflow: fromMinor(p.projectedExpenses + p.projectedLoanPayments + p.projectedGoalContributions),
     RemainingDebt: fromMinor(p.remainingDebtBalance),
+  }));
+
+  const snapshotChartData = (snapshotData?.snapshots ?? []).map((s) => ({
+    month: s.month,
+    NetWorth: fromMinor(s.netWorth),
+    Debt: fromMinor(s.totalLiabilities),
+    SavingsRate: s.savingsRatePct,
   }));
 
   const scenarioChartData = scenarioResult
@@ -332,6 +380,103 @@ export default function AnalyticsPage() {
                 </table>
               </div>
             </div>
+
+            {/* Historical Net Worth, Debt & Savings Rate Snapshots */}
+            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold">
+                    Monthly Wealth, Debt &amp; Savings Rate History
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tracks real month-by-month snapshots of your total wealth, debt left, and percentage of income saved.
+                  </p>
+                </div>
+                <MotionButton
+                  type="button"
+                  disabled={savingSnapshot}
+                  onClick={() => void handleSaveSnapshot()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${savingSnapshot ? 'animate-spin' : ''}`} />
+                  {savingSnapshot ? 'Saving...' : 'Save Snapshot Now'}
+                </MotionButton>
+              </div>
+
+              {snapshotChartData.length === 0 ? (
+                <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                  No historical monthly snapshots yet. Snapshots save automatically when you record transactions.
+                </p>
+              ) : (
+                <div className="mt-4 h-72 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                      data={snapshotChartData}
+                      margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                      <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
+                      <YAxis
+                        yAxisId="money"
+                        width={46}
+                        tick={{ fontSize: 11 }}
+                        tickFormatter={formatCompactAxis}
+                        stroke="#94a3b8"
+                      />
+                      <YAxis
+                        yAxisId="pct"
+                        orientation="right"
+                        width={40}
+                        unit="%"
+                        tick={{ fontSize: 11 }}
+                        stroke="#10b981"
+                      />
+                      <Tooltip
+                        formatter={(val, name) =>
+                          name === 'Savings Rate %'
+                            ? `${Number(val) || 0}%`
+                            : format(Math.round((Number(val) || 0) * 100))
+                        }
+                        contentStyle={{
+                          borderRadius: '12px',
+                          border: '1px solid rgba(148,163,184,0.25)',
+                          backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                          color: '#f8fafc',
+                          fontSize: '12px',
+                        }}
+                        itemStyle={{ color: '#f8fafc' }}
+                        labelStyle={{ color: '#cbd5e1' }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Area
+                        yAxisId="money"
+                        type="monotone"
+                        dataKey="NetWorth"
+                        name="Total Wealth"
+                        stroke="#0ea5e9"
+                        fill="rgba(14,165,233,0.18)"
+                        strokeWidth={2.5}
+                      />
+                      <Bar
+                        yAxisId="money"
+                        dataKey="Debt"
+                        name="Debt Balance"
+                        fill="#f43f5e"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Line
+                        yAxisId="pct"
+                        type="monotone"
+                        dataKey="SavingsRate"
+                        name="Savings Rate %"
+                        stroke="#10b981"
+                        strokeWidth={2}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -345,7 +490,7 @@ export default function AnalyticsPage() {
                     <h2 className="text-base font-semibold">Test Changes ({currency})</h2>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Test a raise, new loan, or extra savings before you decide.
+                    Test a raise or new loan. Monthly money sliders range from 0–50% of your income.
                   </p>
                 </div>
                 <button
@@ -371,34 +516,34 @@ export default function AnalyticsPage() {
 
               <RadixSlider
                 min={0}
-                max={2000}
-                step={50}
-                value={extraSavings}
-                onValueChange={setExtraSavings}
+                max={50}
+                step={1}
+                value={extraSavingsPct}
+                onValueChange={setExtraSavingsPct}
                 label="Extra Saved Each Month"
-                valueLabel={`+${format(toMinor(extraSavings))}`}
+                valueLabel={`+${format(amountFromIncomePercent(data?.scenarioBaseline.monthlyIncome ?? 0, extraSavingsPct))}`}
                 accent="emerald"
               />
 
               <RadixSlider
                 min={0}
-                max={2000}
-                step={50}
-                value={extraDebt}
-                onValueChange={setExtraDebt}
+                max={50}
+                step={1}
+                value={extraDebtPct}
+                onValueChange={setExtraDebtPct}
                 label="Extra Debt Paid Each Month"
-                valueLabel={`+${format(toMinor(extraDebt))}`}
+                valueLabel={`+${format(amountFromIncomePercent(data?.scenarioBaseline.monthlyIncome ?? 0, extraDebtPct))}`}
                 accent="rose"
               />
 
               <RadixSlider
                 min={0}
-                max={2000}
-                step={50}
-                value={extraExpense}
-                onValueChange={setExtraExpense}
+                max={50}
+                step={1}
+                value={extraExpensePct}
+                onValueChange={setExtraExpensePct}
                 label="New Monthly Expense"
-                valueLabel={`+${format(toMinor(extraExpense))}`}
+                valueLabel={`+${format(amountFromIncomePercent(data?.scenarioBaseline.monthlyIncome ?? 0, extraExpensePct))}`}
                 accent="amber"
               />
 
@@ -695,8 +840,9 @@ export default function AnalyticsPage() {
                         key={c.category}
                         className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70"
                       >
-                        <span className="truncate">
-                          {c.category} ({c.count})
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <CategoryIcon name={c.category} />
+                          <span className="truncate">{c.category} ({c.count})</span>
                         </span>
                         <span className="shrink-0 font-semibold">{format(c.total)}</span>
                       </li>
@@ -720,8 +866,18 @@ export default function AnalyticsPage() {
                       {data.taxSummary.transactions.map((t) => (
                         <tr key={t.id}>
                           <td className="whitespace-nowrap px-4 py-2.5 text-slate-500 dark:text-slate-400">{t.date}</td>
-                          <td className="px-4 py-2.5 font-medium">{t.description}</td>
-                          <td className="whitespace-nowrap px-4 py-2.5">{t.categoryName}</td>
+                          <td className="px-4 py-2.5 font-medium">
+                            <span className="flex items-center gap-1.5">
+                              <TransactionIcon description={t.description} categoryName={t.categoryName} type={t.type} />
+                              <span>{t.description}</span>
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5">
+                            <span className="flex items-center gap-1.5">
+                              <CategoryIcon name={t.categoryName} />
+                              {t.categoryName}
+                            </span>
+                          </td>
                           <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold">
                             {format(t.amount)}
                           </td>

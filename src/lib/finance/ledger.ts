@@ -1,4 +1,4 @@
-import { and, eq, lte, sql } from 'drizzle-orm';
+import { and, eq, like, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   accounts,
@@ -10,7 +10,11 @@ import {
   settings,
   transactions,
 } from '@/db/schema';
-import { calculateNetWorth } from './metrics';
+import { calculateNetWorth, calculateSavingsRate } from './metrics';
+import {
+  advanceRecurringDueDate,
+  type RecurringDateRule,
+} from './recurring-dates';
 
 export interface TransactionEffect {
   amount: number;
@@ -93,16 +97,29 @@ export async function applyTransactionEffects(tx: TransactionEffect, direction: 
   }
 }
 
-export async function syncCurrentNetWorthSnapshot(): Promise<void> {
-  const [[cfg], allAccounts, activeLoans, fxMap] = await Promise.all([
+export async function syncCurrentNetWorthSnapshot(targetMonth?: string): Promise<void> {
+  const month =
+    targetMonth && /^\d{4}-\d{2}$/.test(targetMonth)
+      ? targetMonth
+      : getLocalCurrentYearMonth();
+
+  const [[cfg], allAccounts, activeLoans, fxMap, monthTxs] = await Promise.all([
     db.select().from(settings).where(eq(settings.id, 1)),
     db.select().from(accounts),
     db.select().from(loans).where(eq(loans.isActive, true)),
     getFxRatesMap(),
+    db.select().from(transactions).where(like(transactions.date, `${month}%`)),
   ]);
 
+  let monthlyIncome = 0;
+  let monthlyExpenses = 0;
+  for (const tx of monthTxs) {
+    if (tx.type === 'income') monthlyIncome += tx.amount;
+    else if (tx.type === 'expense') monthlyExpenses += tx.amount;
+  }
+
   const nw = calculateNetWorth(allAccounts, activeLoans, cfg?.currency ?? 'USD', fxMap);
-  const month = getLocalCurrentYearMonth();
+  const savingsRatePct = calculateSavingsRate(monthlyIncome, monthlyExpenses);
   const nowIso = new Date().toISOString();
 
   await db
@@ -112,6 +129,9 @@ export async function syncCurrentNetWorthSnapshot(): Promise<void> {
       totalAssets: nw.totalAssets,
       totalLiabilities: nw.totalLiabilities,
       netWorth: nw.netWorth,
+      savingsRatePct,
+      monthlyIncome,
+      monthlyExpenses,
       createdAt: nowIso,
     })
     .onConflictDoUpdate({
@@ -120,6 +140,9 @@ export async function syncCurrentNetWorthSnapshot(): Promise<void> {
         totalAssets: nw.totalAssets,
         totalLiabilities: nw.totalLiabilities,
         netWorth: nw.netWorth,
+        savingsRatePct,
+        monthlyIncome,
+        monthlyExpenses,
       },
     });
 }
@@ -143,17 +166,13 @@ export async function insertTransactionWithEffects(
   return created;
 }
 
-export function advanceDueDate(dateStr: string, frequency: string): string {
-  const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
-  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
-  if (frequency === 'weekly') dt.setDate(dt.getDate() + 7);
-  else if (frequency === 'biweekly') dt.setDate(dt.getDate() + 14);
-  else if (frequency === 'yearly') dt.setFullYear(dt.getFullYear() + 1);
-  else dt.setMonth(dt.getMonth() + 1);
-
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
-    dt.getDate()
-  ).padStart(2, '0')}`;
+export function advanceDueDate(
+  dateStr: string,
+  frequency: string,
+  dateRule: RecurringDateRule = 'fixed_day',
+  businessDayOffset = 2
+): string {
+  return advanceRecurringDueDate(dateStr, frequency, dateRule, businessDayOffset);
 }
 
 /**
@@ -195,7 +214,12 @@ export async function processAutoPostRecurring(): Promise<{ postedCount: number 
         recurringId: rule.id,
         createdAt: new Date().toISOString(),
       });
-      nextDue = advanceDueDate(nextDue, rule.frequency);
+      nextDue = advanceDueDate(
+        nextDue,
+        rule.frequency,
+        (rule.dateRule as RecurringDateRule) || 'fixed_day',
+        rule.businessDayOffset ?? 2
+      );
       postedCount++;
       guard++;
     }

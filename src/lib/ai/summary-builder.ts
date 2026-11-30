@@ -107,6 +107,7 @@ function getPreviousMonthYm(ym: string): string {
 export async function buildFinancialSummaryForMonth(month?: string): Promise<{
   summary: SanitizedFinancialSummary;
   estimatedTokens: number;
+  previousCategorySpending: ReadonlyMap<number, number>;
 }> {
   const targetMonth = month && /^\d{4}-\d{2}$/.test(month) ? month : getCurrentYearMonth();
   const prevMonth = getPreviousMonthYm(targetMonth);
@@ -252,5 +253,5 @@ export async function buildFinancialSummaryForMonth(month?: string): Promise<{
   const jsonLen = JSON.stringify(summary).length;
   const estimatedTokens = Math.ceil(jsonLen / 4);
 
-  return { summary, estimatedTokens };
+  return { summary, estimatedTokens, previousCategorySpending: prevCatMap };
 }

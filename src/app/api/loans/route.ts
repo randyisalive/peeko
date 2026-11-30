@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
-import { loans } from '@/db/schema';
+import { loans, settings } from '@/db/schema';
 import { calculateAmortizationSchedule } from '@/lib/finance/loans';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
@@ -19,12 +19,28 @@ const createLoanSchema = z.object({
   dueDay: z.number().int().min(1).max(31).default(15),
   termMonths: z.number().int().min(1).max(600).default(36),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  profileId: z.number().int().positive().optional(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await ensureDbReady();
-    const rows = await db.select().from(loans).orderBy(desc(loans.apr));
+    const rawProfile = req.nextUrl.searchParams.get('profileId');
+    let rows = await db.select().from(loans).orderBy(desc(loans.apr));
+
+    if (rawProfile !== 'all' && rawProfile !== '0') {
+      let filterProfileId: number | null = null;
+      if (rawProfile) {
+        const parsed = parseInt(rawProfile, 10);
+        if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
+      } else {
+        const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+        if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
+      }
+      if (filterProfileId !== null) {
+        rows = rows.filter((l) => l.profileId === filterProfileId);
+      }
+    }
 
     const enriched = rows.map((loan) => {
       const amort = calculateAmortizationSchedule({
@@ -72,6 +88,9 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+    const effectiveProfileId =
+      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
     const nowIso = new Date().toISOString();
     const [created] = await db
       .insert(loans)
@@ -87,6 +106,7 @@ export async function POST(req: NextRequest) {
         termMonths: d.termMonths,
         startDate: d.startDate,
         isActive: d.currentBalance > 0,
+        profileId: effectiveProfileId,
         createdAt: nowIso,
         updatedAt: nowIso,
       })

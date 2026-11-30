@@ -25,6 +25,8 @@ const patchSettingsSchema = z.object({
   nineRouterFastModel: z.string().max(200).optional(),
   nineRouterReasoningModel: z.string().max(200).optional(),
   nineRouterVisionModel: z.string().max(200).optional(),
+  onboardingCompleted: z.boolean().optional(),
+  activeProfileId: z.number().int().min(0).optional(),
 });
 
 function formatSettingsResponse(row: typeof settings.$inferSelect) {
@@ -42,6 +44,8 @@ function formatSettingsResponse(row: typeof settings.$inferSelect) {
     nineRouterReasoningModel: row.nineRouterReasoningModel,
     nineRouterVisionModel: row.nineRouterVisionModel,
     lockEnabled: row.lockEnabled,
+    onboardingCompleted: row.onboardingCompleted,
+    activeProfileId: row.activeProfileId,
     hasApiKey: row.nineRouterApiKey.length > 0,
     maskedApiKey: maskApiKey(row.nineRouterApiKey),
     updatedAt: row.updatedAt,
@@ -99,6 +103,12 @@ export async function PATCH(req: NextRequest) {
     }
     if (d.nineRouterVisionModel !== undefined) {
       updateData.nineRouterVisionModel = d.nineRouterVisionModel.trim();
+    }
+    if (d.onboardingCompleted !== undefined) {
+      updateData.onboardingCompleted = d.onboardingCompleted;
+    }
+    if (d.activeProfileId !== undefined) {
+      updateData.activeProfileId = d.activeProfileId;
     }
 
     const [updated] = await db

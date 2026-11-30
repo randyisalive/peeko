@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
-import { accounts } from '@/db/schema';
+import { accounts, settings } from '@/db/schema';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
 const createAccountSchema = z.object({
@@ -14,12 +15,32 @@ const createAccountSchema = z.object({
   paymentDueDay: z.number().int().min(1).max(31).nullable().optional(),
   isLiquid: z.boolean().optional(),
   institution: z.string().max(100).optional().default(''),
+  profileId: z.number().int().positive().optional(),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await ensureDbReady();
-    const rows = await db.select().from(accounts);
+    const rawProfile = req.nextUrl.searchParams.get('profileId');
+    let rows = await db.select().from(accounts);
+
+    if (rawProfile === 'all' || rawProfile === '0') {
+      return NextResponse.json({ accounts: rows });
+    }
+
+    let filterProfileId: number | null = null;
+    if (rawProfile) {
+      const parsed = parseInt(rawProfile, 10);
+      if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
+    } else {
+      const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+      if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
+    }
+
+    if (filterProfileId !== null) {
+      rows = rows.filter((a) => a.profileId === filterProfileId);
+    }
+
     return NextResponse.json({ accounts: rows });
   } catch (err) {
     console.error('GET /api/accounts error:', err);
@@ -36,6 +57,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid account payload' }, { status: 400 });
     }
     const d = parsed.data;
+    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+    const effectiveProfileId =
+      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+
     const nowIso = new Date().toISOString();
     const defaultLiquid = d.type === 'cash' || d.type === 'checking' || d.type === 'savings';
 
@@ -51,6 +76,7 @@ export async function POST(req: NextRequest) {
         paymentDueDay: d.type === 'credit_card' ? (d.paymentDueDay ?? null) : null,
         isLiquid: d.isLiquid ?? defaultLiquid,
         institution: d.institution.trim(),
+        profileId: effectiveProfileId,
         createdAt: nowIso,
         updatedAt: nowIso,
       })

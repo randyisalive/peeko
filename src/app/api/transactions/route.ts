@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, gte, like, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
-import { accounts, categories, transactions, transactionSplits } from '@/db/schema';
+import {
+  accounts,
+  categories,
+  categorizationRules,
+  settings,
+  transactions,
+  transactionSplits,
+} from '@/db/schema';
 import { insertTransactionWithEffects, parseTagsJson } from '@/lib/finance/ledger';
+import { matchCategorizationRule } from '@/lib/finance/rules';
 
 const splitItemSchema = z.object({
   categoryId: z.number().int().positive().nullable(),
@@ -24,6 +32,7 @@ const createTxSchema = z.object({
   toAccountId: z.number().int().positive().nullable().optional(),
   loanId: z.number().int().positive().nullable().optional(),
   goalId: z.number().int().positive().nullable().optional(),
+  profileId: z.number().int().positive().optional(),
   splits: z.array(splitItemSchema).optional().default([]),
 });
 
@@ -36,6 +45,7 @@ export async function GET(req: NextRequest) {
     const type = sp.get('type');
     const categoryId = sp.get('categoryId');
     const accountId = sp.get('accountId');
+    const profileId = sp.get('profileId');
     const from = sp.get('from');
     const to = sp.get('to');
     const taxOnly = sp.get('taxDeductible') === 'true';
@@ -55,6 +65,12 @@ export async function GET(req: NextRequest) {
     }
     if (taxOnly) {
       conditions.push(eq(transactions.isTaxDeductible, true));
+    }
+    if (profileId && profileId !== 'all') {
+      const pid = parseInt(profileId, 10);
+      if (Number.isFinite(pid)) {
+        conditions.push(eq(transactions.profileId, pid));
+      }
     }
     if (accountId && accountId !== 'all') {
       const aid = parseInt(accountId, 10);
@@ -163,20 +179,51 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let resolvedCategoryId = d.splits.length > 0 ? d.splits[0].categoryId : d.categoryId ?? null;
+    let resolvedAccountId = d.accountId ?? null;
+    const mergedTags = [...d.tags];
+
+    if (resolvedCategoryId === null && d.splits.length === 0 && d.type !== 'transfer') {
+      const activeRules = await db
+        .select()
+        .from(categorizationRules)
+        .where(eq(categorizationRules.isActive, true));
+      const matched = matchCategorizationRule(
+        { description: d.description, type: d.type },
+        activeRules
+      );
+      if (matched) {
+        resolvedCategoryId = matched.categoryId;
+        if (resolvedAccountId === null && matched.accountId !== null) {
+          resolvedAccountId = matched.accountId;
+        }
+        for (const rt of matched.tags) {
+          if (!mergedTags.includes(rt)) mergedTags.push(rt);
+        }
+      }
+    }
+
+    let effectiveProfileId = d.profileId;
+    if (!effectiveProfileId) {
+      const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+      effectiveProfileId = cfg?.activeProfileId || 1;
+    }
+
     const created = await insertTransactionWithEffects({
       date: d.date,
       amount: d.amount,
       type: d.type,
       description: d.description.trim(),
       notes: d.notes,
-      tags: JSON.stringify(d.tags),
+      tags: JSON.stringify(mergedTags),
       isTaxDeductible: d.isTaxDeductible,
-      categoryId: d.splits.length > 0 ? d.splits[0].categoryId : d.categoryId ?? null,
-      accountId: d.accountId ?? null,
+      categoryId: resolvedCategoryId,
+      accountId: resolvedAccountId,
       toAccountId: d.type === 'transfer' ? d.toAccountId ?? null : null,
       loanId: d.loanId ?? null,
       goalId: d.goalId ?? null,
       recurringId: null,
+      profileId: effectiveProfileId,
       createdAt: new Date().toISOString(),
     });
 

@@ -3,6 +3,10 @@ import { asc } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { accounts, categories, recurringTransactions } from '@/db/schema';
+import {
+  computeNextDynamicDueDate,
+  type RecurringDateRule,
+} from '@/lib/finance/recurring-dates';
 
 const createRecurringSchema = z.object({
   name: z.string().min(1).max(120),
@@ -10,7 +14,12 @@ const createRecurringSchema = z.object({
   type: z.enum(['income', 'expense']),
   frequency: z.enum(['weekly', 'biweekly', 'monthly', 'yearly']).default('monthly'),
   dayOfMonth: z.number().int().min(1).max(31).default(1),
-  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dateRule: z
+    .enum(['fixed_day', 'working_days_before_month_end', 'last_day_of_month'])
+    .optional()
+    .default('fixed_day'),
+  businessDayOffset: z.number().int().min(1).max(10).optional().default(2),
+  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   categoryId: z.number().int().positive().nullable().optional(),
   accountId: z.number().int().positive().nullable().optional(),
   autoPost: z.boolean().optional().default(false),
@@ -52,6 +61,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid recurring payload' }, { status: 400 });
     }
     const d = parsed.data;
+    const effectiveRule: RecurringDateRule =
+      d.frequency === 'monthly' ? d.dateRule : 'fixed_day';
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const resolvedNextDue =
+      effectiveRule !== 'fixed_day'
+        ? d.nextDueDate ||
+          computeNextDynamicDueDate(effectiveRule, todayStr, d.businessDayOffset)
+        : d.nextDueDate || todayStr;
+    const resolvedDay = parseInt(resolvedNextDue.slice(8, 10), 10) || d.dayOfMonth;
+
     const [created] = await db
       .insert(recurringTransactions)
       .values({
@@ -59,8 +78,10 @@ export async function POST(req: NextRequest) {
         amount: d.amount,
         type: d.type,
         frequency: d.frequency,
-        dayOfMonth: d.dayOfMonth,
-        nextDueDate: d.nextDueDate,
+        dayOfMonth: resolvedDay,
+        dateRule: effectiveRule,
+        businessDayOffset: d.businessDayOffset,
+        nextDueDate: resolvedNextDue,
         categoryId: d.categoryId ?? null,
         accountId: d.accountId ?? null,
         autoPost: d.autoPost,
