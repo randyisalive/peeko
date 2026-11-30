@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { asc } from 'drizzle-orm';
+import { z } from 'zod';
+import { db, ensureDbReady } from '@/db';
+import { accounts, categories, recurringTransactions } from '@/db/schema';
+
+const createRecurringSchema = z.object({
+  name: z.string().min(1).max(120),
+  amount: z.number().int().positive(),
+  type: z.enum(['income', 'expense']),
+  frequency: z.enum(['weekly', 'biweekly', 'monthly', 'yearly']).default('monthly'),
+  dayOfMonth: z.number().int().min(1).max(31).default(1),
+  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  categoryId: z.number().int().positive().nullable().optional(),
+  accountId: z.number().int().positive().nullable().optional(),
+  autoPost: z.boolean().optional().default(false),
+  isActive: z.boolean().optional().default(true),
+});
+
+export async function GET() {
+  try {
+    await ensureDbReady();
+    const [rows, allCats, allAccs] = await Promise.all([
+      db.select().from(recurringTransactions).orderBy(asc(recurringTransactions.nextDueDate)),
+      db.select().from(categories),
+      db.select().from(accounts),
+    ]);
+    const catMap = new Map(allCats.map((c) => [c.id, c]));
+    const accMap = new Map(allAccs.map((a) => [a.id, a]));
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const enriched = rows.map((r) => ({
+      ...r,
+      isOverdue: r.isActive && r.nextDueDate < todayStr,
+      categoryName: r.categoryId ? catMap.get(r.categoryId)?.name ?? 'Uncategorized' : 'Uncategorized',
+      accountName: r.accountId ? accMap.get(r.accountId)?.name ?? '—' : '—',
+    }));
+
+    return NextResponse.json({ recurring: enriched });
+  } catch (err) {
+    console.error('GET /api/recurring error:', err);
+    return NextResponse.json({ error: 'Failed to load recurring transactions' }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    await ensureDbReady();
+    const json = await req.json();
+    const parsed = createRecurringSchema.safeParse(json);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid recurring payload' }, { status: 400 });
+    }
+    const d = parsed.data;
+    const [created] = await db
+      .insert(recurringTransactions)
+      .values({
+        name: d.name.trim(),
+        amount: d.amount,
+        type: d.type,
+        frequency: d.frequency,
+        dayOfMonth: d.dayOfMonth,
+        nextDueDate: d.nextDueDate,
+        categoryId: d.categoryId ?? null,
+        accountId: d.accountId ?? null,
+        autoPost: d.autoPost,
+        isActive: d.isActive,
+        createdAt: new Date().toISOString(),
+      })
+      .returning();
+
+    return NextResponse.json({ recurring: created }, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/recurring error:', err);
+    return NextResponse.json({ error: 'Failed to create recurring item' }, { status: 500 });
+  }
+}

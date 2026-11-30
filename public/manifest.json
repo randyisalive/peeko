@@ -1,0 +1,29 @@
+{
+  "name": "FinSight Local — Personal Finance & 9Router AI",
+  "short_name": "FinSight",
+  "description": "Local-first personal finance tracker, debt simulator, and 9Router AI advisor.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Spending & Budgets",
+      "url": "/transactions",
+      "description": "Log expenses and inspect budgets"
+    },
+    {
+      "name": "9Router AI Advisor",
+      "url": "/ai-advisor",
+      "description": "Monthly AI spend and debt breakdown"
+    }
+  ]
+}

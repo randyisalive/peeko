@@ -1,0 +1,901 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CloudUpload,
+  Database,
+  Download,
+  Lock,
+  Plus,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { useFinance } from '@/components/FinanceContext';
+import { MotionButton } from '@/components/MotionPrimitives';
+import {
+  FileDropzone,
+  FormField,
+  PasswordInput,
+  PercentInput,
+  RadixSegmentedControl,
+  RadixSelect,
+  RadixSwitch,
+} from '@/components/form';
+import { CURRENCIES } from '@/lib/finance/currency';
+import { fetchJson, queryKeys } from '@/lib/query/keys';
+
+interface SyncTargetItem {
+  id: number;
+  name: string;
+  targetType: 'local_folder' | 'webdav' | 's3';
+  endpointUrl: string;
+  bucketOrPath: string;
+  username: string;
+  hasSecret: boolean;
+  encryptBackup: boolean;
+  schedule: string;
+  lastSyncedAt: string | null;
+  lastStatus: string;
+  lastError: string;
+}
+
+export default function SettingsPage() {
+  const queryClient = useQueryClient();
+  const {
+    settings,
+    refreshSettings,
+    refreshRouterHealth,
+    setThemePreference,
+    bumpDataVersion,
+  } = useFinance();
+
+  const [currency, setCurrency] = useState('USD');
+  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
+  const [efMonths, setEfMonths] = useState(6);
+  const [needsPct, setNeedsPct] = useState(50);
+  const [wantsPct, setWantsPct] = useState(30);
+  const [savingsPct, setSavingsPct] = useState(20);
+
+  const [baseUrl, setBaseUrl] = useState('http://localhost:20128/v1');
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState('');
+  const [fastModel, setFastModel] = useState('');
+  const [reasoningModel, setReasoningModel] = useState('');
+  const [visionModel, setVisionModel] = useState('');
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [seedBusy, setSeedBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [selectedBackupFile, setSelectedBackupFile] = useState<string | null>(null);
+
+  // PIN Lock state
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+
+  // Sync Target state
+  const { data: syncData } = useQuery({
+    queryKey: queryKeys.syncTargets,
+    queryFn: () => fetchJson<{ targets: SyncTargetItem[] }>('/api/sync'),
+  });
+  const syncTargets = syncData?.targets ?? [];
+
+  const [syncName, setSyncName] = useState('');
+  const [syncType, setSyncType] = useState<'local_folder' | 'webdav' | 's3'>('local_folder');
+  const [syncEndpoint, setSyncEndpoint] = useState('');
+  const [syncPath, setSyncPath] = useState('./data/sync');
+  const [syncUser, setSyncUser] = useState('');
+  const [syncSecret, setSyncSecret] = useState('');
+  const [syncEncrypt, setSyncEncrypt] = useState(true);
+  const [runningSyncId, setRunningSyncId] = useState<number | null>(null);
+  const [showAdvancedAi, setShowAdvancedAi] = useState(false);
+
+  useEffect(() => {
+    if (!settings) return;
+    setCurrency(settings.currency);
+    setTheme(settings.theme);
+    setEfMonths(settings.emergencyFundTargetMonths);
+    setNeedsPct(settings.needsTargetPct);
+    setWantsPct(settings.wantsTargetPct);
+    setSavingsPct(settings.savingsTargetPct);
+    setBaseUrl(settings.nineRouterBaseUrl);
+    setApiKey(settings.hasApiKey ? settings.maskedApiKey : '');
+    setModel(settings.nineRouterModel);
+    setFastModel(settings.nineRouterFastModel || '');
+    setReasoningModel(settings.nineRouterReasoningModel || '');
+    setVisionModel(settings.nineRouterVisionModel || '');
+  }, [settings]);
+
+  async function handleTestConnection() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch('/api/ai/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl, apiKey }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        models?: Array<{ id: string }>;
+        latencyMs?: number;
+        error?: string;
+      };
+      if (json.ok) {
+        const ids = (json.models || []).map((m) => m.id);
+        setAvailableModels(ids);
+        if (!model && ids.length > 0) setModel(ids[0]);
+        setTestResult({
+          ok: true,
+          message: `Connected in ${json.latencyMs ?? 0}ms! Found ${ids.length} model(s)/combo(s).`,
+        });
+      } else {
+        setTestResult({
+          ok: false,
+          message: json.error || 'Could not connect to 9Router.',
+        });
+      }
+      await refreshRouterHealth();
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setSavedMsg(null);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currency,
+          theme,
+          emergencyFundTargetMonths: efMonths,
+          needsTargetPct: needsPct,
+          wantsTargetPct: wantsPct,
+          savingsTargetPct: savingsPct,
+          nineRouterBaseUrl: baseUrl,
+          nineRouterApiKey: apiKey,
+          nineRouterModel: model,
+          nineRouterFastModel: fastModel,
+          nineRouterReasoningModel: reasoningModel,
+          nineRouterVisionModel: visionModel,
+        }),
+      });
+      if (res.ok) {
+        await setThemePreference(theme);
+        await refreshSettings();
+        await refreshRouterHealth();
+        bumpDataVersion();
+        setSavedMsg('Settings saved on this device.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSetupLock(enable: boolean) {
+    setPinBusy(true);
+    setSavedMsg(null);
+    try {
+      const res = await fetch('/api/auth/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enable,
+          pin: enable ? newPin : undefined,
+          currentPin: settings?.lockEnabled ? currentPin : undefined,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setSavedMsg(json.error || 'Failed to update PIN lock.');
+        return;
+      }
+      setCurrentPin('');
+      setNewPin('');
+      await refreshSettings();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.authStatus });
+      setSavedMsg(enable ? 'App lock turned on.' : 'App lock turned off.');
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  async function handleSeedAction(action: 'load_sample' | 'reset') {
+    setSeedBusy(true);
+    setSavedMsg(null);
+    try {
+      const res = await fetch('/api/seed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) {
+        bumpDataVersion();
+        setConfirmReset(false);
+        setSavedMsg(
+          action === 'load_sample'
+            ? 'Loaded 6 months of realistic sample data.'
+            : 'All financial data has been reset.'
+        );
+      }
+    } finally {
+      setSeedBusy(false);
+    }
+  }
+
+  async function handleExportBackup() {
+    setSavedMsg(null);
+    const res = await fetch('/api/backup/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passphrase: backupPassphrase.trim() }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      setSavedMsg(err.error || 'Failed to export backup.');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = backupPassphrase.trim()
+      ? `finsight-backup-${dateTag}.enc.json`
+      : `finsight-backup-${dateTag}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleRestoreBackupFile(file: File) {
+    setSelectedBackupFile(file.name);
+    setRestoring(true);
+    setSavedMsg(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          backup: parsed,
+          passphrase: backupPassphrase.trim(),
+        }),
+      });
+      if (res.ok) {
+        await refreshSettings();
+        bumpDataVersion();
+        setSavedMsg('Backup restored successfully.');
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setSavedMsg(err.error || 'Failed to restore backup.');
+      }
+    } catch {
+      setSavedMsg('Invalid backup JSON file.');
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  async function handleAddSyncTarget(e: React.FormEvent) {
+    e.preventDefault();
+    if (!syncName.trim() || !syncPath.trim()) return;
+    const res = await fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: syncName.trim(),
+        targetType: syncType,
+        endpointUrl: syncEndpoint.trim(),
+        bucketOrPath: syncPath.trim(),
+        username: syncUser.trim(),
+        secret: syncSecret.trim(),
+        encryptBackup: syncEncrypt,
+      }),
+    });
+    if (res.ok) {
+      setSyncName('');
+      setSyncEndpoint('');
+      setSyncUser('');
+      setSyncSecret('');
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    }
+  }
+
+  async function handleRunSync(id: number) {
+    setRunningSyncId(id);
+    setSavedMsg(null);
+    try {
+      const res = await fetch(`/api/sync/${id}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: backupPassphrase.trim() || undefined }),
+      });
+      const json = (await res.json()) as { ok?: boolean; location?: string; error?: string };
+      if (res.ok) {
+        setSavedMsg(`Synced backup to ${json.location}`);
+      } else {
+        setSavedMsg(json.error || 'Sync failed.');
+      }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    } finally {
+      setRunningSyncId(null);
+    }
+  }
+
+  async function handleDeleteSync(id: number) {
+    await fetch(`/api/sync/${id}`, { method: 'DELETE' });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Choose your currency and theme, connect your AI assistant, set an app lock, and back up your data.
+        </p>
+      </div>
+
+      <AnimatePresence>
+        {savedMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {savedMsg}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <form onSubmit={handleSaveSettings} className="space-y-6">
+        {/* General Preferences */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <h2 className="text-base font-semibold">Currency, Theme &amp; Money Goals</h2>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
+            <FormField label="Currency">
+              <RadixSelect
+                value={currency}
+                onValueChange={setCurrency}
+                options={Object.values(CURRENCIES).map((c) => ({
+                  value: c.code,
+                  label: `${c.code} (${c.symbol}) — ${c.name}`,
+                }))}
+              />
+            </FormField>
+
+            <FormField label="Theme">
+              <RadixSegmentedControl
+                layoutId="settings-theme-seg"
+                fullWidth
+                value={theme}
+                onValueChange={setTheme}
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+              />
+            </FormField>
+
+            <FormField label="Emergency Backup Goal (Months)">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={36}
+                value={efMonths}
+                onChange={(e) => setEfMonths(Number(e.target.value))}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              />
+            </FormField>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
+            <FormField label="Essentials Goal (%)">
+              <PercentInput
+                value={String(needsPct)}
+                onChange={(v) => setNeedsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+              />
+            </FormField>
+            <FormField label="Fun & Extras Goal (%)">
+              <PercentInput
+                value={String(wantsPct)}
+                onChange={(v) => setWantsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+              />
+            </FormField>
+            <FormField label="Savings & Debt Goal (%)">
+              <PercentInput
+                value={String(savingsPct)}
+                onChange={(v) => setSavingsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+              />
+            </FormField>
+          </div>
+        </div>
+
+        {/* AI Connection (9Router) */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">AI Connection (9Router)</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Connect your local 9Router AI service to unlock money checkups, chat, auto-sorting, and receipt scanning.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleTestConnection}
+              disabled={testing}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${testing ? 'animate-spin' : ''}`} />
+              {testing ? 'Testing...' : 'Test Connection'}
+            </button>
+          </div>
+
+          {testResult && (
+            <div
+              className={`mt-4 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+                testResult.ok
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+              }`}
+            >
+              {testResult.ok ? <Wifi className="h-4 w-4 shrink-0" /> : <WifiOff className="h-4 w-4 shrink-0" />}
+              <span className="min-w-0 break-words">{testResult.message}</span>
+            </div>
+          )}
+
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+              <FormField label="Server URL" required>
+                <input
+                  type="url"
+                  required
+                  placeholder="http://localhost:20128/v1"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                />
+              </FormField>
+              <FormField label="API Key (optional)">
+                <PasswordInput
+                  placeholder="Paste API key if needed"
+                  value={apiKey}
+                  onChange={setApiKey}
+                />
+              </FormField>
+            </div>
+
+            {availableModels.length > 0 && (
+              <FormField label="Choose an Available AI Model">
+                <RadixSelect
+                  value={availableModels.includes(model) ? model : ''}
+                  onValueChange={(val) => {
+                    if (val) setModel(val);
+                  }}
+                  placeholder="Select a model..."
+                  options={[
+                    { value: '', label: 'Select a model...' },
+                    ...availableModels.map((m) => ({ value: m, label: m })),
+                  ]}
+                />
+              </FormField>
+            )}
+
+            <FormField label="Default AI Model">
+              <input
+                type="text"
+                placeholder="e.g., combo-smart"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+              />
+            </FormField>
+
+            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedAi((v) => !v)}
+                className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              >
+                {showAdvancedAi ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+                Advanced AI model settings
+              </button>
+
+              {showAdvancedAi && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:items-end">
+                  <FormField label="Quick Model (for sorting transactions)">
+                    <input
+                      type="text"
+                      placeholder="Uses default model"
+                      value={fastModel}
+                      onChange={(e) => setFastModel(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    />
+                  </FormField>
+                  <FormField label="Smart Model (for checkups & chat)">
+                    <input
+                      type="text"
+                      placeholder="Uses default model"
+                      value={reasoningModel}
+                      onChange={(e) => setReasoningModel(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    />
+                  </FormField>
+                  <FormField label="Photo Model (for scanning receipts)">
+                    <input
+                      type="text"
+                      placeholder="Uses default model"
+                      value={visionModel}
+                      onChange={(e) => setVisionModel(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    />
+                  </FormField>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <MotionButton
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 sm:w-auto"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving...' : 'Save Settings'}
+          </MotionButton>
+        </div>
+      </form>
+
+      {/* App Lock (PIN or Password) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-sky-500" />
+            <div>
+              <h2 className="text-base font-semibold">App Lock (PIN or Password)</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Require a PIN or password before anyone on this device or network can view your finances.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              settings?.lockEnabled
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            {settings?.lockEnabled ? 'On' : 'Off'}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end">
+          {settings?.lockEnabled && (
+            <FormField label="Current PIN or password">
+              <PasswordInput
+                placeholder="Enter current PIN"
+                value={currentPin}
+                onChange={setCurrentPin}
+              />
+            </FormField>
+          )}
+          <FormField label="New PIN or password">
+            <PasswordInput
+              placeholder="At least 4 characters"
+              value={newPin}
+              onChange={setNewPin}
+            />
+          </FormField>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <MotionButton
+            type="button"
+            disabled={pinBusy || newPin.length < 4}
+            onClick={() => handleSetupLock(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            {settings?.lockEnabled ? 'Change PIN' : 'Turn On Lock'}
+          </MotionButton>
+          {settings?.lockEnabled && (
+            <MotionButton
+              type="button"
+              disabled={pinBusy || !currentPin}
+              onClick={() => handleSetupLock(false)}
+              className="min-h-10 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+            >
+              Turn Off Lock
+            </MotionButton>
+          )}
+        </div>
+      </div>
+
+      {/* Backups & Sample Data */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div>
+          <h2 className="text-base font-semibold">Backups &amp; Sample Data</h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Add an optional password to lock your backup file so nobody else can read it.
+          </p>
+        </div>
+
+        <FormField label="Backup Password (optional)">
+          <PasswordInput
+            placeholder="Optional backup password (at least 4 characters)"
+            value={backupPassphrase}
+            onChange={setBackupPassphrase}
+          />
+        </FormField>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <MotionButton
+            type="button"
+            disabled={seedBusy}
+            onClick={() => handleSeedAction('load_sample')}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+          >
+            <Database className="h-4 w-4" />
+            Load Sample Data
+          </MotionButton>
+
+          <MotionButton
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <Download className="h-4 w-4" />
+            {backupPassphrase.trim() ? 'Download Locked Backup' : 'Download Backup'}
+          </MotionButton>
+
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear All Data
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={seedBusy}
+                onClick={() => handleSeedAction('reset')}
+                className="min-h-10 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                Yes, Erase Everything
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-10 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+
+        <FormField label="Restore from Backup">
+          <FileDropzone
+            accept=".json,application/json"
+            onFileSelect={handleRestoreBackupFile}
+            selectedFileName={selectedBackupFile}
+            busy={restoring}
+            busyLabel="Restoring backup..."
+            label="Drop or tap to restore a backup file"
+            hint="Accepts .json or password-locked .enc.json files"
+          />
+        </FormField>
+      </div>
+
+      {/* Auto-Backup Folders & Cloud Sync */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex items-center gap-2">
+          <CloudUpload className="h-5 w-5 shrink-0 text-indigo-500" />
+          <div>
+            <h2 className="text-base font-semibold">Auto-Backup Folders &amp; Cloud Sync</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Save backup copies to a synced folder on your computer or your own cloud storage (WebDAV or S3).
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleAddSyncTarget} className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end">
+          <FormField label="Backup Name" required>
+            <input
+              type="text"
+              required
+              placeholder="e.g., Syncthing Folder"
+              value={syncName}
+              onChange={(e) => setSyncName(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+            />
+          </FormField>
+          <FormField label="Storage Type">
+            <RadixSelect
+              value={syncType}
+              onValueChange={(v) => setSyncType(v as 'local_folder' | 'webdav' | 's3')}
+              options={[
+                { value: 'local_folder', label: 'Folder on This Computer / Syncthing' },
+                { value: 'webdav', label: 'WebDAV (Nextcloud / OwnCloud)' },
+                { value: 's3', label: 'S3 Cloud Storage (MinIO / R2)' },
+              ]}
+            />
+          </FormField>
+
+          {syncType !== 'local_folder' && (
+            <FormField label="Server Address" required className="sm:col-span-2">
+              <input
+                type="url"
+                required
+                placeholder="e.g., https://nas.local/remote.php/dav/files/user"
+                value={syncEndpoint}
+                onChange={(e) => setSyncEndpoint(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+              />
+            </FormField>
+          )}
+
+          <FormField
+            label={
+              syncType === 'local_folder'
+                ? 'Folder Path'
+                : syncType === 's3'
+                  ? 'Bucket Name'
+                  : 'Remote Folder (optional)'
+            }
+            required
+          >
+            <input
+              type="text"
+              required
+              placeholder={
+                syncType === 'local_folder'
+                  ? 'e.g., ./data/sync'
+                  : syncType === 's3'
+                    ? 'Bucket name'
+                    : 'Remote folder'
+              }
+              value={syncPath}
+              onChange={(e) => setSyncPath(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+            />
+          </FormField>
+
+          <FormField label={syncType === 's3' ? 'Access Key ID' : 'Username (optional)'}>
+            <input
+              type="text"
+              placeholder={syncType === 's3' ? 'Access Key ID' : 'Username'}
+              value={syncUser}
+              onChange={(e) => setSyncUser(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+            />
+          </FormField>
+
+          <FormField
+            label={
+              syncType === 'local_folder'
+                ? 'Backup Password (if locked)'
+                : syncType === 's3'
+                  ? 'Secret Access Key'
+                  : 'Password'
+            }
+          >
+            <PasswordInput
+              placeholder="Optional secret or password"
+              value={syncSecret}
+              onChange={setSyncSecret}
+            />
+          </FormField>
+
+          <div className="flex items-end">
+            <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+              <RadixSwitch
+                accent="indigo"
+                checked={syncEncrypt}
+                onCheckedChange={setSyncEncrypt}
+                label="Lock backup with password"
+                className="w-full"
+              />
+            </div>
+          </div>
+
+          <div className="sm:col-span-2">
+            <MotionButton
+              type="submit"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Backup Destination
+            </MotionButton>
+          </div>
+        </form>
+
+        {syncTargets.length > 0 && (
+          <div className="mt-4 space-y-2">
+            {syncTargets.map((t) => (
+              <div
+                key={t.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/60"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                    <span>{t.name}</span>
+                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase dark:bg-slate-700">
+                      {t.targetType.replace('_', ' ')}
+                    </span>
+                    {t.encryptBackup && (
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        Password Locked
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 break-all text-[11px] text-slate-500 dark:text-slate-400">
+                    {t.endpointUrl ? `${t.endpointUrl} / ` : ''}
+                    {t.bucketOrPath} · Last: {t.lastStatus}{' '}
+                    {t.lastSyncedAt ? `(${new Date(t.lastSyncedAt).toLocaleString()})` : ''}
+                  </div>
+                  {t.lastError && <div className="text-[11px] text-rose-500">{t.lastError}</div>}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <MotionButton
+                    type="button"
+                    disabled={runningSyncId === t.id}
+                    onClick={() => handleRunSync(t.id)}
+                    className="min-h-9 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  >
+                    {runningSyncId === t.id ? 'Backing up...' : 'Back Up Now'}
+                  </MotionButton>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${t.name}`}
+                    onClick={() => handleDeleteSync(t.id)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

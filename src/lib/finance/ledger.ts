@@ -1,0 +1,224 @@
+import { and, eq, lte, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import {
+  accounts,
+  fxRates,
+  loans,
+  netWorthSnapshots,
+  recurringTransactions,
+  savingsGoals,
+  settings,
+  transactions,
+} from '@/db/schema';
+import { calculateNetWorth } from './metrics';
+
+export interface TransactionEffect {
+  amount: number;
+  type: string;
+  accountId: number | null;
+  toAccountId: number | null;
+  loanId: number | null;
+  goalId: number | null;
+}
+
+function getLocalCurrentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export async function getFxRatesMap(): Promise<Map<string, number>> {
+  const rows = await db.select().from(fxRates);
+  return new Map(rows.map((r) => [r.currency.toUpperCase(), r.rateToBase]));
+}
+
+/**
+ * Applies (+1) or reverses (-1) the balance effects of a transaction on linked
+ * accounts, loans, and savings goals.
+ */
+export async function applyTransactionEffects(tx: TransactionEffect, direction: 1 | -1): Promise<void> {
+  const delta = tx.amount * direction;
+  const nowIso = new Date().toISOString();
+
+  if (tx.accountId) {
+    const [acc] = await db.select().from(accounts).where(eq(accounts.id, tx.accountId));
+    if (acc) {
+      let balanceChange = 0;
+      if (acc.type === 'credit_card') {
+        balanceChange = tx.type === 'expense' ? delta : -delta;
+      } else {
+        balanceChange = tx.type === 'income' ? delta : -delta;
+      }
+      await db
+        .update(accounts)
+        .set({ balance: acc.balance + balanceChange, updatedAt: nowIso })
+        .where(eq(accounts.id, acc.id));
+    }
+  }
+
+  if (tx.type === 'transfer' && tx.toAccountId) {
+    const [toAcc] = await db.select().from(accounts).where(eq(accounts.id, tx.toAccountId));
+    if (toAcc) {
+      const toChange = toAcc.type === 'credit_card' ? -delta : delta;
+      await db
+        .update(accounts)
+        .set({ balance: toAcc.balance + toChange, updatedAt: nowIso })
+        .where(eq(accounts.id, toAcc.id));
+    }
+  }
+
+  if (tx.loanId) {
+    const [loan] = await db.select().from(loans).where(eq(loans.id, tx.loanId));
+    if (loan) {
+      const nextBalance = Math.max(0, loan.currentBalance - delta);
+      await db
+        .update(loans)
+        .set({
+          currentBalance: nextBalance,
+          isActive: nextBalance > 0,
+          updatedAt: nowIso,
+        })
+        .where(eq(loans.id, loan.id));
+    }
+  }
+
+  if (tx.goalId) {
+    const [goal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, tx.goalId));
+    if (goal) {
+      const nextAmount = Math.max(0, goal.currentAmount + delta);
+      await db
+        .update(savingsGoals)
+        .set({ currentAmount: nextAmount, updatedAt: nowIso })
+        .where(eq(savingsGoals.id, goal.id));
+    }
+  }
+}
+
+export async function syncCurrentNetWorthSnapshot(): Promise<void> {
+  const [[cfg], allAccounts, activeLoans, fxMap] = await Promise.all([
+    db.select().from(settings).where(eq(settings.id, 1)),
+    db.select().from(accounts),
+    db.select().from(loans).where(eq(loans.isActive, true)),
+    getFxRatesMap(),
+  ]);
+
+  const nw = calculateNetWorth(allAccounts, activeLoans, cfg?.currency ?? 'USD', fxMap);
+  const month = getLocalCurrentYearMonth();
+  const nowIso = new Date().toISOString();
+
+  await db
+    .insert(netWorthSnapshots)
+    .values({
+      month,
+      totalAssets: nw.totalAssets,
+      totalLiabilities: nw.totalLiabilities,
+      netWorth: nw.netWorth,
+      createdAt: nowIso,
+    })
+    .onConflictDoUpdate({
+      target: netWorthSnapshots.month,
+      set: {
+        totalAssets: nw.totalAssets,
+        totalLiabilities: nw.totalLiabilities,
+        netWorth: nw.netWorth,
+      },
+    });
+}
+
+export async function insertTransactionWithEffects(
+  values: typeof transactions.$inferInsert
+) {
+  const [created] = await db.insert(transactions).values(values).returning();
+  await applyTransactionEffects(
+    {
+      amount: created.amount,
+      type: created.type,
+      accountId: created.accountId,
+      toAccountId: created.toAccountId,
+      loanId: created.loanId,
+      goalId: created.goalId,
+    },
+    1
+  );
+  await syncCurrentNetWorthSnapshot();
+  return created;
+}
+
+export function advanceDueDate(dateStr: string, frequency: string): string {
+  const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+  if (frequency === 'weekly') dt.setDate(dt.getDate() + 7);
+  else if (frequency === 'biweekly') dt.setDate(dt.getDate() + 14);
+  else if (frequency === 'yearly') dt.setFullYear(dt.getFullYear() + 1);
+  else dt.setMonth(dt.getMonth() + 1);
+
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+    dt.getDate()
+  ).padStart(2, '0')}`;
+}
+
+/**
+ * Automatically posts due recurring transactions whose `autoPost` flag is true
+ * and `nextDueDate <= today` (capped at 12 catch-up occurrences per rule).
+ */
+export async function processAutoPostRecurring(): Promise<{ postedCount: number }> {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const dueRules = await db
+    .select()
+    .from(recurringTransactions)
+    .where(
+      and(
+        eq(recurringTransactions.isActive, true),
+        eq(recurringTransactions.autoPost, true),
+        lte(recurringTransactions.nextDueDate, todayStr)
+      )
+    );
+
+  let postedCount = 0;
+
+  for (const rule of dueRules) {
+    let nextDue = rule.nextDueDate;
+    let guard = 0;
+    while (nextDue <= todayStr && guard < 12) {
+      await insertTransactionWithEffects({
+        date: nextDue,
+        amount: rule.amount,
+        type: rule.type,
+        description: rule.name,
+        notes: 'Auto-posted from recurring schedule',
+        tags: JSON.stringify(['recurring', 'auto-posted']),
+        isTaxDeductible: false,
+        categoryId: rule.categoryId,
+        accountId: rule.accountId,
+        toAccountId: null,
+        loanId: null,
+        goalId: null,
+        recurringId: rule.id,
+        createdAt: new Date().toISOString(),
+      });
+      nextDue = advanceDueDate(nextDue, rule.frequency);
+      postedCount++;
+      guard++;
+    }
+
+    if (nextDue !== rule.nextDueDate) {
+      await db
+        .update(recurringTransactions)
+        .set({ nextDueDate: nextDue })
+        .where(eq(recurringTransactions.id, rule.id));
+    }
+  }
+
+  return { postedCount };
+}
+
+export function parseTagsJson(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export { sql };
