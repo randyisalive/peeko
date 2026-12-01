@@ -224,17 +224,17 @@ Verify schema migration (`0002_feature_requests`), `403` admin authorization enf
 
 ---
 
-## Bug Fix Release — v1.6.1: Google Drive Sync, Shell Stability & Multi-Currency Transfers (Planned)
+## Bug Fix Release — v1.6.1: Google Drive Sync, Shell Stability & Multi-Currency Transfers (Completed)
 
 Focus: Resolve high- and medium-severity bugs reported in v1.6.0 across Google Drive backup OAuth connection, sticky navbar/sidebar stability when opening modals or Radix dropdowns, and multi-currency transfer handling.
 
-- [ ] **BUG-3 (High) — Fix Google Drive Backup Connect Flow (`/settings`)**
+- [x] **BUG-3 (High) — Fix Google Drive Backup Connect Flow (`/settings`)**
   - Audit and fix the Google Drive OAuth connection flow when entering Google Drive backup credentials and clicking **Connect Google Drive** (`src/app/settings/page.tsx`, `src/app/api/sync/google-drive/auth/route.ts`, `src/app/api/sync/google-drive/callback/route.ts`, `src/app/api/sync/google-drive/status/route.ts`, `src/lib/sync/google-drive.ts`).
   - Ensure redirect URI resolution, OAuth state cookie/session verification, credential/passphrase validation, and callback error/success feedback work reliably without silent failures or broken redirects.
-- [ ] **BUG-2 (Medium) — Prevent Navbar & Sidebar Shift on Modal / Radix Dropdown Open**
+- [x] **BUG-2 (Medium) — Prevent Navbar & Sidebar Shift on Modal / Radix Dropdown Open**
   - Eliminate position and layout shifts of the desktop sidebar (`<aside>`) and top navbar (`<header>`) when opening modals (`AnimatedModal`) or Radix UI dropdowns (`RadixSelect`) across `/settings` and all app routes (`src/components/AppShell.tsx`, `src/app/globals.css`, `src/components/MotionPrimitives.tsx`, `src/components/form/RadixSelect.tsx`).
   - Stabilize body scroll-locking (`document.body.style.overflow` and `body[data-scroll-locked]`), scrollbar gutter compensation, and sticky/fixed shell positioning so shell chrome stays stationary.
-- [ ] **BUG-1 (Medium) — Align Transfer Transaction Currency with Source ("From") Account (`/transactions`)**
+- [x] **BUG-1 (Medium) — Align Transfer Transaction Currency with Source ("From") Account (`/transactions`)**
   - Update `TransactionModal` (`src/components/TransactionModal.tsx`) so that in **Transfer** mode the amount input currency, label, and formatting dynamically follow the selected **From Account**'s currency (e.g., USD when transferring from a USD account, and vice versa), and show account currencies in account selectors.
   - Update transfer display in `/transactions` (`src/app/transactions/page.tsx`) and cross-currency balance updates in `src/lib/finance/ledger.ts` (`applyTransactionEffects`) and transaction APIs (`src/app/api/transactions/route.ts`, `src/app/api/transactions/[id]/route.ts`) so source and destination balances update accurately in integer minor units using configured FX rates when transferring between different currencies.
 

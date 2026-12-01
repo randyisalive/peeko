@@ -275,7 +275,7 @@ test.describe('v1.6.1 Bug Fixes — Google Drive Connect, Shell Stability & Tran
     expect(saveTxRes.status()).toBe(201);
 
     await expect(page.getByText('USD Checking → IDR Savings').filter({ visible: true })).toBeVisible();
-    await expect(page.getByText(/\$100\.00/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /⇄ \$100\.00/ })).toBeVisible();
 
     const accAfterFirst = (await (await page.request.get('/api/accounts')).json()) as {
       accounts: Array<{ name: string; balance: number }>;
