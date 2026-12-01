@@ -128,7 +128,7 @@ export async function notifyAdminBugWebhook(report: {
     {
       event: 'bug_report.created',
       ...report,
-      message: `[FinSight ${report.severity.toUpperCase()}] #${report.id} ${report.title} (from ${report.reporterEmail})`,
+      message: `[NabungYuk ${report.severity.toUpperCase()}] #${report.id} ${report.title} (from ${report.reporterEmail})`,
     },
     'Admin bug webhook notification'
   );
@@ -153,7 +153,7 @@ export async function notifyAdminFeatureWebhook(request: {
     {
       event: 'feature_request.created',
       ...request,
-      message: `[FinSight Feature ${request.priority.toUpperCase()}] #${request.id} (${request.area}) ${request.title} (from ${request.requesterEmail})`,
+      message: `[NabungYuk Feature ${request.priority.toUpperCase()}] #${request.id} (${request.area}) ${request.title} (from ${request.requesterEmail})`,
     },
     'Admin feature webhook notification'
   );

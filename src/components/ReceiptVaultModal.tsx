@@ -124,13 +124,15 @@ export function ReceiptVaultModal({
   return (
     <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-2xl">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Paperclip className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+            <Paperclip className="h-4 w-4" />
+          </div>
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-slate-900 dark:text-white">
+            <h2 className="truncate font-display text-lg font-semibold text-ny-text">
               {title || 'Receipt & Document Vault'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ny-muted">
               Stored locally in your private attachments folder (JPG, PNG, WebP, GIF, or PDF up to 10 MB).
             </p>
           </div>
@@ -145,7 +147,7 @@ export function ReceiptVaultModal({
               placeholder="e.g., Warranty invoice, itemized receipt"
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <FormField label="Attach Receipt or Document">
@@ -161,15 +163,15 @@ export function ReceiptVaultModal({
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+          <div className="rounded-[14px] bg-ny-pink-soft px-3 py-2 text-xs font-semibold text-ny-pink-text">
             {error}
           </div>
         )}
 
         {isLoading ? (
-          <div className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <div className="h-24 animate-pulse rounded-[16px] bg-ny-track" />
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <div className="rounded-[22px] border border-dashed border-ny-field p-6 text-center text-xs text-ny-muted">
             <Upload className="mx-auto mb-1.5 h-5 w-5 opacity-60" />
             No receipts or documents attached yet.
           </div>
@@ -181,37 +183,37 @@ export function ReceiptVaultModal({
               return (
                 <div
                   key={item.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-[16px] border p-3 text-xs ${
                     isSelected
-                      ? 'border-sky-400 bg-sky-50/70 dark:border-sky-700 dark:bg-sky-950/40'
-                      : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/50'
+                      ? 'border-ny-guava bg-ny-pink-soft/50'
+                      : 'border-ny-line bg-ny-bg/60'
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     {isPdf ? (
-                      <FileText className="h-5 w-5 shrink-0 text-rose-500" />
+                      <FileText className="h-5 w-5 shrink-0 text-ny-pink-text" />
                     ) : (
                       <img
                         src={item.url}
                         alt={item.fileName}
-                        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                        className="h-10 w-10 shrink-0 rounded-[10px] border border-ny-line object-cover"
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-slate-900 dark:text-white">
+                      <div className="truncate font-semibold text-ny-text">
                         {item.fileName}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-ny-muted">
                         {formatFileSize(item.sizeBytes)} · {item.createdAt.slice(0, 10)}
                         {item.notes ? ` · ${item.notes}` : ''}
                       </div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <MotionButton
                       type="button"
                       onClick={() => setPreviewItem(isSelected ? null : item)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="inline-flex h-9 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 text-[11px] font-bold text-ny-text transition-colors hover:border-ny-ink"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       {isSelected ? 'Hide' : 'Preview'}
@@ -221,7 +223,7 @@ export function ReceiptVaultModal({
                       target="_blank"
                       rel="noreferrer"
                       aria-label={`Open ${item.fileName} in new tab`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-text transition-colors hover:border-ny-ink"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -229,7 +231,7 @@ export function ReceiptVaultModal({
                       type="button"
                       aria-label={`Delete ${item.fileName}`}
                       onClick={() => void handleDelete(item)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -241,18 +243,18 @@ export function ReceiptVaultModal({
         )}
 
         {previewItem && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950/5 p-2 dark:border-slate-700 dark:bg-slate-950/60">
+          <div className="overflow-hidden rounded-[18px] border border-ny-line bg-ny-bg p-2">
             {previewItem.mimeType === 'application/pdf' ? (
               <iframe
                 src={previewItem.url}
                 title={previewItem.fileName}
-                className="h-80 w-full rounded-xl bg-white"
+                className="h-80 w-full rounded-[14px] bg-white"
               />
             ) : (
               <img
                 src={previewItem.url}
                 alt={previewItem.fileName}
-                className="mx-auto max-h-80 rounded-xl object-contain"
+                className="mx-auto max-h-80 rounded-[14px] object-contain"
               />
             )}
           </div>
@@ -262,7 +264,7 @@ export function ReceiptVaultModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
           >
             Done
           </button>

@@ -152,13 +152,15 @@ export function DataHealthPanel() {
   return (
     <div className="space-y-6">
       {/* Data Health Check */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 shrink-0 text-emerald-500" />
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-mint-soft text-ny-mint-text">
+              <Activity className="h-4 w-4" />
+            </div>
             <div>
-              <h2 className="text-base font-semibold">Data Health &amp; Database Check</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">Data Health &amp; Database Check</h2>
+              <p className="text-xs text-ny-muted">
                 Spot uncategorized items, orphaned transfer legs, stale FX rates, and verify database integrity.
               </p>
             </div>
@@ -168,7 +170,7 @@ export function DataHealthPanel() {
             type="button"
             disabled={maintBusy}
             onClick={() => void handleMaintenance()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-mint bg-ny-mint-soft px-4 py-1.5 text-xs font-bold text-ny-mint-text transition-colors hover:bg-ny-mint hover:text-ny-ink disabled:opacity-50"
           >
             <Database className="h-3.5 w-3.5" />
             {maintBusy ? 'Checking...' : 'Run Database Health Check'}
@@ -176,65 +178,65 @@ export function DataHealthPanel() {
         </div>
 
         {maintMsg && (
-          <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <div className="rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
             {maintMsg}
           </div>
         )}
 
         {healthLoading || !report ? (
-          <div className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <div className="h-24 animate-pulse rounded-[16px] bg-ny-track" />
         ) : (
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="rounded-[18px] border border-ny-line bg-ny-bg/60 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-ny-muted">
                   Uncategorized Items
                 </span>
                 {report.uncategorizedCount === 0 ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <CheckCircle2 className="h-4 w-4 text-ny-mint-text" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
+                  <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 text-xl font-bold">{report.uncategorizedCount}</div>
+              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.uncategorizedCount}</div>
               <Link
                 href="/transactions"
-                className="mt-1 inline-block text-[11px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                className="mt-1 inline-block text-[11px] font-bold text-ny-pink-text hover:underline"
               >
                 Review in Spending →
               </Link>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="rounded-[18px] border border-ny-line bg-ny-bg/60 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-ny-muted">
                   Orphaned Transfers
                 </span>
                 {report.orphanedTransferCount === 0 ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <CheckCircle2 className="h-4 w-4 text-ny-mint-text" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 text-rose-500" />
+                  <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 text-xl font-bold">{report.orphanedTransferCount}</div>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.orphanedTransferCount}</div>
+              <p className="mt-1 text-[11px] text-ny-muted">
                 Missing source or destination account
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="rounded-[18px] border border-ny-line bg-ny-bg/60 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-ny-muted">
                   Stale FX Rates (&gt;30d)
                 </span>
                 {report.staleFxCount === 0 ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <CheckCircle2 className="h-4 w-4 text-ny-mint-text" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
+                  <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 text-xl font-bold">{report.staleFxCount}</div>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.staleFxCount}</div>
+              <p className="mt-1 text-[11px] text-ny-muted">
                 {report.staleFxCount > 0
                   ? report.staleFxCurrencies.map((c) => c.currency).join(', ')
                   : 'All exchange rates up to date'}
@@ -245,12 +247,14 @@ export function DataHealthPanel() {
       </div>
 
       {/* Opt-In Self-Hosted Webhook Notifications */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="flex items-center gap-2">
-          <BellRing className="h-5 w-5 shrink-0 text-amber-500" />
+      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 sm:p-6">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+            <BellRing className="h-4 w-4" />
+          </div>
           <div>
-            <h2 className="text-base font-semibold">Self-Hosted Alert Webhooks (Opt-In)</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2 className="font-display text-base font-semibold text-ny-text">Self-Hosted Alert Webhooks (Opt-In)</h2>
+            <p className="text-xs text-ny-muted">
               Disabled by default. Optionally send alert digests to ntfy, Gotify, or a generic LAN webhook.
             </p>
           </div>
@@ -264,7 +268,7 @@ export function DataHealthPanel() {
               placeholder="e.g., Home ntfy"
               value={whName}
               onChange={(e) => setWhName(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
             />
           </FormField>
 
@@ -284,10 +288,10 @@ export function DataHealthPanel() {
             <input
               type="url"
               required
-              placeholder="e.g., http://ntfy.local/finsight"
+              placeholder="e.g., http://ntfy.local/nabungyuk"
               value={whUrl}
               onChange={(e) => setWhUrl(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
             />
           </FormField>
 
@@ -299,7 +303,7 @@ export function DataHealthPanel() {
             />
           </FormField>
 
-          <div className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex min-h-11 items-center rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-1">
             <RadixSwitch
               accent="sky"
               checked={whEnabled}
@@ -312,7 +316,7 @@ export function DataHealthPanel() {
           <div className="sm:col-span-2">
             <MotionButton
               type="submit"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Webhook Target
@@ -321,12 +325,12 @@ export function DataHealthPanel() {
         </form>
 
         {whError && (
-          <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+          <div className="rounded-[14px] bg-ny-pink-soft px-3 py-2 text-xs font-semibold text-ny-pink-text">
             {whError}
           </div>
         )}
         {whStatus && (
-          <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <div className="rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
             {whStatus}
           </div>
         )}
@@ -336,25 +340,25 @@ export function DataHealthPanel() {
             {webhooks.map((w) => (
               <div
                 key={w.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 font-bold text-ny-text">
                     <span>{w.name}</span>
-                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase dark:bg-slate-700">
+                    <span className="rounded-full bg-ny-track px-2 py-0.5 text-[10px] font-bold text-ny-muted uppercase">
                       {w.provider}
                     </span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         w.isEnabled
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                          ? 'bg-ny-mint-soft text-ny-mint-text'
+                          : 'bg-ny-track text-ny-muted'
                       }`}
                     >
                       {w.isEnabled ? 'Enabled' : 'Disabled'}
                     </span>
                   </div>
-                  <div className="mt-0.5 break-all text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 break-all text-[11px] text-ny-muted">
                     {w.url} · Last: {w.lastStatus}
                     {w.lastError ? ` (${w.lastError})` : ''}
                   </div>
@@ -371,7 +375,7 @@ export function DataHealthPanel() {
                     type="button"
                     disabled={testingId === w.id || !w.isEnabled}
                     onClick={() => void handleTestWebhook(w.id)}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-50"
                   >
                     <Send className="h-3 w-3" />
                     {testingId === w.id ? 'Sending...' : 'Test'}
@@ -380,7 +384,7 @@ export function DataHealthPanel() {
                     type="button"
                     aria-label={`Delete webhook ${w.name}`}
                     onClick={() => void handleDeleteWebhook(w.id)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

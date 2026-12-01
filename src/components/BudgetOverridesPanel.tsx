@@ -132,22 +132,24 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-[22px] border border-ny-line bg-ny-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <CalendarRange className="h-5 w-5 shrink-0 text-amber-500" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+            <CalendarRange className="h-4 w-4" />
+          </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h3 className="font-display text-sm font-semibold text-ny-text">
                 Seasonal &amp; Monthly Budget Overrides ({month})
               </h3>
               {overriddenCount > 0 && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                <span className="rounded-full bg-ny-pink-soft px-2.5 py-0.5 text-[11px] font-bold text-ny-pink-text">
                   {overriddenCount} active
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ny-muted">
               Adjust budgets for just {month} (holidays, travel, annual bills) without altering your default baseline.
             </p>
           </div>
@@ -158,7 +160,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
             type="button"
             disabled={copyBusy}
             onClick={() => void handleCopyPrevious()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-50"
           >
             <Copy className="h-3.5 w-3.5" />
             {copyBusy ? 'Copying...' : "Copy previous month's overrides"}
@@ -166,7 +168,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
           <MotionButton
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/70"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-ink px-4 py-1.5 text-xs font-bold text-ny-milk dark:bg-ny-guava dark:text-ny-ink"
           >
             {expanded ? 'Hide Overrides Editor' : 'Customize This Month'}
           </MotionButton>
@@ -174,13 +176,13 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
       </div>
 
       {statusMsg && (
-        <div className="mt-3 rounded-xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        <div className="mt-3 rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
           {statusMsg}
         </div>
       )}
 
       {expanded && (
-        <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <div className="mt-4 divide-y divide-ny-line rounded-[18px] border border-ny-line">
           {expenseCategories.map((cat) => {
             const currentVal =
               drafts[cat.id] ??
@@ -194,19 +196,19 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="size-2 shrink-0 rounded-full"
+                      className="size-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: cat.color }}
                     />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                    <span className="text-xs font-bold text-ny-text">
                       {cat.name}
                     </span>
                     {isOverridden && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                      <span className="rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text">
                         Overridden
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-[11px] text-ny-muted">
                     Default: {formatMoney(cat.baseBudgetMinor ?? cat.monthlyBudget, currency)}
                     {(cat.carryOverMinor ?? 0) > 0 &&
                       ` · Rollover: +${formatMoney(cat.carryOverMinor ?? 0, currency)}`}
@@ -228,7 +230,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
                     type="button"
                     disabled={busyId === cat.id}
                     onClick={() => void handleSaveOverride(cat)}
-                    className="h-11 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                    className="ny-press h-10 rounded-full bg-ny-guava px-4 text-xs font-bold text-ny-ink disabled:opacity-50"
                   >
                     {busyId === cat.id ? 'Saving...' : 'Set'}
                   </MotionButton>
@@ -238,7 +240,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
                       disabled={busyId === cat.id}
                       onClick={() => void handleResetOverride(cat)}
                       title="Reset to default"
-                      className="inline-flex h-11 items-center gap-1 rounded-xl border border-slate-200 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="inline-flex h-10 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reset

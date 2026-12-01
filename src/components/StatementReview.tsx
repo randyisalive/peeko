@@ -41,10 +41,10 @@ type Action = ({ action: 'save' } & StatementBalances)
   | { action: 'remove'; rowKey: string }
   | { action: 'complete' };
 
-const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5';
-const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-600';
-const secondaryButton = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800';
-const muted = 'text-sm text-slate-600 dark:text-slate-400';
+const panel = 'min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5';
+const primaryButton = 'ny-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-sm font-bold text-ny-ink disabled:opacity-50';
+const secondaryButton = 'inline-flex min-h-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-50';
+const muted = 'text-sm text-ny-muted';
 
 export function StatementReview({
   profileId,
@@ -130,13 +130,13 @@ export function StatementReview({
   return (
     <div className="space-y-4">
       <section className={panel} aria-labelledby="review-checklist">
-        <h2 id="review-checklist" className="flex items-center gap-2 text-base font-semibold">
-          <ClipboardList aria-hidden="true" className="size-5 shrink-0 text-sky-600 dark:text-sky-400" />
+        <h2 id="review-checklist" className="flex items-center gap-2 font-display text-base font-semibold text-ny-text">
+          <ClipboardList aria-hidden="true" className="size-5 shrink-0 text-ny-guava" />
           Month-end checklist
         </h2>
         <p className={`mt-1 ${muted}`}>Choose an account to check its statement for {month}.</p>
         {data?.checklist.length ? (
-          <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+          <ul className="mt-3 divide-y divide-ny-line">
             {data.checklist.map((item) => (
               <li key={item.id}>
                 <button
@@ -144,10 +144,10 @@ export function StatementReview({
                   disabled={busy}
                   aria-pressed={selected?.id === item.id}
                   onClick={() => { setAccountId(item.id); setLinePage(0); setNotice(''); mutation.reset(); }}
-                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left aria-pressed:bg-sky-50 hover:bg-slate-100 dark:aria-pressed:bg-sky-950/60 dark:hover:bg-slate-800"
+                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[14px] px-2.5 py-2 text-left transition-colors aria-pressed:bg-ny-pink-soft hover:bg-ny-track"
                 >
-                  <span className="min-w-0 break-words text-sm font-semibold">{item.name}</span>
-                  <span className="flex min-w-0 items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="min-w-0 break-words text-sm font-bold text-ny-text">{item.name}</span>
+                  <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-ny-muted">
                     {statusLabel[item.status]}{item.unmatched > 0 && ` · ${item.unmatched} unmatched`}
                     <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
                   </span>
@@ -161,7 +161,7 @@ export function StatementReview({
       {selected && (
         <section className={panel} aria-labelledby="selected-statement">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 id="selected-statement" className="min-w-0 break-words text-base font-semibold">{selected.name}</h2>
+            <h2 id="selected-statement" className="min-w-0 break-words font-display text-base font-semibold text-ny-text">{selected.name}</h2>
             <button type="button" className={secondaryButton} onClick={() => onViewTransactions(selected.id)}>
               View account transactions
             </button>
@@ -178,12 +178,12 @@ export function StatementReview({
             />
           )}
           {summary && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[16px] bg-ny-bg/80 p-3.5 text-sm text-ny-text">
               <span>Balance from matched lines <strong className="ml-1 tabular-nums">{summary.clearedBalance === null ? 'Outside supported range' : formatMoney(summary.clearedBalance, review?.currency ?? selected.currency)}</strong></span>
               <span>Balance difference <strong className="ml-1 tabular-nums">{summary.difference === null ? 'Outside supported range' : formatMoney(summary.difference, review?.currency ?? selected.currency)}</strong></span>
               <span>{summary.unmatched} unmatched{summary.changed > 0 && ` · ${summary.changed} changed or deleted`}</span>
               {completed ? (
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300"><Check aria-hidden="true" className="size-4" /> Review complete</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-ny-mint-soft px-3 py-1 text-xs font-bold text-ny-mint-text"><Check aria-hidden="true" className="size-4" /> Review complete</span>
               ) : (
                 <button type="button" className={primaryButton} disabled={busy || selected.currencyChanged || summary.unmatched > 0 || summary.difference !== 0} onClick={() => run({ action: 'complete' })}>
                   Mark review complete
@@ -191,8 +191,8 @@ export function StatementReview({
               )}
             </div>
           )}
-          <div aria-live="polite" className="mt-2 text-sm">
-            {mutation.error ? <p className="text-rose-700 dark:text-rose-300">{mutation.error.message}</p> : notice}
+          <div aria-live="polite" className="mt-2 text-sm text-ny-text">
+            {mutation.error ? <p className="text-ny-pink-text">{mutation.error.message}</p> : notice}
           </div>
         </section>
       )}
@@ -200,8 +200,8 @@ export function StatementReview({
       {selected && review && !selected.currencyChanged && (
         <>
           <section className={panel}>
-            <h2 className="text-base font-semibold">Import statement lines</h2>
-            <p className={`mb-3 mt-1 ${muted}`}>Upload the statement for this account. FinSight suggests transactions with the same amount and a nearby date.</p>
+            <h2 className="font-display text-base font-semibold text-ny-text">Import statement lines</h2>
+            <p className={`mb-3 mt-1 ${muted}`}>Upload the statement for this account. NabungYuk suggests transactions with the same amount and a nearby date.</p>
             <StatementUpload
               key={`${selected.id}-${review.startDate}-${review.endDate}`}
               currency={selected.currency}
@@ -211,8 +211,8 @@ export function StatementReview({
           </section>
           {review.statementRows.length > 0 && (
             <section className={panel}>
-              <h2 className="mb-2 text-base font-semibold">Statement lines</h2>
-              <ol className="divide-y divide-slate-200 dark:divide-slate-800">
+              <h2 className="mb-2 font-display text-base font-semibold text-ny-text">Statement lines</h2>
+              <ol className="divide-y divide-ny-line">
                 {review.statementRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((row) => (
                   <li key={row.key} className="py-3">
                     <ReviewLine
@@ -380,7 +380,7 @@ function StatementUpload({ currency, busy, onImport }: {
         </>
       )}
       {fileName && <button type="button" className={primaryButton} disabled={busy || reading} onClick={importRows}>Import statement lines</button>}
-      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-ny-pink-text">{error}</p>}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export async function POST(
 
     const plainToken = target.token ? decryptSecret(target.token) : '';
     const nowIso = new Date().toISOString();
-    const title = 'FinSight — Test Alert';
+    const title = 'NabungYuk — Test Alert';
     const message = 'Your webhook integration is connected and ready.';
 
     let endpoint = target.url;

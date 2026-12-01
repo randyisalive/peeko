@@ -185,7 +185,7 @@ export async function fetchGoogleUserInfo(accessToken: string): Promise<GoogleUs
   }
 
   const normalizedEmail = json.email.trim().toLowerCase();
-  const fallbackName = normalizedEmail.split('@')[0] || 'FinSight User';
+  const fallbackName = normalizedEmail.split('@')[0] || 'NabungYuk User';
 
   return {
     sub: json.sub,

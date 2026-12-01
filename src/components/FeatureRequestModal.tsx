@@ -24,11 +24,11 @@ interface UserFeatureRequestItem {
 }
 
 const STATUS_BADGES: Record<string, string> = {
-  submitted: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  under_review: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
-  planned: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
-  shipped: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-  declined: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  submitted: 'bg-ny-pink-soft text-ny-pink-text',
+  under_review: 'bg-ny-track text-ny-text',
+  planned: 'bg-ny-ink text-ny-milk dark:bg-ny-guava dark:text-ny-ink',
+  shipped: 'bg-ny-mint-soft text-ny-mint-text',
+  declined: 'bg-ny-track text-ny-muted',
 };
 
 export function FeatureRequestModal() {
@@ -90,7 +90,7 @@ export function FeatureRequestModal() {
       setUseCase('');
       setFeedback({
         ok: true,
-        text: 'Feature request saved! Thank you for shaping the next FinSight update.',
+        text: 'Feature request saved! Thank you for shaping the next NabungYuk update.',
       });
       setHistoryOpen(true);
       await queryClient.invalidateQueries({ queryKey: queryKeys.featureRequests });
@@ -106,13 +106,13 @@ export function FeatureRequestModal() {
     <AnimatedModal open={isFeatureRequestOpen} onClose={handleClose} maxWidthClass="max-w-lg">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-mint-soft text-ny-mint-text">
             <Lightbulb className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Request a Feature</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tell us what would make FinSight more useful for your next update.
+            <h2 className="font-display text-lg font-semibold text-ny-text">Request a Feature</h2>
+            <p className="text-xs text-ny-muted">
+              Tell us what would make NabungYuk more useful for your next update.
             </p>
           </div>
         </div>
@@ -120,7 +120,7 @@ export function FeatureRequestModal() {
           type="button"
           aria-label="Close feature request modal"
           onClick={handleClose}
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
         >
           <X className="h-5 w-5" />
         </button>
@@ -136,7 +136,7 @@ export function FeatureRequestModal() {
             placeholder="e.g., Split shared expenses automatically by percentage"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+            className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
           />
         </FormField>
 
@@ -194,21 +194,21 @@ export function FeatureRequestModal() {
             placeholder="Describe how you'd use this and why it helps your workflow..."
             value={useCase}
             onChange={(e) => setUseCase(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white p-3 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+            className="w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-3 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
           />
         </FormField>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+        <div className="rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2 text-[11px] text-ny-muted">
           Context: Page <code>{pathname || '/'}</code> · App <code>v{APP_VERSION}</code>
         </div>
 
         {feedback && (
           <div
             role="status"
-            className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${
+            className={`flex items-center gap-2 rounded-[14px] px-3 py-2 text-xs font-semibold ${
               feedback.ok
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                ? 'bg-ny-mint-soft text-ny-mint-text'
+                : 'bg-ny-pink-soft text-ny-pink-text'
             }`}
           >
             {feedback.ok && <CheckCircle2 className="h-4 w-4 shrink-0" />}
@@ -220,14 +220,14 @@ export function FeatureRequestModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:min-h-10"
+            className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
           >
             Close
           </button>
           <MotionButton
             type="submit"
             disabled={submitting}
-            className="min-h-11 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60 sm:min-h-10"
+            className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
           >
             {submitting ? 'Submitting...' : 'Submit Feature Request'}
           </MotionButton>
@@ -235,11 +235,11 @@ export function FeatureRequestModal() {
       </form>
 
       {requests.length > 0 && (
-        <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+        <div className="mt-5 border-t border-ny-line pt-4">
           <button
             type="button"
             onClick={() => setHistoryOpen((prev) => !prev)}
-            className="flex min-h-11 w-full items-center justify-between text-xs font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+            className="flex min-h-10 w-full items-center justify-between text-xs font-bold text-ny-text"
           >
             <span>My Feature Requests ({requests.length})</span>
             {historyOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -250,27 +250,27 @@ export function FeatureRequestModal() {
               {requests.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50"
+                  className="rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-semibold text-slate-900 dark:text-white">
+                    <span className="font-semibold text-ny-text">
                       #{item.id} {item.title}
                     </span>
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                         STATUS_BADGES[item.status] || STATUS_BADGES.submitted
                       }`}
                     >
                       {item.status.replace('_', ' ')}
                     </span>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-[11px] text-ny-muted">
                     {new Date(item.createdAt).toLocaleString()} · {item.area.replace('_', ' ')} ·{' '}
                     {item.priority.replace('_', ' ')}
                   </div>
                   {item.adminNotes && (
-                    <div className="mt-2 rounded-lg bg-white p-2 text-[11px] text-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                      <span className="font-semibold">Admin note:</span> {item.adminNotes}
+                    <div className="mt-2 rounded-[12px] border border-ny-line bg-ny-card p-2 text-[11px] text-ny-text">
+                      <span className="font-bold">Admin note:</span> {item.adminNotes}
                     </div>
                   )}
                 </div>

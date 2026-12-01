@@ -171,11 +171,11 @@ export function AlertsDrawer() {
         onClick={() => setOpen(true)}
         aria-label="Open alerts center"
         title="Alerts & Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:h-10 sm:w-10"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-text transition-colors hover:border-ny-ink"
       >
         <Bell className="h-4 w-4" />
         {alerts.length > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white shadow-xs">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ny-guava px-1 text-[10px] font-bold text-ny-ink shadow-xs">
             {alerts.length > 99 ? '99+' : alerts.length}
           </span>
         )}
@@ -192,23 +192,25 @@ export function AlertsDrawer() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setOpen(false)}
-                  className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+                  className="fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
                 />
                 <motion.aside
                   initial={{ x: '100%' }}
                   animate={{ x: 0 }}
                   exit={{ x: '100%' }}
                   transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-                  className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+                  className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-ny-line bg-ny-card text-ny-text shadow-2xl"
                 >
-              <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5">
-                <div className="flex items-center gap-2">
-                  <Bell className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+              <div className="flex items-center justify-between gap-2 border-b border-ny-line px-4 py-3.5 sm:px-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-ny-pink-soft text-ny-pink-text">
+                    <Bell className="h-4 w-4" />
+                  </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-base font-semibold text-ny-text">
                       Alerts Center
                     </h2>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-ny-muted">
                       {alerts.length} active alert{alerts.length === 1 ? '' : 's'} for {month}
                     </p>
                   </div>
@@ -217,10 +219,10 @@ export function AlertsDrawer() {
                   <button
                     type="button"
                     onClick={() => setShowRules((v) => !v)}
-                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition ${
+                    className={`inline-flex h-10 items-center gap-1 rounded-full border-[1.5px] px-3 text-xs font-bold transition-colors ${
                       showRules
-                        ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
+                        : 'border-ny-field bg-ny-card text-ny-text hover:border-ny-ink'
                     }`}
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -230,7 +232,7 @@ export function AlertsDrawer() {
                     type="button"
                     aria-label="Close alerts center"
                     onClick={() => setOpen(false)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -238,7 +240,7 @@ export function AlertsDrawer() {
               </div>
 
               {showRules && (
-                <div className="border-b border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="border-b border-ny-line bg-ny-bg/60 p-4">
                   <form onSubmit={handleCreateRule} className="space-y-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
                       <FormField label="Alert Rule Type">
@@ -282,14 +284,14 @@ export function AlertsDrawer() {
                             max={ruleType === 'category_threshold_pct' ? 200 : 90}
                             value={thresholdInput}
                             onChange={(e) => setThresholdInput(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+                            className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
                           />
                         </FormField>
                       )}
                     </div>
 
                     {ruleError && (
-                      <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      <p className="text-xs font-semibold text-ny-pink-text">
                         {ruleError}
                       </p>
                     )}
@@ -297,7 +299,7 @@ export function AlertsDrawer() {
                     <MotionButton
                       type="submit"
                       disabled={ruleBusy}
-                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                      className="ny-press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ny-guava px-4 text-xs font-bold text-ny-ink disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       {ruleBusy ? 'Adding...' : 'Add Alert Rule'}
@@ -309,16 +311,16 @@ export function AlertsDrawer() {
                       {rules.map((r) => (
                         <li
                           key={r.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          className="flex items-center justify-between gap-2 rounded-[14px] border border-ny-line bg-ny-card px-3 py-2 text-xs"
                         >
-                          <span className="min-w-0 truncate text-slate-700 dark:text-slate-200">
+                          <span className="min-w-0 truncate font-medium text-ny-text">
                             {formatRuleLabel(r)}
                           </span>
                           <button
                             type="button"
                             aria-label="Remove alert rule"
                             onClick={() => void handleDeleteRule(r.id)}
-                            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                            className="shrink-0 rounded-full p-1.5 text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -331,12 +333,12 @@ export function AlertsDrawer() {
 
               <div className="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
                 {alerts.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center dark:border-slate-800">
-                    <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-500" />
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <div className="rounded-[22px] border border-dashed border-ny-field p-8 text-center">
+                    <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-ny-mint-text" />
+                    <p className="font-display text-sm font-semibold text-ny-text">
                       All clear!
                     </p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-ny-muted">
                       No overdue bills, budget breaches, or reconciliation issues need attention.
                     </p>
                   </div>
@@ -344,22 +346,22 @@ export function AlertsDrawer() {
                   alerts.map((alert) => {
                     const iconClass =
                       alert.severity === 'critical'
-                        ? 'text-rose-600 dark:text-rose-400'
+                        ? 'text-ny-pink-text'
                         : alert.severity === 'warning'
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-sky-600 dark:text-sky-400';
+                          ? 'text-ny-pink-text'
+                          : 'text-ny-mint-text';
 
                     const borderClass =
                       alert.severity === 'critical'
-                        ? 'border-rose-200 bg-rose-50/70 dark:border-rose-900/80 dark:bg-rose-950/30'
+                        ? 'border-ny-blush bg-ny-pink-soft/70'
                         : alert.severity === 'warning'
-                          ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/80 dark:bg-amber-950/30'
-                          : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/50';
+                          ? 'border-ny-field bg-ny-bg'
+                          : 'border-ny-line bg-ny-bg/60';
 
                     return (
                       <div
                         key={alert.key}
-                        className={`rounded-2xl border p-3.5 ${borderClass}`}
+                        className={`rounded-[20px] border p-3.5 ${borderClass}`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-start gap-2">
@@ -369,14 +371,14 @@ export function AlertsDrawer() {
                               <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${iconClass}`} />
                             )}
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                              <div className="text-xs font-bold text-ny-text">
                                 {alert.title}
                               </div>
-                              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                              <p className="mt-0.5 text-xs text-ny-muted">
                                 {alert.message}
                               </p>
                               {alert.amountMinor !== undefined && (
-                                <div className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                <div className="mt-1 font-display text-xs font-semibold text-ny-text">
                                   {formatMoney(alert.amountMinor, currency)}
                                 </div>
                               )}
@@ -386,7 +388,7 @@ export function AlertsDrawer() {
                             type="button"
                             onClick={() => void handleDismiss(alert.key)}
                             aria-label={`Dismiss ${alert.title}`}
-                            className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-white/80 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                            className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ny-muted transition-colors hover:bg-ny-card hover:text-ny-text"
                           >
                             Dismiss
                           </button>
@@ -395,7 +397,7 @@ export function AlertsDrawer() {
                           <Link
                             href={alert.href}
                             onClick={() => setOpen(false)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline dark:text-sky-300"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-ny-pink-text hover:underline"
                           >
                             Review
                             <ExternalLink className="h-3 w-3" />
@@ -408,11 +410,11 @@ export function AlertsDrawer() {
               </div>
 
               {dismissedCount > 0 && (
-                <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+                <div className="border-t border-ny-line px-4 py-3">
                   <button
                     type="button"
                     onClick={() => void handleResetDismissals()}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-ny-muted transition-colors hover:text-ny-text"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Restore {dismissedCount} dismissed alert{dismissedCount === 1 ? '' : 's'}

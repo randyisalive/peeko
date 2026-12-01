@@ -15,6 +15,7 @@ import { fetchJson, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
 import { CategoryIcon } from './FinanceIcons';
 import { AnimatedModal, MotionButton } from './MotionPrimitives';
+import { useGlobalBurst } from './ny/BurstProvider';
 import {
   CurrencyInput,
   DateInput,
@@ -74,6 +75,7 @@ interface SplitDraftRow {
 
 export function TransactionModal({ open, onClose, initialTx, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
   const { bumpDataVersion, currency: workspaceCurrency, refreshOfflineCount } = useFinance();
+  const burst = useGlobalBurst();
 
   const { data: catData } = useQuery({
     queryKey: queryKeys.categories,
@@ -401,13 +403,13 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   return (
     <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-lg">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+        <h2 className="font-display text-lg font-semibold text-ny-text">
           {initialTx?.id ? 'Edit Transaction' : 'New Transaction'}
         </h2>
         <div className="flex items-center gap-2">
           {!initialTx?.id && (
-            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70">
-              <Camera className="h-3.5 w-3.5" />
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink">
+              <Camera className="h-3.5 w-3.5 text-ny-guava" />
               {scanningReceipt ? 'Reading receipt...' : 'Scan Receipt Photo'}
               <input
                 type="file"
@@ -423,7 +425,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -431,7 +433,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
       </div>
 
       {ocrStatus && (
-        <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+        <div className="mb-3 rounded-[14px] border border-ny-mint bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
           {ocrStatus}
         </div>
       )}
@@ -476,7 +478,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
             placeholder="e.g., Trader Joes Groceries, Monthly Rent"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+            className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none transition focus:border-ny-guava sm:text-sm"
           />
         </FormField>
 
@@ -519,7 +521,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
         </div>
 
         {type === 'expense' && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+          <div className="rounded-[16px] border border-ny-line bg-ny-bg/60 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <RadixSwitch
                 checked={splitEnabled}
@@ -529,10 +531,10 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               />
               {splitEnabled && (
                 <span
-                  className={`text-xs font-semibold ${
+                  className={`text-xs font-bold ${
                     remainingMinor === 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-600 dark:text-amber-400'
+                      ? 'text-ny-mint-text'
+                      : 'text-ny-pink-text'
                   }`}
                 >
                   Left to assign: {format(remainingMinor)}
@@ -545,7 +547,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                 {splitRows.map((row, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200/80 bg-white p-2.5 dark:border-slate-700/80 dark:bg-slate-900/50 sm:grid-cols-12 sm:items-center sm:border-0 sm:bg-transparent sm:p-0 sm:dark:bg-transparent"
+                    className="grid grid-cols-1 gap-2 rounded-[14px] border border-ny-line bg-ny-card p-2.5 sm:grid-cols-12 sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
                   >
                     <div className="sm:col-span-5">
                       <RadixSelect
@@ -590,13 +592,13 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                             prev.map((r, i) => (i === idx ? { ...r, note: e.target.value } : r))
                           )
                         }
-                        className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:col-span-3 sm:w-full sm:text-xs"
+                        className="h-9 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 py-1.5 text-base text-ny-text outline-none focus:border-ny-guava sm:col-span-3 sm:w-full sm:text-xs"
                       />
                       <button
                         type="button"
                         aria-label="Remove split line"
                         onClick={() => setSplitRows((prev) => prev.filter((_, i) => i !== idx))}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/50 sm:col-span-1 sm:w-full"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text sm:col-span-1 sm:w-full"
                       >
                         <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                       </button>
@@ -608,7 +610,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                   onClick={() =>
                     setSplitRows((prev) => [...prev, { categoryId: '', amount: '', note: '' }])
                   }
-                  className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                  className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-ny-pink-text hover:underline"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add split line
@@ -636,7 +638,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               />
             </FormField>
             {isCrossCurrencyTransfer && transferPreview && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+              <div className="rounded-[14px] border border-ny-mint bg-ny-mint-soft px-3 py-2 text-xs text-ny-mint-text">
                 {transferPreview.rateMissing ? (
                   <span>
                     No FX rate configured for <strong>{fromCurrency}</strong> →{' '}
@@ -711,14 +713,14 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               placeholder="Optional private note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none transition focus:border-ny-guava sm:text-sm"
             />
           </FormField>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
-          <div className="flex min-w-0 items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <Paperclip className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-ny-muted">
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-ny-guava" />
             <span className="truncate">
               {pendingReceiptFile
                 ? `Attached: ${pendingReceiptFile.name}`
@@ -730,12 +732,12 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               <button
                 type="button"
                 onClick={() => setPendingReceiptFile(null)}
-                className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-400"
+                className="text-xs font-bold text-ny-pink-text hover:underline"
               >
                 Remove
               </button>
             )}
-            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 py-1 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink">
               <Paperclip className="h-3 w-3" />
               {pendingReceiptFile ? 'Change File' : 'Attach File'}
               <input
@@ -752,7 +754,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2">
           <RadixSwitch
             accent="emerald"
             checked={isTaxDeductible}
@@ -762,7 +764,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+          <div className="rounded-[14px] bg-ny-pink-soft px-3 py-2 text-xs font-semibold text-ny-pink-text">
             {error}
           </div>
         )}
@@ -771,14 +773,17 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="min-h-11 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-sm font-bold text-ny-text transition-colors hover:border-ny-ink"
           >
             Cancel
           </button>
           <MotionButton
             type="submit"
             disabled={submitting}
-            className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+            onClick={(e) => {
+              if (!submitting) burst(e);
+            }}
+            className="ny-press min-h-11 rounded-full bg-ny-guava px-5 py-2 text-sm font-bold text-ny-ink disabled:opacity-60"
           >
             {submitting ? 'Saving...' : initialTx?.id ? 'Save Changes' : 'Add Transaction'}
           </MotionButton>

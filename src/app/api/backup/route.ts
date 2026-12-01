@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': `attachment; filename="finsight-backup-${dateTag}.enc.json"`,
+          'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.enc.json"`,
         },
       });
     }
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="finsight-backup-${dateTag}.json"`,
+        'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.json"`,
       },
     });
   } catch (err) {

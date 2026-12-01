@@ -96,8 +96,8 @@ export function AnnualReviewSection() {
   });
 
   const review = data?.review;
-  const axisColor = resolvedTheme === 'dark' ? '#94a3b8' : '#64748b';
-  const gridColor = resolvedTheme === 'dark' ? '#1e293b' : '#e2e8f0';
+  const axisColor = 'var(--ny-muted)';
+  const gridColor = 'var(--ny-line)';
 
   async function handleGenerateAiBrief() {
     setBriefLoading(true);
@@ -135,32 +135,32 @@ export function AnnualReviewSection() {
         {
           label: 'Start NW',
           amount: fromMinor(review.netWorthWaterfall.startingNetWorthMinor),
-          color: '#64748b',
+          color: 'var(--ny-lilac)',
         },
         {
           label: '+Income',
           amount: fromMinor(review.netWorthWaterfall.incomeMinor),
-          color: '#10b981',
+          color: 'var(--ny-mint)',
         },
         {
           label: '-Expenses',
           amount: -fromMinor(review.netWorthWaterfall.expensesMinor),
-          color: '#f43f5e',
+          color: 'var(--ny-guava)',
         },
         {
           label: '+Debt Paid',
           amount: fromMinor(review.netWorthWaterfall.debtPaydownMinor),
-          color: '#0ea5e9',
+          color: 'var(--ny-blush)',
         },
         {
           label: 'Market/FX',
           amount: fromMinor(review.netWorthWaterfall.marketAndFxDeltaMinor),
-          color: '#8b5cf6',
+          color: 'var(--ny-muted)',
         },
         {
           label: 'End NW',
           amount: fromMinor(review.netWorthWaterfall.endingNetWorthMinor),
-          color: '#0284c7',
+          color: resolvedTheme === 'dark' ? 'var(--ny-milk)' : 'var(--ny-ink)',
         },
       ]
     : [];
@@ -177,12 +177,14 @@ export function AnnualReviewSection() {
   return (
     <div className="space-y-5">
       {/* Header & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <CalendarRange className="h-5 w-5 shrink-0 text-sky-500" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+            <CalendarRange className="h-4 w-4" />
+          </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold">Year-in-Review &amp; Period Comparison</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2 className="font-display text-lg font-semibold text-ny-text">Year-in-Review &amp; Period Comparison</h2>
+            <p className="text-xs text-ny-muted">
               Comparing {startDate} – {endDate} vs. {compareStartDate} – {compareEndDate}.
             </p>
           </div>
@@ -203,7 +205,7 @@ export function AnnualReviewSection() {
           />
           <a
             href={`/api/analytics/tax?year=${encodeURIComponent(reviewYear)}&format=zip&profileId=${activeProfileId}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+            className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-mint px-4 py-1.5 text-xs font-bold text-ny-ink"
           >
             <Archive className="h-3.5 w-3.5" />
             Year-End Tax ZIP
@@ -211,7 +213,7 @@ export function AnnualReviewSection() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
           >
             <Printer className="h-3.5 w-3.5" />
             Print / PDF
@@ -220,7 +222,7 @@ export function AnnualReviewSection() {
       </div>
 
       {preset === 'custom' && (
-        <div className="no-print grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:grid-cols-4 sm:items-end">
+        <div className="no-print grid grid-cols-1 gap-3 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:grid-cols-2 lg:grid-cols-4 sm:items-end">
           <FormField label="Period Start">
             <DateInput value={customStart} onChange={setCustomStart} />
           </FormField>
@@ -237,21 +239,21 @@ export function AnnualReviewSection() {
       )}
 
       {isLoading || !review ? (
-        <div className="h-56 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-56 animate-pulse rounded-[22px] bg-ny-track" />
       ) : (
         <>
           {/* Summary KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Period Income</div>
-              <div className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+              <div className="text-xs font-semibold text-ny-muted">Period Income</div>
+              <div className="mt-1 font-display text-xl font-semibold text-ny-mint-text">
                 {format(review.current.incomeMinor)}
               </div>
-              <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 flex items-center gap-1 text-[11px] text-ny-muted">
                 {review.deltas.incomeDeltaMinor >= 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-ny-mint-text" />
                 ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" />
+                  <ArrowDownRight className="h-3.5 w-3.5 text-ny-pink-text" />
                 )}
                 {review.deltas.incomeDeltaPct !== null
                   ? `${review.deltas.incomeDeltaPct > 0 ? '+' : ''}${review.deltas.incomeDeltaPct}% vs prior`
@@ -259,16 +261,16 @@ export function AnnualReviewSection() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Period Expenses</div>
-              <div className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+              <div className="text-xs font-semibold text-ny-muted">Period Expenses</div>
+              <div className="mt-1 font-display text-xl font-semibold text-ny-text">
                 {format(review.current.expensesMinor)}
               </div>
-              <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 flex items-center gap-1 text-[11px] text-ny-muted">
                 {review.deltas.expensesDeltaMinor <= 0 ? (
-                  <ArrowDownRight className="h-3.5 w-3.5 text-emerald-500" />
+                  <ArrowDownRight className="h-3.5 w-3.5 text-ny-mint-text" />
                 ) : (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-rose-500" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-ny-pink-text" />
                 )}
                 {review.deltas.expensesDeltaPct !== null
                   ? `${review.deltas.expensesDeltaPct > 0 ? '+' : ''}${review.deltas.expensesDeltaPct}% vs prior`
@@ -276,28 +278,28 @@ export function AnnualReviewSection() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Net Cash Flow</div>
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+              <div className="text-xs font-semibold text-ny-muted">Net Cash Flow</div>
               <div
-                className={`mt-1 text-xl font-bold ${
+                className={`mt-1 font-display text-xl font-semibold ${
                   review.current.netCashFlowMinor >= 0
-                    ? 'text-sky-600 dark:text-sky-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-ny-mint-text'
+                    : 'text-ny-pink-text'
                 }`}
               >
                 {format(review.current.netCashFlowMinor)}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-[11px] text-ny-muted">
                 Prior: {format(review.previous.netCashFlowMinor)}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Savings Rate</div>
-              <div className="mt-1 text-xl font-bold text-indigo-600 dark:text-indigo-400">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+              <div className="text-xs font-semibold text-ny-muted">Savings Rate</div>
+              <div className="mt-1 font-display text-xl font-semibold text-ny-text">
                 {review.current.savingsRatePct}%
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-[11px] text-ny-muted">
                 {review.deltas.savingsRateDeltaPts >= 0 ? '+' : ''}
                 {review.deltas.savingsRateDeltaPts} pts vs prior ({review.previous.savingsRatePct}%)
               </div>
@@ -306,9 +308,9 @@ export function AnnualReviewSection() {
 
           {/* Waterfall + Savings Rate Trajectory */}
           <div className="grid gap-5 lg:grid-cols-2">
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-              <h3 className="mb-1 text-sm font-semibold">Net Worth Waterfall</h3>
-              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            <div className="min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
+              <h3 className="mb-1 font-display text-sm font-semibold text-ny-text">Net Worth Waterfall</h3>
+              <p className="mb-3 text-xs text-ny-muted">
                 {format(review.netWorthWaterfall.startingNetWorthMinor)} start →{' '}
                 {format(review.netWorthWaterfall.endingNetWorthMinor)} end
               </p>
@@ -319,7 +321,7 @@ export function AnnualReviewSection() {
                     <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} />
                     <YAxis tick={{ fill: axisColor, fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
+                    <Bar dataKey="amount" radius={[8, 8, 0, 0]}>
                       {waterfallData.map((entry, idx) => (
                         <Cell key={idx} fill={entry.color} />
                       ))}
@@ -329,12 +331,12 @@ export function AnnualReviewSection() {
               </div>
             </div>
 
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <div className="min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
               <div className="mb-3 flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
+                <TrendingUp className="h-4 w-4 text-ny-mint-text" />
                 <div>
-                  <h3 className="text-sm font-semibold">Savings Rate Trajectory (%)</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <h3 className="font-display text-sm font-semibold text-ny-text">Savings Rate Trajectory (%)</h3>
+                  <p className="text-xs text-ny-muted">
                     Month-by-month savings percentage across the selected range
                   </p>
                 </div>
@@ -349,9 +351,9 @@ export function AnnualReviewSection() {
                     <Area
                       type="monotone"
                       dataKey="savingsRate"
-                      stroke="#10b981"
-                      fill="#10b981"
-                      fillOpacity={0.2}
+                      stroke="var(--ny-mint)"
+                      fill="var(--ny-mint)"
+                      fillOpacity={0.22}
                       strokeWidth={2}
                     />
                   </AreaChart>
@@ -362,10 +364,10 @@ export function AnnualReviewSection() {
 
           {/* Top Merchants + Fastest-Growing Categories */}
           <div className="grid gap-5 lg:grid-cols-2">
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-              <h3 className="mb-3 text-sm font-semibold">Top Merchants</h3>
+            <div className="min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
+              <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">Top Merchants</h3>
               {review.topMerchants.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ny-muted">
                   No expenses recorded in this period.
                 </p>
               ) : (
@@ -373,22 +375,22 @@ export function AnnualReviewSection() {
                   {review.topMerchants.map((m) => (
                     <li
                       key={m.merchant}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60"
+                      className="flex items-center justify-between gap-2 rounded-[14px] bg-ny-bg/60 px-3 py-2"
                     >
-                      <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">
-                        {m.merchant} <span className="text-slate-400">({m.count}×)</span>
+                      <span className="min-w-0 truncate font-semibold text-ny-text">
+                        {m.merchant} <span className="text-ny-muted">({m.count}×)</span>
                       </span>
-                      <span className="shrink-0 font-semibold">{format(m.totalMinor)}</span>
+                      <span className="shrink-0 font-bold text-ny-text">{format(m.totalMinor)}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-              <h3 className="mb-3 text-sm font-semibold">Fastest-Growing Categories vs. Prior</h3>
+            <div className="min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
+              <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">Fastest-Growing Categories vs. Prior</h3>
               {review.categoryGrowth.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ny-muted">
                   No category activity to compare yet.
                 </p>
               ) : (
@@ -396,24 +398,24 @@ export function AnnualReviewSection() {
                   {review.categoryGrowth.slice(0, 8).map((c) => (
                     <li
                       key={c.name}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60"
+                      className="flex items-center justify-between gap-2 rounded-[14px] bg-ny-bg/60 px-3 py-2"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           className="size-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: c.color }}
                         />
-                        <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                        <span className="truncate font-semibold text-ny-text">
                           {c.name}
                         </span>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="font-semibold">{format(c.currentMinor)}</span>
+                        <span className="font-bold text-ny-text">{format(c.currentMinor)}</span>
                         <span
-                          className={`ml-2 text-[11px] font-semibold ${
+                          className={`ml-2 text-[11px] font-bold ${
                             c.deltaMinor > 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-ny-pink-text'
+                              : 'text-ny-mint-text'
                           }`}
                         >
                           {c.deltaMinor > 0 ? '+' : ''}
@@ -428,16 +430,16 @@ export function AnnualReviewSection() {
           </div>
 
           {/* Full-Period Budget Variance Table */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5">
-              <h3 className="text-sm font-semibold">Realized vs. Budgeted Variance</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
+            <div className="border-b border-ny-line px-4 py-3.5 sm:px-5">
+              <h3 className="font-display text-sm font-semibold text-ny-text">Realized vs. Budgeted Variance</h3>
+              <p className="text-xs text-ny-muted">
                 Includes any monthly budget overrides configured across the period.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                <thead className="border-b border-ny-line bg-ny-bg/60 font-bold text-ny-muted">
                   <tr>
                     <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3 text-right">Budgeted</th>
@@ -445,23 +447,23 @@ export function AnnualReviewSection() {
                     <th className="px-4 py-3 text-right">Variance</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-ny-line">
                   {review.budgetVariance.map((row) => (
                     <tr key={row.categoryId}>
-                      <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-white">
+                      <td className="px-4 py-2.5 font-semibold text-ny-text">
                         {row.name}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right text-slate-500 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right text-ny-muted">
                         {format(row.budgetedMinor)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold text-ny-text">
                         {format(row.actualMinor)}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-4 py-2.5 text-right font-semibold ${
+                        className={`whitespace-nowrap px-4 py-2.5 text-right font-bold ${
                           row.varianceMinor >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-ny-mint-text'
+                            : 'text-ny-pink-text'
                         }`}
                       >
                         {row.varianceMinor >= 0 ? '+' : ''}
@@ -475,11 +477,11 @@ export function AnnualReviewSection() {
           </div>
 
           {/* Optional 9Router Annual Brief */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold">Optional 9Router Annual Brief</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h3 className="font-display text-sm font-semibold text-ny-text">Optional 9Router Annual Brief</h3>
+                <p className="text-xs text-ny-muted">
                   Sends only aggregated sanitized period totals (no private notes or account numbers).
                 </p>
               </div>
@@ -487,19 +489,19 @@ export function AnnualReviewSection() {
                 type="button"
                 disabled={briefLoading}
                 onClick={() => void handleGenerateAiBrief()}
-                className="no-print inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                className="no-print ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-1.5 text-xs font-bold text-ny-ink disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {briefLoading ? 'Generating...' : 'Generate Annual AI Brief'}
               </MotionButton>
             </div>
             {briefError && (
-              <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              <div className="mt-3 rounded-[14px] bg-ny-pink-soft px-3 py-2 text-xs font-semibold text-ny-pink-text">
                 {briefError}
               </div>
             )}
             {briefMarkdown && (
-              <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-800 dark:bg-slate-800/60 dark:text-slate-100">
+              <pre className="mt-3 whitespace-pre-wrap rounded-[16px] border border-ny-line bg-ny-bg/60 p-3.5 font-sans text-xs leading-relaxed text-ny-text">
                 {briefMarkdown}
               </pre>
             )}

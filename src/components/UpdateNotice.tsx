@@ -38,22 +38,22 @@ export function UpdateNoticeBanner() {
     <div
       role="status"
       data-testid="update-notice-banner"
-      className="mb-4 flex flex-col gap-3 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-indigo-50 p-3.5 shadow-xs dark:border-sky-900/70 dark:from-sky-950/60 dark:via-slate-900 dark:to-indigo-950/50 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+      className="mb-4 flex flex-col gap-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-4"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white shadow-xs">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-guava text-ny-ink">
           <Sparkles className="h-4 w-4" />
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-sky-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">
+            <span className="rounded-full bg-ny-guava px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-ny-ink uppercase">
               v{LATEST_RELEASE.version}
             </span>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            <h2 className="font-display text-sm font-semibold text-ny-text">
               What&apos;s New: {LATEST_RELEASE.title}
             </h2>
           </div>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+          <p className="mt-1 text-xs text-ny-muted">
             {LATEST_RELEASE.summary}
           </p>
         </div>
@@ -63,7 +63,7 @@ export function UpdateNoticeBanner() {
         <MotionButton
           type="button"
           onClick={openChangelog}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-800 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700 sm:min-h-9"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
         >
           View Details
         </MotionButton>
@@ -71,7 +71,7 @@ export function UpdateNoticeBanner() {
           type="button"
           disabled={dismissing}
           onClick={() => void handleDismiss()}
-          className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-60 sm:min-h-9"
+          className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" />
           Dismiss
@@ -107,13 +107,13 @@ export function ChangelogModal() {
   return (
     <AnimatedModal open={isChangelogOpen} onClose={() => void handleAcknowledgeAndClose()} maxWidthClass="max-w-lg">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Release Notes</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2 className="font-display text-lg font-semibold text-ny-text">Release Notes</h2>
+            <p className="text-xs text-ny-muted">
               Current version: v{APP_VERSION}
             </p>
           </div>
@@ -122,7 +122,7 @@ export function ChangelogModal() {
           type="button"
           aria-label="Close release notes"
           onClick={() => void handleAcknowledgeAndClose()}
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
         >
           <X className="h-5 w-5" />
         </button>
@@ -132,38 +132,38 @@ export function ChangelogModal() {
         {RELEASES.map((release, idx) => (
           <div
             key={release.version}
-            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40"
+            className="rounded-[20px] border border-ny-line bg-ny-bg/60 p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                     idx === 0
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                      ? 'bg-ny-guava text-ny-ink'
+                      : 'bg-ny-track text-ny-muted'
                   }`}
                 >
                   v{release.version}
                 </span>
                 {idx === 0 && (
-                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="rounded-full bg-ny-mint-soft px-2.5 py-0.5 text-[10px] font-bold text-ny-mint-text">
                     Latest
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">{release.date}</span>
+              <span className="text-[11px] font-medium text-ny-muted">{release.date}</span>
             </div>
-            <h3 className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
+            <h3 className="mt-2 font-display text-sm font-semibold text-ny-text">
               {release.title}
             </h3>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{release.summary}</p>
+            <p className="mt-1 text-xs text-ny-muted">{release.summary}</p>
             <ul className="mt-2.5 space-y-1.5">
               {release.highlights.map((item) => (
                 <li
                   key={item}
-                  className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200"
+                  className="flex items-start gap-2 text-xs text-ny-text"
                 >
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -176,7 +176,7 @@ export function ChangelogModal() {
         <MotionButton
           type="button"
           onClick={() => void handleAcknowledgeAndClose()}
-          className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 sm:min-h-10"
+          className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
         >
           Got it
         </MotionButton>

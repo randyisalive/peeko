@@ -82,7 +82,7 @@ test.describe('Phase 10 — Feature Requests, Admin Insights & AI Agent Export',
       expect(mdRes.ok()).toBeTruthy();
       expect(mdRes.headers()['content-type']).toContain('text/markdown');
       const mdText = await mdRes.text();
-      expect(mdText).toContain('# FinSight Feedback & Issue Triage Export (AI-Ready)');
+      expect(mdText).toContain('# NabungYuk Feedback & Issue Triage Export (AI-Ready)');
       expect(mdText).toContain(featureTitle);
       expect(mdText).toContain(featureNote);
 

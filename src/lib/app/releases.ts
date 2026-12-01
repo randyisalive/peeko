@@ -1,5 +1,5 @@
 export const APP_VERSION = '1.6.1';
-export const DEFAULT_SUPPORT_EMAIL = 'support@finsight.app';
+export const DEFAULT_SUPPORT_EMAIL = 'support@nabungyuk.app';
 
 export function getSupportEmail(): string {
   const configured = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
@@ -32,7 +32,7 @@ export const RELEASES: ReleaseNote[] = [
     date: '2026-12-01',
     title: 'User Feature Requests, Product Insights & AI-Ready Feedback Export',
     summary:
-      'Share feature ideas directly inside FinSight, track request status updates from the admin team, view demand insights by product area, and export AI-ready Markdown or JSON reports.',
+      'Share feature ideas directly inside NabungYuk, track request status updates from the admin team, view demand insights by product area, and export AI-ready Markdown or JSON reports.',
     highlights: [
       'Built-in "Request a Feature" modal with product area, priority, and My Feature Requests status tracker',
       'Admin Product Insights strip showing top requested areas, priority counts, and triage controls',
@@ -50,7 +50,7 @@ export const RELEASES: ReleaseNote[] = [
       'Mobile responsiveness and touch-target polish for 360px–412px viewports',
       'Built-in "Report a Bug" form with optional screenshot upload & status tracking',
       'Admin Bug Reports Inbox gated by ADMIN_EMAILS allowlist with optional webhook alerts',
-      'About FinSight & Support section in Settings with app version and support email',
+      'About NabungYuk & Support section in Settings with app version and support email',
     ],
   },
   {
