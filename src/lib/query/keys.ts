@@ -39,6 +39,9 @@ export const queryKeys = {
   dataHealth: (profileId: number) => ['dataHealth', profileId] as const,
   bugReports: ['bugReports'] as const,
   adminBugReports: (status: string) => ['adminBugReports', status] as const,
+  featureRequests: ['featureRequests'] as const,
+  adminFeatureRequests: (status: string, area: string) =>
+    ['adminFeatureRequests', status, area] as const,
 };
 
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {

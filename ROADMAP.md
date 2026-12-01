@@ -203,6 +203,27 @@ Verify admin-only route authorization (`403` for non-admins), per-user update-no
 
 ---
 
+## Phase 10 — v1.6: User Feature Requests & Product Insights (Completed)
+
+Focus: Collect structured feature ideas from users so product updates are guided by real demand, while giving admins clear insights and status triage tools.
+
+- [x] **Feature Requests PostgreSQL Table & API (`0002_feature_requests`)**
+  - Add a `feature_requests` table (`id`, `user_id` cascade FK, `requester_email`, `requester_name`, `title`, `area`, `priority`, `use_case`, `page_path`, `app_version`, `status`, `admin_notes`, `created_at`, `updated_at`) with indexes on `(user_id)` and `(status, created_at)`.
+  - Provide `GET` / `POST /api/feature-requests` (scoped to the authenticated user) and `ADMIN_EMAILS`-gated `GET /api/admin/feature-requests` and `PATCH` / `DELETE /api/admin/feature-requests/[id]` (`403` for non-admins), plus optional webhook notifications via `ADMIN_FEEDBACK_WEBHOOK_URL` (or `ADMIN_BUG_WEBHOOK_URL`).
+- [x] **User Feature Request Modal & Status Tracking**
+  - Add a **Request a Feature** modal accessible from the sidebar footer, mobile navigation drawer, and the **About FinSight & Support** section in `/settings`.
+  - Capture idea title, product area (`budgeting`, `transactions`, `analytics`, `ai_coach`, `mobile`, `integrations`, `general`), priority (`nice_to_have`, `important`, `must_have`), and problem/use-case description, plus a collapsible *"My Feature Requests"* list showing status (`submitted`, `under_review`, `planned`, `shipped`, `declined`) and admin notes.
+- [x] **Admin Product Insights & Triage Tab**
+  - Expand `/admin/bugs` (labeled **Admin Feedback**) with a **Bug Reports** | **Feature Requests** tab switcher.
+  - Display aggregated insights (`countsByStatus`, `countsByArea`, `countsByPriority`, top requested areas), status/area filters, inline status updates, editable admin notes, and confirmation-guarded deletion.
+- [x] **AI-Ready Bug & Feature Report Export**
+  - Add an admin-gated export endpoint (`GET /api/admin/feedback/export`) plus **Copy for AI Agent (Markdown)** and **Download Markdown / JSON** actions inside the Admin Feedback header.
+  - Respect active filters (`type=bugs|features|all`, status, area) and format structured prompt-ready Markdown (summary counts, severity/priority, route, viewport, version, reproduction steps / use case, and admin notes) so you can paste or attach reports straight into an AI coding agent.
+
+Verify schema migration (`0002_feature_requests`), `403` admin authorization enforcement, user feature submission and status tracking, AI-ready Markdown/JSON feedback export, admin insights/triage flows in Playwright, and responsive layouts across `360px`–`412px` viewports in light and dark modes.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

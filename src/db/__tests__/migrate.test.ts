@@ -37,8 +37,8 @@ describe('versioned PostgreSQL migrations', () => {
 
   it('applies PostgreSQL schema idempotently, uses 64-bit bigint amounts, and provisions users safely', async () => {
     const firstRun = await runVersionedMigrations(testPool);
-    expect(firstRun.applied).toEqual(['0000_postgres_init', '0001_phase9']);
-    expect(firstRun.totalApplied).toBe(2);
+    expect(firstRun.applied).toEqual(['0000_postgres_init', '0001_phase9', '0002_feature_requests']);
+    expect(firstRun.totalApplied).toBe(3);
 
     const tablesRes = await testPool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
@@ -72,6 +72,7 @@ describe('versioned PostgreSQL migrations', () => {
       'alert_dismissals',
       'webhook_targets',
       'bug_reports',
+      'feature_requests',
       '_finsight_migrations',
     ]) {
       expect(tableNames).toContain(expected);
@@ -92,7 +93,7 @@ describe('versioned PostgreSQL migrations', () => {
 
     const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(2);
+    expect(secondRun.totalApplied).toBe(3);
 
     vi.stubEnv('DATABASE_URL', TEST_DB_URL);
     vi.resetModules();

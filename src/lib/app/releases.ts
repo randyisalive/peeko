@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 export const DEFAULT_SUPPORT_EMAIL = 'support@finsight.app';
 
 export function getSupportEmail(): string {
@@ -15,6 +15,18 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.6.0',
+    date: '2026-12-01',
+    title: 'User Feature Requests, Product Insights & AI-Ready Feedback Export',
+    summary:
+      'Share feature ideas directly inside FinSight, track request status updates from the admin team, view demand insights by product area, and export AI-ready Markdown or JSON reports.',
+    highlights: [
+      'Built-in "Request a Feature" modal with product area, priority, and My Feature Requests status tracker',
+      'Admin Product Insights strip showing top requested areas, priority counts, and triage controls',
+      'One-click AI-ready Markdown clipboard copy and .md / .json export for bug reports and feature requests',
+    ],
+  },
   {
     version: '1.5.0',
     date: '2026-12-01',

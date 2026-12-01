@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Landmark,
   LayoutDashboard,
+  Lightbulb,
   LineChart,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ import { OnboardingWizard } from './OnboardingWizard';
 import { AlertsDrawer } from './AlertsDrawer';
 import { ChangelogModal, UpdateNoticeBanner } from './UpdateNotice';
 import { BugReportModal } from './BugReportModal';
+import { FeatureRequestModal } from './FeatureRequestModal';
 import { MotionButton, PageTransition } from './MotionPrimitives';
 import { MobileBottomBar } from './MobileBottomBar';
 
@@ -51,28 +53,40 @@ const NAV_ITEMS = [
 
 function SidebarSupportFooter({
   onOpenBugReport,
+  onOpenFeatureRequest,
   onOpenChangelog,
 }: {
   onOpenBugReport: () => void;
+  onOpenFeatureRequest: () => void;
   onOpenChangelog: () => void;
 }) {
   return (
-    <div className="mb-3 grid grid-cols-2 gap-2">
-      <button
-        type="button"
-        onClick={onOpenBugReport}
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:min-h-9"
-      >
-        <Bug className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-        <span>Report Bug</span>
-      </button>
+    <div className="mb-3 space-y-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenBugReport}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:min-h-9"
+        >
+          <Bug className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+          <span>Report Bug</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenFeatureRequest}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:min-h-9"
+        >
+          <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <span>Feature Idea</span>
+        </button>
+      </div>
       <button
         type="button"
         onClick={onOpenChangelog}
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:min-h-9"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800 lg:min-h-8"
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-500" />
-        <span>v{APP_VERSION}</span>
+        <span>What&apos;s New · v{APP_VERSION}</span>
       </button>
     </div>
   );
@@ -142,6 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     closeQuickAdd,
     openCommandPalette,
     openBugReport,
+    openFeatureRequest,
     openChangelog,
     isOnline,
     pendingOfflineCount,
@@ -188,7 +203,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const navItems = user?.isAdmin
-    ? [...NAV_ITEMS, { href: '/admin/bugs', label: 'Admin Bugs', icon: ShieldAlert }]
+    ? [...NAV_ITEMS, { href: '/admin/bugs', label: 'Admin Feedback', icon: ShieldAlert }]
     : NAV_ITEMS;
 
   return (
@@ -236,7 +251,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto pt-3">
-          <SidebarSupportFooter onOpenBugReport={openBugReport} onOpenChangelog={openChangelog} />
+          <SidebarSupportFooter
+            onOpenBugReport={openBugReport}
+            onOpenFeatureRequest={openFeatureRequest}
+            onOpenChangelog={openChangelog}
+          />
           <UserAccountFooter user={user} onSignOut={() => void signOut()} />
         </div>
       </aside>
@@ -301,6 +320,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onOpenBugReport={() => {
                     setMobileNavOpen(false);
                     openBugReport();
+                  }}
+                  onOpenFeatureRequest={() => {
+                    setMobileNavOpen(false);
+                    openFeatureRequest();
                   }}
                   onOpenChangelog={() => {
                     setMobileNavOpen(false);
@@ -433,6 +456,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <OnboardingWizard />
       <ChangelogModal />
       <BugReportModal />
+      <FeatureRequestModal />
     </div>
   );
 }

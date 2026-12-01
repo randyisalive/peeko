@@ -72,6 +72,9 @@ interface FinanceContextValue {
   isBugReportOpen: boolean;
   openBugReport: () => void;
   closeBugReport: () => void;
+  isFeatureRequestOpen: boolean;
+  openFeatureRequest: () => void;
+  closeFeatureRequest: () => void;
   isChangelogOpen: boolean;
   openChangelog: () => void;
   closeChangelog: () => void;
@@ -100,6 +103,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isBugReportOpen, setIsBugReportOpen] = useState(false);
+  const [isFeatureRequestOpen, setIsFeatureRequestOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
@@ -342,6 +346,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         isBugReportOpen,
         openBugReport: () => setIsBugReportOpen(true),
         closeBugReport: () => setIsBugReportOpen(false),
+        isFeatureRequestOpen,
+        openFeatureRequest: () => setIsFeatureRequestOpen(true),
+        closeFeatureRequest: () => setIsFeatureRequestOpen(false),
         isChangelogOpen,
         openChangelog: () => setIsChangelogOpen(true),
         closeChangelog: () => setIsChangelogOpen(false),

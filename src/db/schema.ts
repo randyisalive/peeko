@@ -567,3 +567,29 @@ export const bugReports = pgTable(
     index('idx_bug_reports_status_created').on(table.status, table.createdAt),
   ]
 );
+
+export const featureRequests = pgTable(
+  'feature_requests',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    requesterEmail: text('requester_email').notNull().default(''),
+    requesterName: text('requester_name').notNull().default(''),
+    title: text('title').notNull(),
+    area: text('area').notNull().default('general'), // 'budgeting' | 'transactions' | 'analytics' | 'ai_coach' | 'mobile' | 'integrations' | 'general'
+    priority: text('priority').notNull().default('nice_to_have'), // 'nice_to_have' | 'important' | 'must_have'
+    useCase: text('use_case').notNull(),
+    pagePath: text('page_path').notNull().default(''),
+    appVersion: text('app_version').notNull().default(''),
+    status: text('status').notNull().default('submitted'), // 'submitted' | 'under_review' | 'planned' | 'shipped' | 'declined'
+    adminNotes: text('admin_notes').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_feature_requests_user_id').on(table.userId),
+    index('idx_feature_requests_status_created').on(table.status, table.createdAt),
+  ]
+);

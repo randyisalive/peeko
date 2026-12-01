@@ -39,12 +39,15 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       // About FinSight & Support in /settings
       await userPage.goto('/settings');
       await expect(userPage.getByText('About FinSight & Support')).toBeVisible();
-      await expect(userPage.getByText('Version v1.5.0')).toBeVisible();
-      await expect(userPage.getByRole('link', { name: /support@finsight\.app/i })).toBeVisible();
+      await expect(userPage.getByText('Version v1.6.0')).toBeVisible();
+      const mailtoLink = userPage.locator('a[href^="mailto:"]');
+      await expect(mailtoLink).toBeVisible();
+      await expect(mailtoLink).toHaveAttribute('href', /^mailto:.+@.+/);
 
       // Open Report a Bug modal and submit with screenshot
+      const bugTitle = `Mobile spacing glitch ${Date.now()}`;
       await userPage.getByRole('button', { name: 'Report a Bug' }).click();
-      await userPage.getByPlaceholder(/Chart overlaps label/i).fill('Mobile spacing glitch on Settings');
+      await userPage.getByPlaceholder(/Chart overlaps label/i).fill(bugTitle);
       await userPage
         .getByPlaceholder(/Describe what you expected/i)
         .fill('Observed card border slightly tight on 360px phone.');
@@ -55,7 +58,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       });
       await userPage.getByRole('button', { name: 'Submit Bug Report' }).click();
       await expect(userPage.getByText(/Bug report sent/i)).toBeVisible();
-      await expect(userPage.getByText('Mobile spacing glitch on Settings')).toBeVisible();
+      await expect(userPage.getByText(bugTitle)).toBeVisible();
 
       // Non-admin UI guard on /admin/bugs
       await userPage.goto('/admin/bugs');
@@ -76,7 +79,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
         for (const mode of ['light', 'dark'] as const) {
           await adminPage.addInitScript((m) => localStorage.setItem('finance_theme', m), mode);
           await adminPage.goto('/admin/bugs');
-          await expect(adminPage.getByText('Admin Bug Reports Inbox')).toBeVisible();
+          await expect(adminPage.getByText('Admin Feedback & Insights Inbox')).toBeVisible();
           const overflow = await adminPage.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth
           );
@@ -87,10 +90,10 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       await adminPage.setViewportSize({ width: 1280, height: 800 });
       await adminPage.goto('/admin/bugs');
       const reportHeading = adminPage.getByRole('heading', {
-        name: 'Mobile spacing glitch on Settings',
+        name: bugTitle,
       });
       await expect(reportHeading).toBeVisible();
-      await expect(adminPage.getByText(/reporter-e2e@finsight\.test/)).toBeVisible();
+      await expect(adminPage.getByText(/reporter-e2e@finsight\.test/).first()).toBeVisible();
 
       // Preview uploaded screenshot
       await adminPage.getByRole('button', { name: /Preview Screenshot/i }).first().click();

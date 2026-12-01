@@ -86,6 +86,30 @@ export async function deleteBugScreenshot(userId: string, storedName: string): P
   }
 }
 
+async function postAdminWebhook(
+  webhookUrl: string | undefined,
+  titleHeader: string,
+  payload: Record<string, unknown>,
+  label: string
+): Promise<void> {
+  const url = webhookUrl?.trim();
+  if (!url) return;
+
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Title': titleHeader.slice(0, 120),
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (err) {
+    console.warn(`${label} failed:`, err);
+  }
+}
+
 /**
  * Sends a non-blocking alert notification to ADMIN_BUG_WEBHOOK_URL (if configured) when a new bug arrives.
  */
@@ -98,32 +122,39 @@ export async function notifyAdminBugWebhook(report: {
   pagePath: string;
   appVersion: string;
 }): Promise<void> {
-  const webhookUrl = process.env.ADMIN_BUG_WEBHOOK_URL?.trim();
-  if (!webhookUrl) return;
-
-  try {
-    const body = JSON.stringify({
+  await postAdminWebhook(
+    process.env.ADMIN_BUG_WEBHOOK_URL,
+    `New Bug Report: ${report.title}`,
+    {
       event: 'bug_report.created',
-      id: report.id,
-      title: report.title,
-      severity: report.severity,
-      category: report.category,
-      reporterEmail: report.reporterEmail,
-      pagePath: report.pagePath,
-      appVersion: report.appVersion,
+      ...report,
       message: `[FinSight ${report.severity.toUpperCase()}] #${report.id} ${report.title} (from ${report.reporterEmail})`,
-    });
+    },
+    'Admin bug webhook notification'
+  );
+}
 
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Title': `New Bug Report: ${report.title}`.slice(0, 120),
-      },
-      body,
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch (err) {
-    console.warn('Admin bug webhook notification failed:', err);
-  }
+/**
+ * Sends a non-blocking alert notification when a user submits a feature request.
+ */
+export async function notifyAdminFeatureWebhook(request: {
+  id: number;
+  title: string;
+  area: string;
+  priority: string;
+  requesterEmail: string;
+  pagePath: string;
+  appVersion: string;
+}): Promise<void> {
+  const targetUrl = process.env.ADMIN_FEEDBACK_WEBHOOK_URL || process.env.ADMIN_BUG_WEBHOOK_URL;
+  await postAdminWebhook(
+    targetUrl,
+    `New Feature Request: ${request.title}`,
+    {
+      event: 'feature_request.created',
+      ...request,
+      message: `[FinSight Feature ${request.priority.toUpperCase()}] #${request.id} (${request.area}) ${request.title} (from ${request.requesterEmail})`,
+    },
+    'Admin feature webhook notification'
+  );
 }
