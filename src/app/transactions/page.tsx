@@ -28,6 +28,8 @@ import {
   AnimatedTabs,
   MotionButton,
 } from '@/components/MotionPrimitives';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import { NyBanner, NyButton, NyPageHeader, NyPill } from '@/components/ny/ui';
 import {
   CurrencyInput,
   DateInput,
@@ -157,6 +159,8 @@ function formatBucketLabel(bucket: string): string {
 
 export default function TransactionsPage() {
   const { month, format, bumpDataVersion, currency, activeProfileId } = useFinance();
+  const burst = useGlobalBurst();
+  const [allSortedFlash, setAllSortedFlash] = useState(false);
   const formatTxAmount = (amount: number, txCurrency?: string) =>
     formatMoney(amount, txCurrency || currency);
   const [tab, setTab] = useState<'transactions' | 'budgets' | 'recurring' | 'rules' | 'review'>('transactions');
@@ -624,7 +628,7 @@ export default function TransactionsPage() {
     bumpDataVersion();
   }
 
-  async function handleAutoCategorizeDb() {
+  async function handleAutoCategorizeDb(e?: React.MouseEvent<HTMLButtonElement>) {
     setCategorizing(true);
     setAiMessage(null);
     try {
@@ -637,6 +641,9 @@ export default function TransactionsPage() {
       if (!res.ok) {
         setAiMessage(json.error || 'Could not sort transactions via AI.');
       } else {
+        if (e) burst(e);
+        setAllSortedFlash(true);
+        setTimeout(() => setAllSortedFlash(false), 2600);
         setAiMessage(`Sorted ${json.updatedCount ?? 0} uncategorized item(s) automatically.`);
         bumpDataVersion();
       }
@@ -864,108 +871,131 @@ export default function TransactionsPage() {
       : '/api/transactions/export';
 
   const importCount = importKind === 'statement' ? statementRows.length : csvRows.length;
+  const selectedNetMinor = transactions
+    .filter((t) => selectedIds.includes(t.id))
+    .reduce(
+      (sum, t) => sum + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0),
+      0
+    );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Spending, Budgets &amp; Bills</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Track everyday spending, set monthly budget limits, manage repeat bills, and import bank files.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <MotionButton
-            type="button"
-            onClick={() => setImportModalOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            Import Bank File
-          </MotionButton>
-          <a
-            href={exportUrl}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download CSV
-          </a>
-          <MotionButton
-            type="button"
-            onClick={handleAutoCategorizeDb}
-            disabled={categorizing}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {categorizing ? 'Sorting...' : 'AI Auto-Sort'}
-          </MotionButton>
-          <MotionButton
-            type="button"
-            onClick={() => setTrashOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Trash
-            {(trashData?.transactions.length ?? 0) > 0 && (
-              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-800 dark:bg-slate-700 dark:text-slate-100">
-                {trashData?.transactions.length}
-              </span>
-            )}
-          </MotionButton>
-        </div>
-      </div>
+      <NyPageHeader
+        title="Spending, Budgets & Bills"
+        subtitle="Track everyday spending, set monthly budget limits, manage repeat bills, and import bank files."
+        actions={
+          <>
+            <NyButton
+              variant="outline"
+              size="sm"
+              onClick={() => setImportModalOpen(true)}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Import Bank File
+            </NyButton>
+            <a
+              href={exportUrl}
+              className="ny-press inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-ny-ink bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition dark:border-ny-field"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download CSV
+            </a>
+            <NyButton
+              variant={allSortedFlash ? 'mint' : 'outline'}
+              size="sm"
+              onClick={(e) => void handleAutoCategorizeDb(e)}
+              disabled={categorizing}
+            >
+              {categorizing ? (
+                <>
+                  <span className="ny-spinner text-ny-guava" aria-hidden="true" />
+                  <span>Sorting...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 text-ny-guava" />
+                  <span>{allSortedFlash ? 'All sorted' : 'AI Auto-Sort'}</span>
+                </>
+              )}
+            </NyButton>
+            <NyButton
+              variant="outline"
+              size="sm"
+              onClick={() => setTrashOpen(true)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Trash
+              {(trashData?.transactions.length ?? 0) > 0 && (
+                <NyPill tone="pink">{trashData?.transactions.length}</NyPill>
+              )}
+            </NyButton>
+            <NyButton
+              variant="primary"
+              size="sm"
+              burstOnClick
+              onClick={() => {
+                setEditTx(null);
+                setTxModalOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Transaction
+            </NyButton>
+          </>
+        }
+      />
 
       {undoDeleteState && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-100"
-        >
-          <div className="min-w-0">
-            <span>{undoDeleteState.label}</span>
-            {undoDeleteState.impactedStatementReviews &&
-              undoDeleteState.impactedStatementReviews.length > 0 && (
-                <span className="ml-2 text-amber-700 dark:text-amber-300">
-                  Impacted statement review:{' '}
-                  {undoDeleteState.impactedStatementReviews
-                    .map((r) => `${r.accountName} (${r.month})`)
-                    .join(', ')}
-                </span>
-              )}
+        <NyBanner tone="pink" className="py-3">
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <div className="min-w-0">
+              <span>{undoDeleteState.label}</span>
+              {undoDeleteState.impactedStatementReviews &&
+                undoDeleteState.impactedStatementReviews.length > 0 && (
+                  <span className="ml-2 opacity-85">
+                    Impacted statement review:{' '}
+                    {undoDeleteState.impactedStatementReviews
+                      .map((r) => `${r.accountName} (${r.month})`)
+                      .join(', ')}
+                  </span>
+                )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleUndoDelete()}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-ny-guava px-3 py-1 text-xs font-bold text-ny-ink"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Undo
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss undo notice"
+                onClick={() => setUndoDeleteState(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ny-card/60"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleUndoDelete()}
-              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-500"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Undo
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss undo notice"
-              onClick={() => setUndoDeleteState(null)}
-              className="rounded-lg p-1 hover:bg-amber-100 dark:hover:bg-amber-900/60"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
+        </NyBanner>
       )}
 
       {aiMessage && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
-          <span className="min-w-0 break-words">{aiMessage}</span>
-          <button
-            type="button"
-            aria-label="Dismiss message"
-            onClick={() => setAiMessage(null)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-sky-100 dark:hover:bg-sky-900/60 sm:h-8 sm:w-8"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <NyBanner tone="mint" className="py-3">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+            <span className="min-w-0 break-words">{aiMessage}</span>
+            <button
+              type="button"
+              aria-label="Dismiss message"
+              onClick={() => setAiMessage(null)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-ny-card/60"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </NyBanner>
       )}
 
       <AnimatedTabs
@@ -999,7 +1029,7 @@ export default function TransactionsPage() {
         )}
         {tab === 'transactions' && (
           <div className="space-y-4">
-            <div className="grid items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 sm:p-4 lg:grid-cols-6">
+            <div className="grid items-center gap-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 sm:grid-cols-2 sm:p-4 lg:grid-cols-6">
               <SearchInput
                 placeholder="Search description, tag..."
                 value={search}
@@ -1077,13 +1107,18 @@ export default function TransactionsPage() {
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/90 p-3 dark:border-sky-900 dark:bg-sky-950/50">
-                <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 dark:text-sky-100">
-                  <span>{selectedIds.length} selected</span>
+              <div className="ny-rise flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-ny-ink p-3.5 text-ny-milk shadow-(--ny-shadow-card)">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                  <span className="rounded-full bg-ny-guava px-2.5 py-0.5 text-ny-ink">
+                    {selectedIds.length} selected
+                  </span>
+                  <span className="tabular-nums text-ny-mint">
+                    Net {format(selectedNetMinor, { signed: true })}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="rounded-lg px-2 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                    className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
                   >
                     Clear
                   </button>
@@ -1111,7 +1146,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('categorize')}
-                    className="h-9 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                    className="min-h-9 rounded-full bg-ny-guava px-3.5 text-xs font-bold text-ny-ink disabled:opacity-50"
                   >
                     Apply Category
                   </button>
@@ -1120,13 +1155,13 @@ export default function TransactionsPage() {
                     placeholder="Add tag..."
                     value={bulkTagInput}
                     onChange={(e) => setBulkTagInput(e.target.value)}
-                    className="h-9 w-28 rounded-xl border border-slate-200 bg-white px-2.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    className="h-9 w-28 rounded-full border border-ny-sidebar-hover bg-ny-sidebar px-3 text-base text-ny-milk placeholder:text-ny-sidebar-text/70 outline-none focus:border-ny-guava sm:text-xs"
                   />
                   <button
                     type="button"
                     disabled={bulkBusy || !bulkTagInput.trim()}
                     onClick={() => void handleBulkAction('tag')}
-                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    className="min-h-9 rounded-full border border-ny-sidebar-hover bg-ny-sidebar-hover px-3 text-xs font-bold text-ny-milk disabled:opacity-50"
                   >
                     Add Tag
                   </button>
@@ -1134,7 +1169,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('tax_deductible')}
-                    className="h-9 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    className="min-h-9 rounded-full bg-ny-mint px-3 text-xs font-bold text-ny-ink disabled:opacity-50"
                   >
                     Mark Tax
                   </button>
@@ -1142,7 +1177,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('delete')}
-                    className="h-9 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                    className="min-h-9 rounded-full bg-ny-pink-soft px-3.5 text-xs font-bold text-ny-pink-text disabled:opacity-50"
                   >
                     Delete
                   </button>
@@ -1150,26 +1185,31 @@ export default function TransactionsPage() {
               </div>
             )}
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
               {/* Mobile Card List */}
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+              <div className="divide-y divide-ny-line md:hidden">
                 {transactions.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <div className="px-4 py-8 text-center text-sm text-ny-muted">
                     No transactions match your current filters.
                   </div>
                 ) : (
-                  transactions.map((tx) => (
-                    <div key={tx.id} className="space-y-2 p-4">
+                  transactions.map((tx) => {
+                    const isSelected = selectedIds.includes(tx.id);
+                    return (
+                    <div
+                      key={tx.id}
+                      className={`space-y-2 p-4 transition-colors ${isSelected ? 'bg-ny-pink-soft/50' : ''}`}
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="pt-0.5">
                           <RadixCheckbox
-                            checked={selectedIds.includes(tx.id)}
+                            checked={isSelected}
                             onCheckedChange={(c) => toggleSelectTx(tx.id, c)}
                             ariaLabel={`Select ${tx.description}`}
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-white">
+                          <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ny-text">
                             <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
                               <TransactionIcon
                                 description={tx.description}
@@ -1180,13 +1220,13 @@ export default function TransactionsPage() {
                               <span className="min-w-0 [overflow-wrap:anywhere]">{tx.description}</span>
                             </span>
                             {tx.isTaxDeductible && (
-                              <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                              <span className="rounded-full bg-ny-mint-soft px-2 py-0.5 text-[10px] font-bold text-ny-mint-text">
                                 Tax
                               </span>
                             )}
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                            <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ny-muted">
+                            <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-bold text-ny-text">
                               <CategoryIcon
                                 name={tx.categoryName}
                                 icon={categoriesById.get(tx.categoryId)?.icon}
@@ -1207,12 +1247,12 @@ export default function TransactionsPage() {
                         </div>
 
                         <div
-                          className={`shrink-0 text-right text-sm font-semibold ${
+                          className={`shrink-0 text-right font-display text-sm font-semibold tabular-nums ${
                             tx.type === 'income'
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-ny-mint-text'
                               : tx.type === 'transfer'
-                                ? 'text-sky-600 dark:text-sky-400'
-                                : 'text-slate-900 dark:text-white'
+                                ? 'text-ny-pink-text'
+                                : 'text-ny-text'
                           }`}
                         >
                           {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ '}
@@ -1221,7 +1261,7 @@ export default function TransactionsPage() {
                       </div>
 
                       {tx.splits && tx.splits.length > 0 && (
-                        <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="space-y-0.5 text-[11px] text-ny-muted">
                           {tx.splits.map((sp) => (
                             <div key={sp.id} className="flex items-start gap-1.5">
                               <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
@@ -1239,7 +1279,7 @@ export default function TransactionsPage() {
                           {tx.tags.map((tag, idx) => (
                             <span
                               key={idx}
-                              className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                              className="rounded-full bg-ny-track px-2 py-0.5 text-[10px] font-semibold text-ny-muted"
                             >
                               #{tag}
                             </span>
@@ -1252,10 +1292,10 @@ export default function TransactionsPage() {
                             onClick={() =>
                               setReceiptVaultTx({ id: tx.id, description: tx.description })
                             }
-                            className={`inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs ${
+                            className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-xs ${
                               (tx.attachmentCount ?? 0) > 0
-                                ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+                                ? 'bg-ny-pink-soft font-bold text-ny-pink-text'
+                                : 'text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text'
                             }`}
                             title="Receipts & Documents"
                           >
@@ -1269,7 +1309,7 @@ export default function TransactionsPage() {
                               setEditTx(tx);
                               setTxModalOpen(true);
                             }}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                             title="Edit"
                           >
                             <Pencil className="h-4 w-4" />
@@ -1278,7 +1318,7 @@ export default function TransactionsPage() {
                             type="button"
                             aria-label="Delete transaction"
                             onClick={() => handleDeleteTx(tx.id)}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/50"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                             title="Delete"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1286,14 +1326,15 @@ export default function TransactionsPage() {
                         </div>
                       </div>
                     </div>
-                  ))
+                  );
+                  })
                 )}
               </div>
 
               {/* Desktop Table View */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                  <thead className="border-b border-ny-line bg-ny-bg/60 text-xs font-bold text-ny-muted">
                     <tr>
                       <th className="w-10 px-4 py-3">
                         <RadixCheckbox
@@ -1313,31 +1354,35 @@ export default function TransactionsPage() {
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-ny-line">
                     {transactions.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-ny-muted">
                           No transactions match your current filters.
                         </td>
                       </tr>
                     ) : (
-                      transactions.map((tx) => (
+                      transactions.map((tx) => {
+                        const isSelected = selectedIds.includes(tx.id);
+                        return (
                         <tr
                           key={tx.id}
-                          className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                          className={`transition-colors ${
+                            isSelected ? 'bg-ny-pink-soft/50' : 'hover:bg-ny-bg/60'
+                          }`}
                         >
                           <td className="px-4 py-3">
                             <RadixCheckbox
-                              checked={selectedIds.includes(tx.id)}
+                              checked={isSelected}
                               onCheckedChange={(c) => toggleSelectTx(tx.id, c)}
                               ariaLabel={`Select ${tx.description}`}
                             />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                          <td className="whitespace-nowrap px-4 py-3 text-xs text-ny-muted">
                             {tx.date}
                           </td>
                           <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900 dark:text-white">
+                            <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ny-text">
                               <span className="inline-flex min-w-0 items-center gap-1.5">
                                 <TransactionIcon
                                   description={tx.description}
@@ -1348,13 +1393,13 @@ export default function TransactionsPage() {
                                 <span>{tx.description}</span>
                               </span>
                               {tx.isTaxDeductible && (
-                                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                <span className="rounded-full bg-ny-mint-soft px-2 py-0.5 text-[10px] font-bold text-ny-mint-text">
                                   Tax
                                 </span>
                               )}
                             </div>
                             {tx.splits && tx.splits.length > 0 && (
-                              <div className="mt-1 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="mt-1 space-y-0.5 text-[11px] text-ny-muted">
                                 {tx.splits.map((sp) => (
                                   <div key={sp.id} className="flex items-start gap-1.5">
                                     <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
@@ -1371,7 +1416,7 @@ export default function TransactionsPage() {
                                 {tx.tags.map((tag, idx) => (
                                   <span
                                     key={idx}
-                                    className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    className="rounded-full bg-ny-track px-2 py-0.5 text-[10px] font-semibold text-ny-muted"
                                   >
                                     #{tag}
                                   </span>
@@ -1380,7 +1425,7 @@ export default function TransactionsPage() {
                             )}
                           </td>
                           <td className="px-4 py-3">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-ny-track px-2.5 py-0.5 text-xs font-bold text-ny-text">
                               <CategoryIcon
                                 name={tx.categoryName}
                                 icon={categoriesById.get(tx.categoryId)?.icon}
@@ -1389,18 +1434,18 @@ export default function TransactionsPage() {
                               {tx.categoryName}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                          <td className="whitespace-nowrap px-4 py-3 text-xs text-ny-muted">
                             {tx.type === 'transfer' && tx.toAccountName
                               ? `${tx.accountName} → ${tx.toAccountName}`
                               : tx.accountName}
                           </td>
                           <td
-                            className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${
+                            className={`whitespace-nowrap px-4 py-3 text-right font-display font-semibold tabular-nums ${
                               tx.type === 'income'
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-ny-mint-text'
                                 : tx.type === 'transfer'
-                                  ? 'text-sky-600 dark:text-sky-400'
-                                  : 'text-slate-900 dark:text-white'
+                                  ? 'text-ny-pink-text'
+                                  : 'text-ny-text'
                             }`}
                           >
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ '}
@@ -1414,10 +1459,10 @@ export default function TransactionsPage() {
                                 onClick={() =>
                                   setReceiptVaultTx({ id: tx.id, description: tx.description })
                                 }
-                                className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] ${
+                                className={`inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2 text-[11px] ${
                                   (tx.attachmentCount ?? 0) > 0
-                                    ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                                    ? 'bg-ny-pink-soft font-bold text-ny-pink-text'
+                                    : 'text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text'
                                 }`}
                                 title="Receipts & Documents"
                               >
@@ -1431,7 +1476,7 @@ export default function TransactionsPage() {
                                   setEditTx(tx);
                                   setTxModalOpen(true);
                                 }}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                                 title="Edit"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1440,7 +1485,7 @@ export default function TransactionsPage() {
                                 type="button"
                                 aria-label="Delete transaction"
                                 onClick={() => handleDeleteTx(tx.id)}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                                className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                                 title="Delete"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1448,7 +1493,8 @@ export default function TransactionsPage() {
                             </div>
                           </td>
                         </tr>
-                      ))
+                      );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1460,7 +1506,7 @@ export default function TransactionsPage() {
         {tab === 'budgets' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-2xl text-xs text-slate-500 dark:text-slate-400">
+              <p className="max-w-2xl text-xs text-ny-muted">
                 AI uses recent spending, saved limits, and income to suggest monthly limits.
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -1469,7 +1515,7 @@ export default function TransactionsPage() {
                     type="button"
                     onClick={() => void handleApplyAllBudgetSuggestions()}
                     disabled={applyingBudgetSuggestions || suggestingBudgets}
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                    className="ny-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-ny-mint px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
                   >
                     {applyingBudgetSuggestions ? 'Saving...' : 'Apply All Suggestions'}
                   </MotionButton>
@@ -1478,9 +1524,9 @@ export default function TransactionsPage() {
                   type="button"
                   onClick={() => void handleSuggestMonthlyBudgets()}
                   disabled={suggestingBudgets || applyingBudgetSuggestions}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5 text-ny-guava" />
                   {suggestingBudgets
                     ? 'Generating...'
                     : Object.keys(budgetSuggestions).length > 0
@@ -1490,7 +1536,7 @@ export default function TransactionsPage() {
                 <MotionButton
                   type="button"
                   onClick={() => openCategoryModal()}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                  className="ny-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink"
                 >
                   <Plus className="h-4 w-4" />
                   New Category
@@ -1501,10 +1547,10 @@ export default function TransactionsPage() {
             {budgetFeedback?.scope === budgetScope && (
               <div
                 role={budgetFeedback.isError ? 'alert' : 'status'}
-                className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
+                className={`rounded-[16px] px-4 py-2.5 text-xs font-semibold ${
                   budgetFeedback.isError
-                    ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
-                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    ? 'bg-ny-pink-soft text-ny-pink-text'
+                    : 'bg-ny-mint-soft text-ny-mint-text'
                 }`}
               >
                 {budgetFeedback.message}
@@ -1523,28 +1569,28 @@ export default function TransactionsPage() {
                 const pct =
                   effectiveBudget > 0 ? Math.round((spent / effectiveBudget) * 1000) / 10 : 0;
                 const barColor =
-                  pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+                  pct >= 100 ? 'bg-ny-guava' : pct >= 80 ? 'bg-ny-blush' : 'bg-ny-mint';
                 const badgeText =
                   pct >= 100 ? 'Over Limit' : pct >= 80 ? 'Almost Full (80%+)' : 'On Track';
 
                 return (
                   <div
                     key={cat.id}
-                    className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+                    className="ny-lift min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <CategoryIcon name={cat.name} icon={cat.icon} />
-                          <h3 className="truncate text-sm font-semibold">{cat.name}</h3>
+                          <h3 className="truncate font-display text-sm font-semibold text-ny-text">{cat.name}</h3>
                           <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
                           {cat.isOverridden && (
-                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                            <span className="shrink-0 rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text">
                               Overridden
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[11px] uppercase tracking-wider text-slate-400">
+                        <div className="mt-0.5 text-[11px] font-semibold tracking-wider text-ny-muted uppercase">
                           {cat.type === 'income' ? 'Income' : 'Expense'} · {formatBucketLabel(cat.bucket)} ·{' '}
                           {cat.isFixed ? 'Regular Bill' : 'Flexible'}
                           {cat.rolloverEnabled ? ' · Rollover On' : ''}
@@ -1555,7 +1601,7 @@ export default function TransactionsPage() {
                           type="button"
                           aria-label={`Edit ${cat.name}`}
                           onClick={() => openCategoryModal(cat)}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                           title="Edit category"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -1564,7 +1610,7 @@ export default function TransactionsPage() {
                           type="button"
                           aria-label={`Delete ${cat.name}`}
                           onClick={() => handleDeleteCategory(cat.id)}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                           title="Delete category"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1575,22 +1621,22 @@ export default function TransactionsPage() {
                     {cat.type === 'expense' && (
                       <>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-medium">
+                          <span className="font-semibold text-ny-text">
                             Spent: {format(spent)}
                             {carryOver > 0 && (
-                              <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+                              <span className="ml-1.5 rounded-full bg-ny-track px-2 py-0.5 text-[10px] font-bold text-ny-text">
                                 +{format(carryOver)} rolled over
                               </span>
                             )}
                           </span>
                           {effectiveBudget > 0 && (
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                                 pct >= 100
-                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                  ? 'bg-ny-pink-soft text-ny-pink-text'
                                   : pct >= 80
-                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                    ? 'bg-ny-pink-soft text-ny-pink-text'
+                                    : 'bg-ny-mint-soft text-ny-mint-text'
                               }`}
                             >
                               {badgeText}
@@ -1602,13 +1648,13 @@ export default function TransactionsPage() {
                         </div>
 
                         {suggestion && (
-                          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
+                          <div className="mt-3 rounded-[16px] border border-ny-mint bg-ny-mint-soft/70 px-3 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                                <div className="text-[10px] font-bold tracking-wide text-ny-mint-text uppercase">
                                   AI suggested monthly limit
                                 </div>
-                                <div className="mt-0.5 break-words text-sm font-bold tabular-nums">
+                                <div className="mt-0.5 break-words font-display text-sm font-semibold tabular-nums text-ny-text">
                                   {suggestedAmount == null ? 'No limit suggested' : format(toMinor(suggestedAmount))}
                                 </div>
                               </div>
@@ -1623,13 +1669,13 @@ export default function TransactionsPage() {
                                       [cat.id]: String(suggestedAmount),
                                     }))
                                   }
-                                  className="min-h-9 rounded-lg border border-emerald-300 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+                                  className="min-h-10 rounded-full border border-ny-mint bg-ny-card px-3 text-xs font-bold text-ny-mint-text transition-colors hover:bg-ny-mint hover:text-ny-ink disabled:opacity-60"
                                 >
                                   Use suggestion
                                 </button>
                               )}
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-ny-muted">
                               {suggestion.rationale}
                             </p>
                           </div>
@@ -1648,8 +1694,11 @@ export default function TransactionsPage() {
                           />
                           <MotionButton
                             type="button"
-                            onClick={() => handleSaveBudget(cat.id)}
-                            className="min-h-11 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500 sm:min-h-9"
+                            onClick={(e) => {
+                              burst(e);
+                              void handleSaveBudget(cat.id);
+                            }}
+                            className="ny-press min-h-10 shrink-0 rounded-full bg-ny-ink px-4 py-1.5 text-xs font-bold text-ny-milk dark:bg-ny-guava dark:text-ny-ink"
                           >
                             Save Limit
                           </MotionButton>
@@ -1662,7 +1711,7 @@ export default function TransactionsPage() {
             </div>
 
             {/* Paycheck Planner Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
               <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
                 <div className="sm:col-span-4">
                   <FormField
@@ -1678,25 +1727,25 @@ export default function TransactionsPage() {
                   </FormField>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:col-span-8 sm:grid-cols-4">
-                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Fixed Bills</div>
-                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.bills)}</div>
+                  <div className="rounded-[16px] bg-ny-bg/60 p-3">
+                    <div className="text-[11px] font-semibold text-ny-muted">Fixed Bills</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.bills)}</div>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Loans</div>
-                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.loans)}</div>
+                  <div className="rounded-[16px] bg-ny-bg/60 p-3">
+                    <div className="text-[11px] font-semibold text-ny-muted">Loans</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.loans)}</div>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Savings</div>
-                    <div className="mt-0.5 text-sm font-bold">{format(paycheckPlan.savings)}</div>
+                  <div className="rounded-[16px] bg-ny-bg/60 p-3">
+                    <div className="text-[11px] font-semibold text-ny-muted">Savings</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.savings)}</div>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/50">
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Free to Spend</div>
+                  <div className="rounded-[16px] bg-ny-mint-soft p-3">
+                    <div className="text-[11px] font-bold text-ny-mint-text">Free to Spend</div>
                     <div
-                      className={`mt-0.5 text-sm font-bold ${
+                      className={`mt-0.5 font-display text-sm font-semibold ${
                         paycheckPlan.isDeficit
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-emerald-700 dark:text-emerald-300'
+                          ? 'text-ny-pink-text'
+                          : 'text-ny-mint-text'
                       }`}
                     >
                       {format(paycheckPlan.freeToSpend)}
@@ -1714,7 +1763,7 @@ export default function TransactionsPage() {
               <MotionButton
                 type="button"
                 onClick={() => openRecurringModal()}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink"
               >
                 <Plus className="h-4 w-4" />
                 Add Regular Bill / Income
@@ -1727,12 +1776,12 @@ export default function TransactionsPage() {
                 return (
                 <div
                   key={r.id}
-                  className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+                  className="ny-lift flex min-w-0 flex-col justify-between rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                        <h3 className="flex min-w-0 items-center gap-1.5 font-display text-sm font-semibold text-ny-text">
                           <TransactionIcon
                             description={r.name}
                             type={r.type}
@@ -1741,33 +1790,33 @@ export default function TransactionsPage() {
                           />
                           <span className="truncate">{r.name}</span>
                         </h3>
-                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-xs text-ny-muted">
                           {r.categoryName} · {r.accountName}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
                             r.type === 'income'
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'bg-ny-mint-soft text-ny-mint-text'
+                              : 'bg-ny-track text-ny-muted'
                           }`}
                         >
                           {r.frequency}
                         </span>
                         {r.isOverdue && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                          <span className="rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text">
                             Due Now
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="mt-3 break-words text-xl font-bold">{format(r.amount)}</div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-3 break-words font-display text-xl font-semibold text-ny-text">{format(r.amount)}</div>
+                    <div className="mt-1 text-xs text-ny-muted">
                       Next due: {r.nextDueDate}
                     </div>
                     {ruleLabel && (
-                      <div className="mt-1.5 inline-flex items-center rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                      <div className="mt-1.5 inline-flex items-center rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-semibold text-ny-text">
                         {ruleLabel}
                       </div>
                     )}
@@ -1781,11 +1830,14 @@ export default function TransactionsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-4 flex items-center justify-between border-t border-ny-line pt-3">
                     <MotionButton
                       type="button"
-                      onClick={() => handleLogRecurring(r.id)}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70 sm:min-h-9"
+                      onClick={(e) => {
+                        burst(e);
+                        void handleLogRecurring(r.id);
+                      }}
+                      className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint-soft px-3.5 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink"
                     >
                       <Play className="h-3 w-3" />
                       Record Now
@@ -1795,7 +1847,7 @@ export default function TransactionsPage() {
                         type="button"
                         aria-label={`Edit ${r.name}`}
                         onClick={() => openRecurringModal(r)}
-                        className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 sm:h-9 sm:w-9"
+                        className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
@@ -1803,7 +1855,7 @@ export default function TransactionsPage() {
                         type="button"
                         aria-label={`Delete ${r.name}`}
                         onClick={() => handleDeleteRecurring(r.id)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                        className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1820,11 +1872,11 @@ export default function TransactionsPage() {
           <div className="space-y-6">
             <form
               onSubmit={handleCreateRule}
-              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+              className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
             >
               <div>
-                <h2 className="text-base font-semibold">Zero-AI Auto-Sort Rules</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h2 className="font-display text-base font-semibold text-ny-text">Zero-AI Auto-Sort Rules</h2>
+                <p className="text-xs text-ny-muted">
                   Match store names or keywords automatically whenever you add a transaction or import a bank file — instant and works offline without using AI tokens.
                 </p>
               </div>
@@ -1836,7 +1888,7 @@ export default function TransactionsPage() {
                     placeholder="e.g., Starbucks"
                     value={rulePattern}
                     onChange={(e) => setRulePattern(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    className="h-10 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                   />
                 </FormField>
                 <FormField label="Match style">
@@ -1909,7 +1961,7 @@ export default function TransactionsPage() {
               <div className="flex justify-end">
                 <MotionButton
                   type="submit"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
                 >
                   <Plus className="h-4 w-4" />
                   Save Auto-Sort Rule
@@ -1918,7 +1970,7 @@ export default function TransactionsPage() {
             </form>
 
             {rules.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              <div className="rounded-[22px] border border-dashed border-ny-field bg-ny-card p-8 text-center text-sm text-ny-muted">
                 No auto-sort rules created yet. Add one above to automatically categorize everyday merchants.
               </div>
             ) : (
@@ -1928,16 +1980,16 @@ export default function TransactionsPage() {
                   return (
                     <div
                       key={r.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-ny-line bg-ny-card p-4"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-ny-text">
                           <span>&ldquo;{r.pattern}&rdquo;</span>
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <span className="rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-semibold text-ny-muted">
                             {r.matchType.replace('_', ' ')} · {r.txType}
                           </span>
                           {cat && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-ny-track px-2.5 py-0.5 text-xs font-bold text-ny-text">
                               <CategoryIcon name={cat.name} icon={cat.icon} />
                               {cat.name}
                             </span>
@@ -1948,7 +2000,7 @@ export default function TransactionsPage() {
                             {r.tags.map((t, idx) => (
                               <span
                                 key={idx}
-                                className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                                className="rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text"
                               >
                                 #{t}
                               </span>
@@ -1967,7 +2019,7 @@ export default function TransactionsPage() {
                           type="button"
                           aria-label={`Delete rule ${r.pattern}`}
                           onClick={() => void handleDeleteRule(r.id)}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1994,14 +2046,14 @@ export default function TransactionsPage() {
       {/* Category Create/Edit Modal */}
       <AnimatedModal open={catModalOpen} onClose={() => setCatModalOpen(false)}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
+          <h2 className="font-display text-lg font-semibold text-ny-text">
             {editCat ? 'Edit Category' : 'New Category'}
           </h2>
           <button
             type="button"
             aria-label="Close category modal"
             onClick={() => setCatModalOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -2014,7 +2066,7 @@ export default function TransactionsPage() {
               placeholder="Category name"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
 
@@ -2059,7 +2111,7 @@ export default function TransactionsPage() {
                 />
               </FormField>
 
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="space-y-2 rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2.5">
                 <RadixSwitch
                   checked={catFixed}
                   onCheckedChange={setCatFixed}
@@ -2074,7 +2126,7 @@ export default function TransactionsPage() {
             </>
           )}
           <div>
-            <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">Badge Color</div>
+            <div className="mb-1.5 text-xs font-semibold text-ny-muted">Badge Color</div>
             <div className="flex flex-wrap gap-2.5">
               {COLOR_SWATCHES.map((swatch) => (
                 <button
@@ -2083,7 +2135,7 @@ export default function TransactionsPage() {
                   aria-label={`Select color ${swatch}`}
                   onClick={() => setCatColor(swatch)}
                   className={`h-8 w-8 rounded-full ${
-                    catColor === swatch ? 'ring-2 ring-sky-500 ring-offset-2 dark:ring-offset-slate-900' : ''
+                    catColor === swatch ? 'ring-2 ring-ny-guava ring-offset-2' : ''
                   }`}
                   style={{ backgroundColor: swatch }}
                 />
@@ -2094,13 +2146,13 @@ export default function TransactionsPage() {
             <button
               type="button"
               onClick={() => setCatModalOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save Category
             </MotionButton>
@@ -2116,8 +2168,8 @@ export default function TransactionsPage() {
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-semibold">Import Bank File</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2 className="font-display text-lg font-semibold text-ny-text">Import Bank File</h2>
+            <p className="text-xs text-ny-muted">
               Supports CSV, OFX, and QIF files downloaded from your bank.
             </p>
           </div>
@@ -2125,7 +2177,7 @@ export default function TransactionsPage() {
             type="button"
             aria-label="Close import modal"
             onClick={() => setImportModalOpen(false)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -2197,12 +2249,12 @@ export default function TransactionsPage() {
                   placeholder="Save this format for next time (e.g. Chase Checking)"
                   value={presetName}
                   onChange={(e) => setPresetName(e.target.value)}
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-10 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
                 <button
                   type="button"
                   onClick={handleSavePreset}
-                  className="h-9 shrink-0 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="min-h-10 shrink-0 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
                 >
                   Save Format
                 </button>
@@ -2225,7 +2277,7 @@ export default function TransactionsPage() {
                 />
               </FormField>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2">
                 <RadixSwitch
                   checked={skipDuplicates}
                   onCheckedChange={setSkipDuplicates}
@@ -2234,13 +2286,13 @@ export default function TransactionsPage() {
                 />
               </div>
 
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 p-2 text-xs dark:border-slate-800">
-                <div className="mb-1 font-semibold text-slate-500 dark:text-slate-400">
+              <div className="max-h-40 overflow-y-auto rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs">
+                <div className="mb-1 font-bold text-ny-muted">
                   Preview ({importCount} items)
                 </div>
                 {importKind === 'statement'
                   ? statementRows.slice(0, 5).map((r, idx) => (
-                      <div key={idx} className="flex items-center justify-between gap-2 py-1">
+                      <div key={idx} className="flex items-center justify-between gap-2 py-1 text-ny-text">
                         <span className="shrink-0">{r.date}</span>
                         <span className="min-w-0 flex-1 truncate">{r.description}</span>
                         <span className="shrink-0 font-mono">
@@ -2250,7 +2302,7 @@ export default function TransactionsPage() {
                       </div>
                     ))
                   : csvRows.slice(0, 5).map((r, idx) => (
-                      <div key={idx} className="flex items-center justify-between gap-2 py-1">
+                      <div key={idx} className="flex items-center justify-between gap-2 py-1 text-ny-text">
                         <span className="shrink-0">{r[colDate]}</span>
                         <span className="min-w-0 flex-1 truncate">{r[colDesc]}</span>
                         <span className="shrink-0 font-mono">{r[colAmount]}</span>
@@ -2262,7 +2314,7 @@ export default function TransactionsPage() {
                 <button
                   type="button"
                   onClick={() => setImportModalOpen(false)}
-                  className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
                 >
                   Cancel
                 </button>
@@ -2270,7 +2322,7 @@ export default function TransactionsPage() {
                   type="button"
                   onClick={handleConfirmImport}
                   disabled={importing}
-                  className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                  className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
                 >
                   {importing ? 'Importing...' : `Import ${importCount} Rows`}
                 </MotionButton>
@@ -2289,7 +2341,7 @@ export default function TransactionsPage() {
         }}
       >
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
+          <h2 className="font-display text-lg font-semibold text-ny-text">
             {editRec ? 'Edit Regular Bill or Income' : 'New Regular Bill or Income'}
           </h2>
           <button
@@ -2299,7 +2351,7 @@ export default function TransactionsPage() {
               setRecModalOpen(false);
               setEditRec(null);
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -2323,7 +2375,7 @@ export default function TransactionsPage() {
               placeholder="Name (e.g., Apartment Rent, Salary)"
               value={recName}
               onChange={(e) => setRecName(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
 
@@ -2364,7 +2416,7 @@ export default function TransactionsPage() {
           </FormField>
 
           {recFreq === 'monthly' && (
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="space-y-3 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3">
               <div
                 className={`grid grid-cols-1 gap-3 ${
                   recDateRule === 'working_days_before_month_end' ? 'sm:grid-cols-2 sm:items-end' : ''
@@ -2423,12 +2475,12 @@ export default function TransactionsPage() {
               </div>
 
               {recDateRule !== 'fixed_day' && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                  <span className="font-semibold">Next 3 dates:</span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ny-muted">
+                  <span className="font-bold">Next 3 dates:</span>
                   {previewUpcomingRecurringDates(recDateRule, recBusinessOffset, 3).map((dt) => (
                     <span
                       key={dt}
-                      className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-sky-700 shadow-2xs dark:bg-slate-800 dark:text-sky-300"
+                      className="rounded-full bg-ny-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-ny-pink-text"
                     >
                       {dt}
                     </span>
@@ -2470,7 +2522,7 @@ export default function TransactionsPage() {
             </FormField>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2">
             <RadixSwitch
               checked={recAutoPost}
               onCheckedChange={setRecAutoPost}
@@ -2482,13 +2534,13 @@ export default function TransactionsPage() {
             <button
               type="button"
               onClick={() => setRecModalOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save
             </MotionButton>

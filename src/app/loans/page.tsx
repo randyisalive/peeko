@@ -18,11 +18,19 @@ import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { useFinance } from '@/components/FinanceContext';
 import {
   AnimatedModal,
-  AnimatedProgressBar,
   MotionButton,
-  StaggerContainer,
-  StaggerItem,
 } from '@/components/MotionPrimitives';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import { useTween } from '@/components/ny/useTween';
+import {
+  NyButton,
+  NyCard,
+  NyEmptyState,
+  NyPageHeader,
+  NyPill,
+  NyProgressBar,
+  NyStatCard,
+} from '@/components/ny/ui';
 import { fromMinor, toMinor } from '@/lib/finance/currency';
 import {
   calculateAmortizationSchedule,
@@ -94,6 +102,7 @@ function formatCompactAxis(val: number): string {
 
 export default function LoansPage() {
   const { format, bumpDataVersion, currency } = useFinance();
+  const burst = useGlobalBurst();
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [extraByCurrency, setExtraByCurrency] = useState<Record<string, number>>({});
   const currencyCode = currency.toUpperCase();
@@ -158,6 +167,10 @@ export default function LoansPage() {
           (activeLoans.reduce((s, l) => s + l.currentBalance * l.apr, 0) / totalDebt) * 100
         ) / 100
       : 0;
+
+  const tweenDebt = useTween(totalDebt);
+  const tweenMinPay = useTween(totalMinPayment);
+  const tweenApr = useTween(weightedApr);
 
   const selectedLoan =
     loans.find((l) => l.id === selectedLoanId) || loans[0] || null;
@@ -297,158 +310,165 @@ export default function LoansPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Loans &amp; Debt</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            See what you owe, check your monthly payment schedule, and find faster ways to get debt-free.
-          </p>
-        </div>
-        <MotionButton
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 sm:text-sm"
-        >
-          <Plus className="h-4 w-4" />
-          Add Loan / Debt
-        </MotionButton>
-      </div>
+      <NyPageHeader
+        title="Loans & Debt"
+        subtitle="See what you owe, check your monthly payment schedule, and find faster ways to get debt-free."
+        actions={
+          <NyButton variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Add Loan / Debt
+          </NyButton>
+        }
+      />
 
       {/* KPI Strip */}
-      <StaggerContainer className="grid gap-4 sm:grid-cols-3">
-        <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Debt Left</div>
-          <div className="mt-1 break-words text-xl font-bold text-rose-600 dark:text-rose-400 sm:text-2xl">
-            {format(totalDebt)}
-          </div>
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{activeLoans.length} active loan(s)</div>
-        </StaggerItem>
-        <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Minimum Monthly Payments</div>
-          <div className="mt-1 break-words text-xl font-bold sm:text-2xl">{format(totalMinPayment)}</div>
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Smallest amount due each month</div>
-        </StaggerItem>
-        <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Average Interest Rate</div>
-          <div className="mt-1 text-xl font-bold sm:text-2xl">{weightedApr}%</div>
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Average yearly rate across your loans</div>
-        </StaggerItem>
-      </StaggerContainer>
+      <div className="ny-stagger grid gap-4 sm:grid-cols-3">
+        <NyStatCard
+          label="Total Debt Left"
+          value={format(Math.round(tweenDebt))}
+          tone="pink"
+          sub={`${activeLoans.length} active loan(s)`}
+        />
+        <NyStatCard
+          label="Minimum Monthly Payments"
+          value={format(Math.round(tweenMinPay))}
+          sub="Smallest amount due each month"
+        />
+        <NyStatCard
+          label="Average Interest Rate"
+          value={`${Math.round(tweenApr * 100) / 100}%`}
+          sub="Average yearly rate across your loans"
+        />
+      </div>
 
       {/* Loan Cards */}
       {loans.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-          No loans added yet. Click &ldquo;Add Loan / Debt&rdquo; or load Sample Data in Settings.
-        </div>
+        <NyEmptyState
+          title="No loans tracked"
+          description='No loans added yet. Click "Add Loan / Debt" or load Sample Data in Settings.'
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {loans.map((loan) => (
-            <div
-              key={loan.id}
-              onClick={() => setSelectedLoanId(loan.id)}
-              className={`min-w-0 cursor-pointer rounded-2xl border p-4 transition sm:p-5 ${
-                selectedLoan?.id === loan.id
-                  ? 'border-sky-500 bg-white ring-2 ring-sky-500/20 dark:bg-slate-900'
-                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {loan.loanType.replace('_', ' ')}
-                  </span>
-                  <h3 className="mt-1.5 truncate text-base font-semibold">{loan.name}</h3>
-                  <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                    <LenderIcon name={loan.lender || loan.name} loanType={loan.loanType} />
-                    <span className="truncate">{loan.lender || 'Lender'}</span>
-                  </p>
+          {loans.map((loan) => {
+            const selected = selectedLoan?.id === loan.id;
+            return (
+              <div
+                key={loan.id}
+                onClick={() => setSelectedLoanId(loan.id)}
+                className={`ny-lift min-w-0 cursor-pointer rounded-[22px] border bg-ny-card p-5 transition-colors ${
+                  selected
+                    ? 'border-ny-guava ring-2 ring-ny-guava/25'
+                    : 'border-ny-line hover:border-ny-ink/40'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="inline-flex rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-ny-muted uppercase">
+                      {loan.loanType.replace('_', ' ')}
+                    </span>
+                    <h3 className="mt-1.5 truncate font-display text-base font-semibold text-ny-text">
+                      {loan.name}
+                    </h3>
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ny-muted">
+                      <LenderIcon name={loan.lender || loan.name} loanType={loan.loanType} />
+                      <span className="truncate">{loan.lender || 'Lender'}</span>
+                    </p>
+                  </div>
+                  <NyPill tone="pink" className="shrink-0">
+                    {loan.apr}% / yr
+                  </NyPill>
                 </div>
-                <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  {loan.apr}% / yr
-                </span>
-              </div>
 
-              <div className="mt-4 flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Left to Pay</div>
-                  <div className="break-words text-xl font-bold">{format(loan.currentBalance)}</div>
+                <div className="mt-4 flex items-baseline justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-ny-muted">Left to Pay</div>
+                    <div className="break-words font-display text-xl font-semibold text-ny-text">
+                      {format(loan.currentBalance)}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-xs font-medium text-ny-muted">Min. Monthly</div>
+                    <div className="font-display text-sm font-semibold text-ny-text">
+                      {format(loan.minimumPayment)}
+                    </div>
+                  </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Min. Monthly</div>
-                  <div className="text-sm font-semibold">{format(loan.minimumPayment)}</div>
-                </div>
-              </div>
 
-              <div className="mt-3">
-                <div className="mb-1 flex flex-wrap justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>{loan.paidOffPct}% paid off</span>
-                  <span>
-                    {loan.neverPaysOff
-                      ? 'Payment is too low to cover interest'
-                      : loan.projectedPayoffDate
-                        ? `Payoff date: ${loan.projectedPayoffDate}`
-                        : 'Paid off'}
-                  </span>
+                <div className="mt-3">
+                  <div className="mb-1.5 flex flex-wrap justify-between gap-1 text-[11px] font-medium text-ny-muted">
+                    <span>{loan.paidOffPct}% paid off</span>
+                    <span>
+                      {loan.neverPaysOff
+                        ? 'Payment is too low to cover interest'
+                        : loan.projectedPayoffDate
+                          ? `Payoff date: ${loan.projectedPayoffDate}`
+                          : 'Paid off'}
+                    </span>
+                  </div>
+                  <NyProgressBar pct={loan.paidOffPct} fillTone="mint" />
                 </div>
-                <AnimatedProgressBar pct={loan.paidOffPct} colorClass="bg-sky-500" />
-              </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
-                <MotionButton
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPayLoan(loan);
-                    setPayAmount(String(fromMinor(loan.minimumPayment)));
-                  }}
-                  disabled={loan.currentBalance <= 0}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/70"
-                >
-                  <DollarSign className="h-3.5 w-3.5" />
-                  Record Payment
-                </MotionButton>
-                <div className="flex items-center gap-1">
-                  <button
+                <div className="mt-4 flex items-center justify-between border-t border-ny-line pt-3">
+                  <MotionButton
                     type="button"
-                    aria-label={`Documents for ${loan.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setVaultLoan(loan);
+                      setPayLoan(loan);
+                      setPayAmount(String(fromMinor(loan.minimumPayment)));
                     }}
-                    className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                    title="Loan documents & contracts"
+                    disabled={loan.currentBalance <= 0}
+                    className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint-soft px-3.5 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink disabled:opacity-40"
                   >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    Docs
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Delete loan"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteLoan(loan.id);
-                    }}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    <DollarSign className="h-3.5 w-3.5" />
+                    Record Payment
+                  </MotionButton>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Documents for ${loan.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVaultLoan(loan);
+                      }}
+                      className="inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+                      title="Loan documents & contracts"
+                    >
+                      <Paperclip className="h-3.5 w-3.5" />
+                      Docs
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete loan"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteLoan(loan.id);
+                      }}
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {/* Payoff Calculator */}
       {activeLoans.length > 0 && (
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <NyCard className="sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Calculator className="h-5 w-5 shrink-0 text-sky-500" />
-                <h2 className="text-lg font-semibold">Pay Off Debt Faster Calculator</h2>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-ny-pink-soft text-ny-pink-text">
+                  <Calculator className="h-4 w-4" />
+                </div>
+                <h2 className="font-display text-lg font-semibold text-ny-text">
+                  Pay Off Debt Faster Calculator
+                </h2>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-ny-muted">
                 Move the slider to see how paying extra each month saves you money and gets you debt-free sooner.
               </p>
             </div>
@@ -473,68 +493,68 @@ export default function LoansPage() {
           </div>
 
           <div className="mt-5 grid gap-4 md:grid-cols-3">
-            <div className="min-w-0 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="min-w-0 rounded-[18px] border border-ny-line bg-ny-bg/60 p-4">
+              <div className="text-xs font-bold tracking-wider text-ny-muted uppercase">
                 Current Pace (Minimum payments only)
               </div>
-              <div className="mt-2 text-xl font-bold">
+              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
                 {strategyComparison.baseline.monthsToPayoff} months
               </div>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs text-ny-muted">
                 Debt-free: {strategyComparison.baseline.projectedPayoffDate ?? 'Never'} · Total interest:{' '}
-                <span className="font-semibold">
+                <span className="font-bold text-ny-text">
                   {format(strategyComparison.baseline.totalInterestPaid)}
                 </span>
               </div>
             </div>
 
-            <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+            <div className="min-w-0 rounded-[18px] border border-ny-mint bg-ny-mint-soft p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs font-bold tracking-wider text-ny-mint-text uppercase">
                     Save the Most Interest
                   </span>
-                  <div className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                  <div className="text-[11px] font-medium text-ny-mint-text/85">
                     Highest rate first
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
+                <span className="shrink-0 rounded-full bg-ny-mint px-2.5 py-0.5 text-[10px] font-bold text-ny-ink">
                   Saves Most
                 </span>
               </div>
-              <div className="mt-2 text-xl font-bold">
+              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
                 {strategyComparison.avalanche.monthsToPayoff} months
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-1 text-xs text-ny-text">
                 Saves{' '}
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="font-bold text-ny-mint-text">
                   {format(strategyComparison.avalancheSavings.interestSaved)}
                 </span>{' '}
                 &amp; {strategyComparison.avalancheSavings.monthsSaved} mo faster
               </div>
-              <div className="mt-2 break-words text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-2 break-words text-[11px] text-ny-muted">
                 Payoff order: {strategyComparison.avalanche.payoffOrder.map((p) => p.name).join(' → ')}
               </div>
             </div>
 
-            <div className="min-w-0 rounded-xl border border-sky-200 bg-sky-50/40 p-4 dark:border-sky-900 dark:bg-sky-950/20">
-              <div className="text-xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+            <div className="min-w-0 rounded-[18px] border border-ny-blush bg-ny-pink-soft/50 p-4">
+              <div className="text-xs font-bold tracking-wider text-ny-pink-text uppercase">
                 Quick Wins First
               </div>
-              <div className="text-[11px] text-sky-700/80 dark:text-sky-300/80">
+              <div className="text-[11px] font-medium text-ny-pink-text/85">
                 Smallest debt first
               </div>
-              <div className="mt-2 text-xl font-bold">
+              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
                 {strategyComparison.snowball.monthsToPayoff} months
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-1 text-xs text-ny-text">
                 Saves{' '}
-                <span className="font-bold text-sky-600 dark:text-sky-400">
+                <span className="font-bold text-ny-pink-text">
                   {format(strategyComparison.snowballSavings.interestSaved)}
                 </span>{' '}
                 &amp; {strategyComparison.snowballSavings.monthsSaved} mo faster
               </div>
-              <div className="mt-2 break-words text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-2 break-words text-[11px] text-ny-muted">
                 Payoff order: {strategyComparison.snowball.payoffOrder.map((p) => p.name).join(' → ')}
               </div>
             </div>
@@ -543,27 +563,27 @@ export default function LoansPage() {
           <div className="mt-6 h-72 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={comparisonChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={20} stroke="#94a3b8" />
-                <YAxis width={46} tick={{ fontSize: 11 }} tickFormatter={formatCompactAxis} stroke="#94a3b8" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={20} stroke="var(--ny-muted)" />
+                <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                 <Tooltip
                   formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                   contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid rgba(148,163,184,0.25)',
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    color: '#f8fafc',
+                    borderRadius: '14px',
+                    border: '1px solid var(--ny-line)',
+                    backgroundColor: 'var(--ny-card)',
+                    color: 'var(--ny-text)',
                     fontSize: '12px',
                   }}
-                  itemStyle={{ color: '#f8fafc' }}
-                  labelStyle={{ color: '#cbd5e1' }}
+                  itemStyle={{ color: 'var(--ny-text)' }}
+                  labelStyle={{ color: 'var(--ny-muted)' }}
                 />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Line
                   type="monotone"
                   dataKey="Baseline"
                   name="Current Pace"
-                  stroke="#94a3b8"
+                  stroke="var(--ny-lilac)"
                   strokeDasharray="4 4"
                   dot={false}
                 />
@@ -571,7 +591,7 @@ export default function LoansPage() {
                   type="monotone"
                   dataKey="Avalanche"
                   name="Save Most Interest"
-                  stroke="#10b981"
+                  stroke="var(--ny-mint)"
                   strokeWidth={2.5}
                   dot={false}
                 />
@@ -579,25 +599,25 @@ export default function LoansPage() {
                   type="monotone"
                   dataKey="Snowball"
                   name="Quick Wins First"
-                  stroke="#0ea5e9"
+                  stroke="var(--ny-guava)"
                   strokeWidth={2}
                   dot={false}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </NyCard>
       )}
 
       {/* Payment Schedule */}
       {selectedLoan && amortization && (
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <NyCard className="sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold">
+              <h2 className="font-display text-lg font-semibold text-ny-text">
                 Month-by-Month Payment Plan — {selectedLoan.name}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ny-muted">
                 {amortization.neverPaysOff
                   ? 'Minimum payment is too low to cover monthly interest.'
                   : `${amortization.monthsToPayoff} months left · Total interest left: ${format(amortization.totalInterestRemaining)}`}
@@ -605,9 +625,9 @@ export default function LoansPage() {
             </div>
           </div>
 
-          <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-xl border border-slate-100 dark:border-slate-800">
+          <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-[16px] border border-ny-line">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-slate-50 font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+              <thead className="sticky top-0 bg-ny-bg font-bold text-ny-muted">
                 <tr>
                   <th className="whitespace-nowrap px-3 py-2.5">#</th>
                   <th className="whitespace-nowrap px-3 py-2.5">Month</th>
@@ -617,19 +637,19 @@ export default function LoansPage() {
                   <th className="whitespace-nowrap px-3 py-2.5 text-right">Left to Pay</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-ny-line">
                 {amortization.schedule.slice(0, 60).map((row) => (
-                  <tr key={row.month}>
-                    <td className="whitespace-nowrap px-3 py-2 text-slate-500 dark:text-slate-400">{row.month}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{row.date}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium">{format(row.payment)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right text-emerald-600 dark:text-emerald-400">
+                  <tr key={row.month} className="hover:bg-ny-bg/60">
+                    <td className="whitespace-nowrap px-3 py-2 text-ny-muted">{row.month}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-ny-text">{row.date}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-text">{format(row.payment)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-mint-text">
                       {format(row.principal)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right text-rose-600 dark:text-rose-400">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-pink-text">
                       {format(row.interest)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-ny-text">
                       {format(row.endingBalance)}
                     </td>
                   </tr>
@@ -637,17 +657,19 @@ export default function LoansPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </NyCard>
       )}
 
       {/* IOUs & Reimbursements */}
-      <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 shrink-0 text-indigo-500" />
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+              <Users className="h-4 w-4" />
+            </div>
             <div>
-              <h2 className="text-lg font-semibold">IOUs &amp; Reimbursements</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-lg font-semibold text-ny-text">IOUs &amp; Reimbursements</h2>
+              <p className="text-xs text-ny-muted">
                 Track split bills or work expenses owed to you separately from your loans.
               </p>
             </div>
@@ -655,7 +677,7 @@ export default function LoansPage() {
           <MotionButton
             type="button"
             onClick={() => setIouOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
           >
             <Plus className="h-4 w-4" />
             Add IOU
@@ -663,28 +685,28 @@ export default function LoansPage() {
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-emerald-50/80 p-3 dark:bg-emerald-950/40">
-            <div className="text-[11px] text-emerald-700 dark:text-emerald-300">Owed to You</div>
-            <div className="mt-0.5 text-base font-bold text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-[16px] bg-ny-mint-soft p-3.5">
+            <div className="text-[11px] font-bold text-ny-mint-text">Owed to You</div>
+            <div className="mt-0.5 font-display text-base font-semibold text-ny-mint-text">
               {format(iouSummary.totalOwedToMe)}
             </div>
           </div>
-          <div className="rounded-xl bg-rose-50/80 p-3 dark:bg-rose-950/40">
-            <div className="text-[11px] text-rose-700 dark:text-rose-300">You Owe Others</div>
-            <div className="mt-0.5 text-base font-bold text-rose-700 dark:text-rose-300">
+          <div className="rounded-[16px] bg-ny-pink-soft p-3.5">
+            <div className="text-[11px] font-bold text-ny-pink-text">You Owe Others</div>
+            <div className="mt-0.5 font-display text-base font-semibold text-ny-pink-text">
               {format(iouSummary.totalIOwe)}
             </div>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Net Balance</div>
-            <div className="mt-0.5 text-base font-bold">
+          <div className="rounded-[16px] bg-ny-bg/60 p-3.5">
+            <div className="text-[11px] font-bold text-ny-muted">Net Balance</div>
+            <div className="mt-0.5 font-display text-base font-semibold text-ny-text">
               {format(iouSummary.netReimbursable, { signed: true })}
             </div>
           </div>
         </div>
 
         {ious.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-4 text-xs text-ny-muted">
             No IOUs tracked right now.
           </p>
         ) : (
@@ -694,40 +716,43 @@ export default function LoansPage() {
               return (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                    <div className="flex flex-wrap items-center gap-2 font-bold text-ny-text">
                       <span>{item.personName}</span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           item.direction === 'owed_to_me'
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                            ? 'bg-ny-mint-soft text-ny-mint-text'
+                            : 'bg-ny-pink-soft text-ny-pink-text'
                         }`}
                       >
                         {item.direction === 'owed_to_me' ? 'Owes you' : 'You owe'}
                       </span>
                       {item.status === 'settled' && (
-                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                        <span className="rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-bold text-ny-muted">
                           Settled
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 text-ny-muted">
                       {item.description}
                       {item.dueDate ? ` · Due ${item.dueDate}` : ''}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-sm font-bold tabular-nums">
+                    <span className="font-display text-sm font-semibold tabular-nums text-ny-text">
                       {format(item.status === 'settled' ? item.amount : remaining)}
                     </span>
                     {item.status !== 'settled' && (
                       <button
                         type="button"
-                        onClick={() => void handleSettleIou(item.id)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                        onClick={(e) => {
+                          burst(e);
+                          void handleSettleIou(item.id);
+                        }}
+                        className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint px-3 py-1 text-[11px] font-bold text-ny-ink"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Settle
@@ -737,7 +762,7 @@ export default function LoansPage() {
                       type="button"
                       aria-label={`Delete IOU ${item.personName}`}
                       onClick={() => void handleDeleteIou(item.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -747,17 +772,17 @@ export default function LoansPage() {
             })}
           </div>
         )}
-      </div>
+      </NyCard>
 
       {/* Add IOU Modal */}
       <AnimatedModal open={iouOpen} onClose={() => setIouOpen(false)} maxWidthClass="max-w-md">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Add IOU / Reimbursement</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">Add IOU / Reimbursement</h2>
           <button
             type="button"
             aria-label="Close IOU modal"
             onClick={() => setIouOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -781,7 +806,7 @@ export default function LoansPage() {
                 placeholder="e.g., Alex, Employer"
                 value={iouPerson}
                 onChange={(e) => setIouPerson(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+                className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
               />
             </FormField>
             <FormField label={`Amount (${currency})`} required>
@@ -800,7 +825,7 @@ export default function LoansPage() {
               placeholder="e.g., Concert tickets, travel reimbursement"
               value={iouDesc}
               onChange={(e) => setIouDesc(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <FormField label="Due Date (optional)">
@@ -810,13 +835,13 @@ export default function LoansPage() {
             <button
               type="button"
               onClick={() => setIouOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save IOU
             </MotionButton>
@@ -827,12 +852,12 @@ export default function LoansPage() {
       {/* Add Loan Modal */}
       <AnimatedModal open={addOpen} onClose={() => setAddOpen(false)}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Add Loan / Debt</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">Add Loan / Debt</h2>
           <button
             type="button"
             aria-label="Close add loan modal"
             onClick={() => setAddOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -845,7 +870,7 @@ export default function LoansPage() {
               placeholder="e.g., Car Loan"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
@@ -855,7 +880,7 @@ export default function LoansPage() {
                 placeholder="e.g., Chase Auto"
                 value={lender}
                 onChange={(e) => setLender(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+                className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
               />
             </FormField>
             <FormField label="Loan Type">
@@ -914,13 +939,13 @@ export default function LoansPage() {
             <button
               type="button"
               onClick={() => setAddOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save Loan
             </MotionButton>
@@ -937,12 +962,14 @@ export default function LoansPage() {
         {payLoan && (
           <>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="truncate text-base font-semibold">Pay {payLoan.name}</h2>
+              <h2 className="truncate font-display text-base font-semibold text-ny-text">
+                Pay {payLoan.name}
+              </h2>
               <button
                 type="button"
                 aria-label="Close payment modal"
                 onClick={() => setPayLoan(null)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -974,13 +1001,14 @@ export default function LoansPage() {
                 <button
                   type="button"
                   onClick={() => setPayLoan(null)}
-                  className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
                 >
                   Cancel
                 </button>
                 <MotionButton
                   type="submit"
-                  className="min-h-10 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                  onClick={(e) => burst(e)}
+                  className="ny-press min-h-10 rounded-full bg-ny-mint px-5 py-2 text-xs font-bold text-ny-ink"
                 >
                   Confirm Payment
                 </MotionButton>
