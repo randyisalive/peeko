@@ -32,10 +32,16 @@ import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
 import {
   AnimatedTabPanel,
   AnimatedTabs,
-  MotionButton,
-  StaggerContainer,
-  StaggerItem,
 } from '@/components/MotionPrimitives';
+import { useTween } from '@/components/ny/useTween';
+import {
+  NyBanner,
+  NyButton,
+  NyCard,
+  NyPageHeader,
+  NyPill,
+  NyStatCard,
+} from '@/components/ny/ui';
 import { fromMinor, toMinor } from '@/lib/finance/currency';
 import { simulateFinancialScenario, type ScenarioBaseline } from '@/lib/finance/scenario';
 import type { CashFlowForecastResult } from '@/lib/finance/forecast';
@@ -193,6 +199,14 @@ export default function AnalyticsPage() {
     SavingsRate: s.savingsRatePct,
   }));
 
+  const endingBalanceTarget = data?.forecast.endingBalance ?? 0;
+  const lowestBalanceTarget = data?.forecast.lowestBalance ?? 0;
+  const remainingDebtTarget =
+    data?.forecast.points[data.forecast.points.length - 1]?.remainingDebtBalance ?? 0;
+  const tweenedEndingBalance = useTween(endingBalanceTarget);
+  const tweenedLowestBalance = useTween(lowestBalanceTarget);
+  const tweenedRemainingDebt = useTween(remainingDebtTarget);
+
   const scenarioChartData = scenarioResult
     ? [
         {
@@ -210,12 +224,10 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Forecast &amp; Planning</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Look ahead at your cash, test big decisions before you make them, spot subscription price hikes, and view tax-ready items.
-        </p>
-      </div>
+      <NyPageHeader
+        title="Forecast & Planning"
+        subtitle="Look ahead at your cash, test big decisions before you make them, spot subscription price hikes, and view tax-ready items."
+      />
 
       <AnimatedTabs
         layoutId="analytics-tabs"
@@ -231,20 +243,20 @@ export default function AnalyticsPage() {
       />
 
       {isLoading && !data && tab !== 'annual' && (
-        <div className="h-64 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-64 animate-pulse rounded-[22px] border border-ny-line bg-ny-card/70" />
       )}
 
       <AnimatedTabPanel panelKey={tab}>
         {tab === 'annual' && <AnnualReviewSection />}
         {tab === 'forecast' && data && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 shrink-0 text-sky-500" />
-                  <h2 className="text-lg font-semibold">Where Your Cash Is Headed</h2>
+                  <TrendingUp className="h-5 w-5 shrink-0 text-ny-guava" />
+                  <h2 className="font-display text-lg font-semibold text-ny-text">Where Your Cash Is Headed</h2>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ny-muted">
                   Estimates your cash over the next few months based on your regular income, bills, loans, and savings goals.
                 </p>
               </div>
@@ -260,90 +272,86 @@ export default function AnalyticsPage() {
                   { value: '12', label: '12 Months' },
                 ]}
               />
-            </div>
+            </NyCard>
 
             {data.forecast.negativeMonthsCount > 0 && (
-              <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                Your available cash may dip below zero in {data.forecast.negativeMonthsCount} month(s). Try trimming extra spending or pausing a goal transfer.
-              </div>
+              <NyBanner tone="pink">
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-ny-pink-text" />
+                  <span>
+                    Your available cash may dip below zero in {data.forecast.negativeMonthsCount} month(s). Try trimming extra spending or pausing a goal transfer.
+                  </span>
+                </div>
+              </NyBanner>
             )}
 
-            <StaggerContainer className="grid gap-4 sm:grid-cols-3">
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Estimated Cash Left</div>
-                <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                  {format(data.forecast.endingBalance)}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">After {horizon} months</div>
-              </StaggerItem>
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Lowest Cash Point</div>
-                <div
-                  className={`mt-1 break-words text-xl font-bold sm:text-2xl ${
-                    data.forecast.lowestBalance < 0 ? 'text-rose-600 dark:text-rose-400' : ''
-                  }`}
-                >
-                  {format(data.forecast.lowestBalance)}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">In {data.forecast.lowestBalanceMonth}</div>
-              </StaggerItem>
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Estimated Debt Left</div>
-                <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                  {format(data.forecast.points[data.forecast.points.length - 1]?.remainingDebtBalance ?? 0)}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">End of {horizon} months</div>
-              </StaggerItem>
-            </StaggerContainer>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <NyStatCard
+                label="Estimated Cash Left"
+                value={format(tweenedEndingBalance)}
+                sub={`After ${horizon} months`}
+              />
+              <NyStatCard
+                label="Lowest Cash Point"
+                value={format(tweenedLowestBalance)}
+                sub={`In ${data.forecast.lowestBalanceMonth}`}
+                tone={data.forecast.lowestBalance < 0 ? 'pink' : 'default'}
+              />
+              <NyStatCard
+                label="Estimated Debt Left"
+                value={format(tweenedRemainingDebt)}
+                sub={`End of ${horizon} months`}
+              />
+            </div>
 
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard>
               <div className="h-80 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={forecastChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                    <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
-                    <YAxis width={46} tick={{ fontSize: 11 }} tickFormatter={formatCompactAxis} stroke="#94a3b8" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+                    <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                     <Tooltip
                       formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                       contentStyle={{
-                        borderRadius: '12px',
-                        border: '1px solid rgba(148,163,184,0.25)',
-                        backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                        color: '#f8fafc',
+                        borderRadius: '14px',
+                        border: '1px solid var(--ny-line)',
+                        backgroundColor: 'var(--ny-card)',
+                        color: 'var(--ny-text)',
                         fontSize: '12px',
                       }}
-                      itemStyle={{ color: '#f8fafc' }}
-                      labelStyle={{ color: '#cbd5e1' }}
+                      itemStyle={{ color: 'var(--ny-text)' }}
+                      labelStyle={{ color: 'var(--ny-muted)' }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="Income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Outflow" name="Total Going Out" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Income" name="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="Outflow" name="Total Going Out" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} />
                     <Area
                       type="monotone"
                       dataKey="LiquidBalance"
                       name="Available Cash"
-                      stroke="#0ea5e9"
-                      fill="rgba(14,165,233,0.18)"
+                      stroke="var(--ny-text)"
+                      fill="var(--ny-mint)"
+                      fillOpacity={0.16}
                       strokeWidth={2.5}
                     />
                     <Line
                       type="monotone"
                       dataKey="RemainingDebt"
                       name="Debt Left"
-                      stroke="#f59e0b"
+                      stroke="var(--ny-lilac)"
                       strokeDasharray="4 4"
                       dot={false}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </NyCard>
 
-            <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="ny-rise min-w-0 overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                  <thead className="border-b border-ny-line bg-ny-bg/70 font-semibold text-ny-muted">
                     <tr>
                       <th className="whitespace-nowrap px-4 py-3">Month</th>
                       <th className="whitespace-nowrap px-4 py-3 text-right">Income</th>
@@ -354,28 +362,30 @@ export default function AnalyticsPage() {
                       <th className="whitespace-nowrap px-4 py-3 text-right">Cash Left</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-ny-line">
                     {data.forecast.points.map((p) => (
-                      <tr key={p.month}>
-                        <td className="whitespace-nowrap px-4 py-2.5 font-medium">{p.month}</td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right text-emerald-600 dark:text-emerald-400">
+                      <tr key={p.month} className="transition-colors hover:bg-ny-bg/40">
+                        <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-ny-text">{p.month}</td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ny-mint-text">
                           {format(p.projectedIncome)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right">{format(p.projectedExpenses)}</td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right">{format(p.projectedLoanPayments)}</td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ny-text">
+                          {format(p.projectedExpenses)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ny-text">
+                          {format(p.projectedLoanPayments)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ny-text">
                           {format(p.projectedGoalContributions)}
                         </td>
                         <td
-                          className={`whitespace-nowrap px-4 py-2.5 text-right font-semibold ${
-                            p.netCashFlow >= 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400'
+                          className={`whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums ${
+                            p.netCashFlow >= 0 ? 'text-ny-mint-text' : 'text-ny-pink-text'
                           }`}
                         >
                           {format(p.netCashFlow, { signed: true })}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold tabular-nums text-ny-text">
                           {format(p.endingLiquidBalance)}
                         </td>
                       </tr>
@@ -386,29 +396,30 @@ export default function AnalyticsPage() {
             </div>
 
             {/* Historical Net Worth, Debt & Savings Rate Snapshots */}
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold">
+                  <h3 className="font-display text-base font-semibold text-ny-text">
                     Monthly Wealth, Debt &amp; Savings Rate History
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-ny-muted">
                     Tracks real month-by-month snapshots of your total wealth, debt left, and percentage of income saved.
                   </p>
                 </div>
-                <MotionButton
+                <NyButton
                   type="button"
+                  variant="outline"
+                  size="sm"
                   disabled={savingSnapshot}
                   onClick={() => void handleSaveSnapshot()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${savingSnapshot ? 'animate-spin' : ''}`} />
                   {savingSnapshot ? 'Saving...' : 'Save Snapshot Now'}
-                </MotionButton>
+                </NyButton>
               </div>
 
               {snapshotChartData.length === 0 ? (
-                <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-4 text-xs text-ny-muted">
                   No historical monthly snapshots yet. Snapshots save automatically when you record transactions.
                 </p>
               ) : (
@@ -418,22 +429,22 @@ export default function AnalyticsPage() {
                       data={snapshotChartData}
                       margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                      <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
                       <YAxis
                         yAxisId="money"
                         width={46}
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
                         tickFormatter={formatCompactAxis}
-                        stroke="#94a3b8"
+                        stroke="var(--ny-muted)"
                       />
                       <YAxis
                         yAxisId="pct"
                         orientation="right"
                         width={40}
                         unit="%"
-                        tick={{ fontSize: 11 }}
-                        stroke="#10b981"
+                        tick={{ fontSize: 11, fill: 'var(--ny-mint-text)' }}
+                        stroke="var(--ny-mint-text)"
                       />
                       <Tooltip
                         formatter={(val, name) =>
@@ -442,14 +453,14 @@ export default function AnalyticsPage() {
                             : format(Math.round((Number(val) || 0) * 100))
                         }
                         contentStyle={{
-                          borderRadius: '12px',
-                          border: '1px solid rgba(148,163,184,0.25)',
-                          backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                          color: '#f8fafc',
+                          borderRadius: '14px',
+                          border: '1px solid var(--ny-line)',
+                          backgroundColor: 'var(--ny-card)',
+                          color: 'var(--ny-text)',
                           fontSize: '12px',
                         }}
-                        itemStyle={{ color: '#f8fafc' }}
-                        labelStyle={{ color: '#cbd5e1' }}
+                        itemStyle={{ color: 'var(--ny-text)' }}
+                        labelStyle={{ color: 'var(--ny-muted)' }}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
                       <Area
@@ -457,54 +468,59 @@ export default function AnalyticsPage() {
                         type="monotone"
                         dataKey="NetWorth"
                         name="Total Wealth"
-                        stroke="#0ea5e9"
-                        fill="rgba(14,165,233,0.18)"
+                        stroke="var(--ny-guava)"
+                        fill="var(--ny-guava)"
+                        fillOpacity={0.14}
                         strokeWidth={2.5}
                       />
                       <Bar
                         yAxisId="money"
                         dataKey="Debt"
                         name="Debt Balance"
-                        fill="#f43f5e"
-                        radius={[4, 4, 0, 0]}
+                        fill="var(--ny-lilac)"
+                        radius={[8, 8, 0, 0]}
                       />
                       <Line
                         yAxisId="pct"
                         type="monotone"
                         dataKey="SavingsRate"
                         name="Savings Rate %"
-                        stroke="#10b981"
+                        stroke="var(--ny-mint-text)"
                         strokeWidth={2}
                       />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               )}
-            </div>
+            </NyCard>
           </div>
         )}
 
         {tab === 'scenario' && scenarioResult && (
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5 lg:col-span-5">
+            <NyCard className="space-y-4 lg:col-span-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Sliders className="h-4 w-4 shrink-0 text-sky-500" />
-                    <h2 className="text-base font-semibold">Test Changes ({currency})</h2>
+                    <Sliders className="h-4 w-4 shrink-0 text-ny-guava" />
+                    <h2 className="font-display text-base font-semibold text-ny-text">
+                      Test Changes ({currency})
+                    </h2>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs text-ny-muted">
                     Test a raise or new loan. Monthly money sliders range from 0–50% of your income.
                   </p>
                 </div>
-                <button
+                <NyButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={resetScenario}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white sm:min-h-9"
+                  className="shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
-                </button>
+                </NyButton>
               </div>
 
               <RadixSlider
@@ -551,8 +567,8 @@ export default function AnalyticsPage() {
                 accent="amber"
               />
 
-              <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                <div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="border-t border-ny-line pt-3">
+                <div className="mb-2 text-xs font-semibold text-ny-text">
                   Test a New Loan
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-end">
@@ -580,154 +596,150 @@ export default function AnalyticsPage() {
                       step={6}
                       value={newLoanTerm}
                       onChange={(e) => setNewLoanTerm(Number(e.target.value))}
-                      className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-base tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                      className="h-10 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-base tabular-nums text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                     />
                   </FormField>
                 </div>
                 {scenarioResult.simulated.newLoanMonthlyPayment > 0 && (
-                  <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-2 text-xs text-ny-muted">
                     Estimated new monthly payment:{' '}
-                    <span className="font-semibold">
+                    <span className="font-semibold text-ny-text">
                       {format(scenarioResult.simulated.newLoanMonthlyPayment)}/mo
                     </span>
                   </div>
                 )}
               </div>
-            </div>
+            </NyCard>
 
             <div className="min-w-0 space-y-4 lg:col-span-7">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Safe to Spend (Monthly)</div>
+                <NyCard>
+                  <div className="text-xs font-semibold text-ny-muted">Safe to Spend (Monthly)</div>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <span className="text-xl font-bold">
+                    <span className="font-display text-xl font-bold text-ny-text">
                       {format(scenarioResult.simulated.safeToSpendMonthly)}
                     </span>
-                    <span className="text-xs font-semibold text-sky-600 dark:text-sky-400">
+                    <NyPill tone={scenarioResult.deltas.safeToSpendMonthly >= 0 ? 'mint' : 'pink'}>
                       {format(scenarioResult.deltas.safeToSpendMonthly, { signed: true })} vs now
-                    </span>
+                    </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-xs text-ny-muted">
                     Now: {format(scenarioResult.baseline.safeToSpendMonthly)} · Per day:{' '}
                     {format(scenarioResult.simulated.safeToSpendDaily)}
                   </div>
-                </div>
+                </NyCard>
 
-                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Debt Load (Debt vs. Income)</div>
+                <NyCard>
+                  <div className="text-xs font-semibold text-ny-muted">Debt Load (Debt vs. Income)</div>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <span className="text-xl font-bold">
+                    <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.dtiPct}%
                     </span>
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <NyPill tone={scenarioResult.deltas.dtiPct <= 0 ? 'mint' : 'pink'}>
                       {scenarioResult.deltas.dtiPct > 0
                         ? `+${scenarioResult.deltas.dtiPct}%`
                         : `${scenarioResult.deltas.dtiPct}%`}
-                    </span>
+                    </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-xs text-ny-muted">
                     Now: {scenarioResult.baseline.dtiPct}% · Saved:{' '}
                     {scenarioResult.simulated.savingsRatePct}%
                   </div>
-                </div>
+                </NyCard>
 
-                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Time Until Debt-Free</div>
+                <NyCard>
+                  <div className="text-xs font-semibold text-ny-muted">Time Until Debt-Free</div>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <span className="text-xl font-bold">
+                    <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.debtPayoffMonths} mo
                     </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <NyPill tone={scenarioResult.deltas.debtPayoffMonths <= 0 ? 'mint' : 'pink'}>
                       {scenarioResult.deltas.debtPayoffMonths} mo
-                    </span>
+                    </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-xs text-ny-muted">
                     Interest change:{' '}
                     {format(scenarioResult.deltas.debtTotalInterest, { signed: true })}
                   </div>
-                </div>
+                </NyCard>
 
-                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Emergency Backup</div>
+                <NyCard>
+                  <div className="text-xs font-semibold text-ny-muted">Emergency Backup</div>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <span className="text-xl font-bold">
+                    <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.emergencyRunwayMonths} mo
                     </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <NyPill tone={scenarioResult.deltas.emergencyRunwayMonths >= 0 ? 'mint' : 'pink'}>
                       {scenarioResult.deltas.emergencyRunwayMonths >= 0 ? '+' : ''}
                       {scenarioResult.deltas.emergencyRunwayMonths} mo
-                    </span>
+                    </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-xs text-ny-muted">
                     Now: {scenarioResult.baseline.emergencyRunwayMonths} mo
                   </div>
-                </div>
+                </NyCard>
               </div>
 
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <h3 className="mb-3 text-sm font-semibold">Current vs. What-If</h3>
+              <NyCard>
+                <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">Current vs. What-If</h3>
                 <div className="h-60 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={scenarioChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                      <XAxis dataKey="metric" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
-                      <YAxis width={46} tick={{ fontSize: 11 }} tickFormatter={formatCompactAxis} stroke="#94a3b8" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+                      <XAxis dataKey="metric" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+                      <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                       <Tooltip
                         formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                         contentStyle={{
-                          borderRadius: '12px',
-                          border: '1px solid rgba(148,163,184,0.25)',
-                          backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                          color: '#f8fafc',
+                          borderRadius: '14px',
+                          border: '1px solid var(--ny-line)',
+                          backgroundColor: 'var(--ny-card)',
+                          color: 'var(--ny-text)',
                           fontSize: '12px',
                         }}
-                        itemStyle={{ color: '#f8fafc' }}
-                        labelStyle={{ color: '#cbd5e1' }}
+                        itemStyle={{ color: 'var(--ny-text)' }}
+                        labelStyle={{ color: 'var(--ny-muted)' }}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="Baseline" name="Current" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="Simulated" name="What-If" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="Baseline" name="Current" fill="var(--ny-lilac)" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="Simulated" name="What-If" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              </div>
+              </NyCard>
             </div>
           </div>
         )}
 
         {tab === 'subscriptions' && data && (
           <div className="space-y-5">
-            <StaggerContainer className="grid gap-4 sm:grid-cols-3">
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Monthly Bills &amp; Subscriptions</div>
-                <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                  {format(data.anomalies.totalMonthlyRecurringCommitments)}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.anomalies.activeRecurringCount} active bills
-                </div>
-              </StaggerItem>
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Price Increases Found</div>
-                <div className="mt-1 text-xl font-bold text-amber-600 dark:text-amber-400 sm:text-2xl">
-                  {data.anomalies.priceHikes.length}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Went up 5% or more compared to before</div>
-              </StaggerItem>
-              <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Possible Double Charges</div>
-                <div className="mt-1 text-xl font-bold text-rose-600 dark:text-rose-400 sm:text-2xl">
-                  {data.anomalies.duplicateCharges.length}
-                </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Same place and amount charged twice in one month</div>
-              </StaggerItem>
-            </StaggerContainer>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <NyStatCard
+                label="Monthly Bills & Subscriptions"
+                value={format(data.anomalies.totalMonthlyRecurringCommitments)}
+                sub={`${data.anomalies.activeRecurringCount} active bills`}
+              />
+              <NyStatCard
+                label="Price Increases Found"
+                value={String(data.anomalies.priceHikes.length)}
+                sub="Went up 5% or more compared to before"
+                tone={data.anomalies.priceHikes.length > 0 ? 'pink' : 'default'}
+              />
+              <NyStatCard
+                label="Possible Double Charges"
+                value={String(data.anomalies.duplicateCharges.length)}
+                sub="Same place and amount charged twice in one month"
+                tone={data.anomalies.duplicateCharges.length > 0 ? 'pink' : 'default'}
+              />
+            </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <h3 className="text-base font-semibold">Subscriptions That Got More Expensive</h3>
+              <NyCard>
+                <h3 className="font-display text-base font-semibold text-ny-text">
+                  Subscriptions That Got More Expensive
+                </h3>
                 {data.anomalies.priceHikes.length === 0 ? (
-                  <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-3 text-xs text-ny-muted">
                     No price increases spotted across your spending history.
                   </p>
                 ) : (
@@ -735,29 +747,31 @@ export default function AnalyticsPage() {
                     {data.anomalies.priceHikes.map((h, i) => (
                       <li
                         key={i}
-                        className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs dark:border-amber-900 dark:bg-amber-950/30"
+                        className="rounded-[16px] border border-ny-guava/40 bg-ny-pink-soft/50 p-3.5 text-xs"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-ny-text">
                           <span>{h.merchant}</span>
-                          <span className="text-amber-700 dark:text-amber-300">
+                          <NyPill tone="pink">
                             +{h.increasePct}% (+{format(h.increaseAmount)}/mo)
-                          </span>
+                          </NyPill>
                         </div>
-                        <div className="mt-1 text-slate-600 dark:text-slate-300">
+                        <div className="mt-1.5 text-ny-muted">
                           Was {format(h.previousAmount)} → Now {format(h.latestAmount)} ({h.latestMonth}) ·
                           Extra cost per year:{' '}
-                          <span className="font-semibold">{format(h.annualizedExtraCost)}/yr</span>
+                          <span className="font-semibold text-ny-text">{format(h.annualizedExtraCost)}/yr</span>
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+              </NyCard>
 
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <h3 className="text-base font-semibold">Possible Double Charges</h3>
+              <NyCard>
+                <h3 className="font-display text-base font-semibold text-ny-text">
+                  Possible Double Charges
+                </h3>
                 {data.anomalies.duplicateCharges.length === 0 ? (
-                  <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-3 text-xs text-ny-muted">
                     No duplicate charges spotted.
                   </p>
                 ) : (
@@ -765,37 +779,37 @@ export default function AnalyticsPage() {
                     {data.anomalies.duplicateCharges.map((d, i) => (
                       <li
                         key={i}
-                        className="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 text-xs dark:border-rose-900 dark:bg-rose-950/30"
+                        className="rounded-[16px] border border-ny-guava/40 bg-ny-pink-soft/50 p-3.5 text-xs"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-ny-text">
                           <span>{d.merchant}</span>
-                          <span className="text-rose-600 dark:text-rose-400">
+                          <NyPill tone="pink">
                             {d.occurrences}x × {format(d.amount)}
-                          </span>
+                          </NyPill>
                         </div>
-                        <div className="mt-1 text-slate-600 dark:text-slate-300">
+                        <div className="mt-1.5 text-ny-muted">
                           Charged {d.occurrences} times in {d.month}.
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+              </NyCard>
             </div>
           </div>
         )}
 
         {tab === 'tax' && data && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-500" />
+                <FileSpreadsheet className="h-5 w-5 shrink-0 text-ny-mint-text" />
                 <div className="min-w-0">
-                  <h2 className="text-lg font-semibold">
+                  <h2 className="font-display text-lg font-semibold text-ny-text">
                     {data.taxSummary.year} Tax &amp; Work Reimbursement List
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Total marked: <span className="font-bold text-emerald-600 dark:text-emerald-400">{format(data.taxSummary.totalDeductible)}</span> across{' '}
+                  <p className="text-xs text-ny-muted">
+                    Total marked: <span className="font-bold text-ny-mint-text">{format(data.taxSummary.totalDeductible)}</span> across{' '}
                     {data.taxSummary.count} item(s).
                   </p>
                 </div>
@@ -816,56 +830,57 @@ export default function AnalyticsPage() {
                 </div>
                 <a
                   href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&profileId=${activeProfileId}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink hover:brightness-95"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download CSV
                 </a>
                 <a
                   href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&format=zip&profileId=${activeProfileId}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ny-mint/40 bg-ny-mint-soft px-4 py-2 text-xs font-bold text-ny-mint-text hover:brightness-95"
                 >
                   <Archive className="h-3.5 w-3.5" />
                   Year-End Tax ZIP
                 </a>
-                <button
+                <NyButton
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => window.print()}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Print / PDF
-                </button>
+                </NyButton>
               </div>
-            </div>
+            </NyCard>
 
             <div className="grid gap-6 lg:grid-cols-3">
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <h3 className="mb-3 text-sm font-semibold">By Category</h3>
+              <NyCard>
+                <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">By Category</h3>
                 {data.taxSummary.byCategory.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">No tax or work items marked in {taxYear}.</p>
+                  <p className="text-xs text-ny-muted">No tax or work items marked in {taxYear}.</p>
                 ) : (
                   <ul className="space-y-2 text-xs">
                     {data.taxSummary.byCategory.map((c) => (
                       <li
                         key={c.category}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/70"
+                        className="flex items-center justify-between gap-2 rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2"
                       >
-                        <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="flex min-w-0 items-center gap-1.5 text-ny-text">
                           <CategoryIcon name={c.category} />
                           <span className="truncate">{c.category} ({c.count})</span>
                         </span>
-                        <span className="shrink-0 font-semibold">{format(c.total)}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-ny-text">{format(c.total)}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+              </NyCard>
 
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+              <div className="ny-rise min-w-0 overflow-hidden rounded-[22px] border border-ny-line bg-ny-card lg:col-span-2">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                    <thead className="border-b border-ny-line bg-ny-bg/70 font-semibold text-ny-muted">
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3">Date</th>
                         <th className="px-4 py-3">Description</th>
@@ -873,23 +888,23 @@ export default function AnalyticsPage() {
                         <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-ny-line">
                       {data.taxSummary.transactions.map((t) => (
-                        <tr key={t.id}>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-slate-500 dark:text-slate-400">{t.date}</td>
-                          <td className="px-4 py-2.5 font-medium">
+                        <tr key={t.id} className="transition-colors hover:bg-ny-bg/40">
+                          <td className="whitespace-nowrap px-4 py-2.5 text-ny-muted">{t.date}</td>
+                          <td className="px-4 py-2.5 font-medium text-ny-text">
                             <span className="flex items-center gap-1.5">
                               <TransactionIcon description={t.description} categoryName={t.categoryName} type={t.type} />
                               <span>{t.description}</span>
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5">
+                          <td className="whitespace-nowrap px-4 py-2.5 text-ny-text">
                             <span className="flex items-center gap-1.5">
                               <CategoryIcon name={t.categoryName} />
                               {t.categoryName}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold">
+                          <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-ny-text">
                             {format(t.amount)}
                           </td>
                         </tr>

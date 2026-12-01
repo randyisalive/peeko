@@ -6,8 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
-  AlertTriangle,
-  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -17,8 +15,18 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useFinance } from '@/components/FinanceContext';
-import { AnimatedTabPanel, AnimatedTabs, MotionButton } from '@/components/MotionPrimitives';
+import { AnimatedTabPanel, AnimatedTabs } from '@/components/MotionPrimitives';
 import { RadixCheckbox } from '@/components/form';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import { CoachEye } from '@/components/ny/EyeLogo';
+import {
+  NyBanner,
+  NyButton,
+  NyCard,
+  NyPageHeader,
+  NyPill,
+  NyStatCard,
+} from '@/components/ny/ui';
 import type { StructuredBreakdownResponse } from '@/lib/ai/prompts';
 import type { SanitizedFinancialSummary } from '@/lib/ai/summary-builder';
 import { toMinor } from '@/lib/finance/currency';
@@ -83,6 +91,7 @@ function renderChatContent(content: string): React.ReactNode {
 
 export default function AiAdvisorPage() {
   const queryClient = useQueryClient();
+  const burst = useGlobalBurst();
   const { month, currency, settings, format, routerHealth, refreshRouterHealth, bumpDataVersion } = useFinance();
   const [tab, setTab] = useState<'breakdown' | 'chat' | 'reports' | 'usage'>('breakdown');
 
@@ -184,7 +193,7 @@ export default function AiAdvisorPage() {
     }
   }
 
-  async function handleApplyBudgetProposals() {
+  async function handleApplyBudgetProposals(e?: React.MouseEvent<HTMLElement>) {
     const proposals = (selectedReport?.structured?.budgetProposals ?? []).filter(
       (p) => selectedProposals[p.categoryId]
     );
@@ -206,6 +215,7 @@ export default function AiAdvisorPage() {
       if (res.ok) {
         const json = (await res.json()) as { updatedCount: number };
         setBudgetApplyMsg(`Applied ${json.updatedCount} category budget cap(s).`);
+        burst(e);
         bumpDataVersion();
       }
     } finally {
@@ -294,53 +304,69 @@ export default function AiAdvisorPage() {
   }
 
   const s = selectedReport?.structured;
+  const isOffline = routerHealth.checked && !routerHealth.ok;
+  const coachState: 'asleep' | 'scanning' | 'awake' =
+    analyzing || streaming ? 'scanning' : isOffline ? 'asleep' : 'awake';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">AI Money Coach</h1>
-          <p className="break-words text-sm text-slate-500 dark:text-slate-400">
-            Connected to <span className="break-all font-mono text-xs">{settings?.nineRouterBaseUrl || 'http://localhost:20128/v1'}</span> · AI Model:{' '}
+      <NyPageHeader
+        title="AI Money Coach"
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5 break-words">
+            <span>Connected to</span>
+            <span className="break-all font-mono text-xs">{settings?.nineRouterBaseUrl || 'http://localhost:20128/v1'}</span>
+            <span>· AI Model:</span>
             <span className="break-all font-mono text-xs">
               {settings?.nineRouterReasoningModel || settings?.nineRouterModel || 'Auto-detect'}
             </span>
-          </p>
-        </div>
-        <Link
-          href="/settings"
-          className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          AI Settings
-        </Link>
-      </div>
-
-      {routerHealth.checked && !routerHealth.ok && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="min-w-0">
-            <div className="font-semibold">AI Assistant is currently offline</div>
-            <p className="mt-0.5">
-              {routerHealth.error} Start <code className="rounded bg-amber-100 px-1 py-0.5 dark:bg-amber-900">9router</code> on your computer and test the connection in Settings. You can still read past checkups below.
-            </p>
+          </span>
+        }
+        actions={
+          <div className="flex items-center gap-3">
+            <CoachEye state={coachState} size={52} />
+            <Link
+              href="/settings"
+              className="ny-press inline-flex min-h-10 shrink-0 items-center rounded-full border border-ny-line bg-ny-card px-4 py-2 text-xs font-semibold text-ny-text hover:bg-ny-bg"
+            >
+              AI Settings
+            </Link>
           </div>
-        </div>
+        }
+      />
+
+      {isOffline && (
+        <NyBanner tone="pink">
+          <div className="flex items-start gap-3">
+            <CoachEye state="asleep" size={56} />
+            <div className="min-w-0 text-xs">
+              <div className="font-display text-sm font-semibold text-ny-text">
+                AI Assistant is currently offline
+              </div>
+              <p className="mt-0.5 text-ny-muted">
+                {routerHealth.error} Start{' '}
+                <code className="rounded bg-ny-card px-1.5 py-0.5 font-mono text-ny-text">9router</code>{' '}
+                on your computer and test the connection in Settings. You can still read past checkups below.
+              </p>
+            </div>
+          </div>
+        </NyBanner>
       )}
 
       {/* Privacy Payload Preview Drawer */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="ny-rise rounded-[22px] border border-ny-line bg-ny-card">
         <button
           type="button"
           onClick={() => setPreviewOpen(!previewOpen)}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-xs font-semibold sm:px-5"
+          className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-semibold sm:px-5"
         >
-          <span className="flex min-w-0 items-center gap-2 text-slate-700 dark:text-slate-200">
-            <Eye className="h-4 w-4 shrink-0 text-sky-500" />
+          <span className="flex min-w-0 items-center gap-2 text-ny-text">
+            <Eye className="h-4 w-4 shrink-0 text-ny-guava" />
             <span className="min-w-0">
               See what data is shared with AI (notes &amp; bank names stay private · ~{estimatedTokens} tokens)
             </span>
           </span>
-          {previewOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+          {previewOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-ny-muted" /> : <ChevronDown className="h-4 w-4 shrink-0 text-ny-muted" />}
         </button>
         <AnimatePresence>
           {previewOpen && (
@@ -349,13 +375,13 @@ export default function AiAdvisorPage() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2 }}
-              className="overflow-hidden border-t border-slate-100 dark:border-slate-800"
+              className="overflow-hidden border-t border-ny-line"
             >
               <div className="p-4">
-                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mb-2 text-xs text-ny-muted">
                   Your private notes, bank names, and account numbers are never sent.
                 </p>
-                <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-4 text-[11px] text-emerald-300">
+                <pre className="max-h-72 overflow-auto rounded-[16px] bg-ny-ink p-4 text-[11px] text-ny-mint">
                   {previewJson}
                 </pre>
               </div>
@@ -379,122 +405,129 @@ export default function AiAdvisorPage() {
       <AnimatedTabPanel panelKey={tab}>
         {tab === 'breakdown' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">Run {month} Money Checkup</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h2 className="font-display text-base font-semibold text-ny-text">Run {month} Money Checkup</h2>
+                <p className="text-xs text-ny-muted">
                   Gets personalized safe-to-spend limits, debt payoff advice, spending tips, and budget suggestions.
                 </p>
               </div>
-              <MotionButton
+              <NyButton
                 type="button"
+                variant="primary"
                 onClick={handleGenerateBreakdown}
                 disabled={analyzing}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
               >
-                <Sparkles className="h-4 w-4" />
+                {analyzing ? (
+                  <span className="ny-spinner h-4 w-4 rounded-full border-2 border-ny-ink border-t-transparent" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
                 {analyzing ? 'Thinking...' : 'Run AI Checkup'}
-              </MotionButton>
-            </div>
+              </NyButton>
+            </NyCard>
 
             {analyzeError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
-                {analyzeError}
-              </div>
+              <NyBanner tone="pink">
+                <span className="text-xs font-medium">{analyzeError}</span>
+              </NyBanner>
             )}
 
             {selectedReport && s && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-900 dark:bg-sky-950/30 sm:p-5">
-                  <div className="mb-1 break-words text-xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                <NyCard className="border-ny-guava/40 bg-ny-pink-soft/30">
+                  <div className="mb-1 break-words text-xs font-bold uppercase tracking-wider text-ny-pink-text">
                     Summary ({selectedReport.month} · {selectedReport.model})
                   </div>
-                  <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  <p className="text-sm leading-relaxed text-ny-text">
                     {s.executiveSummary}
                   </p>
                   {s.varianceHighlights && s.varianceHighlights.length > 0 && (
-                    <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-slate-700 dark:text-slate-300">
+                    <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-ny-muted">
                       {s.varianceHighlights.map((v, i) => (
                         <li key={i}>{v}</li>
                       ))}
                     </ul>
                   )}
-                </div>
+                </NyCard>
 
                 <div className="grid gap-4 md:grid-cols-3">
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                    <div className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                  <NyCard lift>
+                    <div className="text-xs font-bold uppercase text-ny-muted">
                       Suggested Safe to Spend
                     </div>
-                    <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
+                    <div className="mt-2 break-words font-display text-xl font-bold text-ny-text sm:text-2xl">
                       {s.safeToSpendAdvice.recommendedMonthly} / mo
                     </div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-1 text-xs text-ny-muted">
                       Per week: {s.safeToSpendAdvice.recommendedWeekly} · Per day:{' '}
                       {s.safeToSpendAdvice.recommendedDaily}
                     </div>
-                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-3 text-xs leading-relaxed text-ny-muted">
                       {s.safeToSpendAdvice.rationale}
                     </p>
-                  </div>
+                  </NyCard>
 
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                    <div className="text-xs font-semibold uppercase text-emerald-600 dark:text-emerald-400">
+                  <NyCard lift>
+                    <div className="text-xs font-bold uppercase text-ny-mint-text">
                       Suggested Savings
                     </div>
-                    <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
+                    <div className="mt-2 break-words font-display text-xl font-bold text-ny-text sm:text-2xl">
                       {s.savingsAllocation.recommendedMonthlySavings} / mo
                     </div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-1 text-xs text-ny-muted">
                       Emergency backup: {s.savingsAllocation.emergencyFundMonthly} / mo
                     </div>
-                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-3 text-xs leading-relaxed text-ny-muted">
                       {s.savingsAllocation.goalsAllocationNote}
                     </p>
-                  </div>
+                  </NyCard>
 
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                    <div className="text-xs font-semibold uppercase text-rose-600 dark:text-rose-400">
+                  <NyCard lift>
+                    <div className="text-xs font-bold uppercase text-ny-pink-text">
                       Best Debt to Pay Extra ({s.debtPaydownStrategy.strategyName})
                     </div>
-                    <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
+                    <div className="mt-2 break-words font-display text-xl font-bold text-ny-text sm:text-2xl">
                       +{s.debtPaydownStrategy.recommendedExtraPayment} / mo
                     </div>
-                    <div className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <div className="mt-1 text-xs font-semibold text-ny-text">
                       Focus on: {s.debtPaydownStrategy.priorityLoanName}
                     </div>
-                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-3 text-xs leading-relaxed text-ny-muted">
                       {s.debtPaydownStrategy.rationale}
                     </p>
-                  </div>
+                  </NyCard>
                 </div>
 
                 {/* Suggested Budget Limits */}
                 {s.budgetProposals && s.budgetProposals.length > 0 && (
-                  <div className="rounded-2xl border border-emerald-200 bg-white p-4 dark:border-emerald-900 dark:bg-slate-900 sm:p-5">
+                  <NyCard className="border-ny-mint/50">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-semibold">
+                        <h3 className="font-display text-sm font-semibold text-ny-text">
                           Suggested Budget Limits
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-ny-muted">
                           Pick which suggested monthly limits you want to save to your budgets.
                         </p>
                       </div>
-                      <MotionButton
+                      <NyButton
                         type="button"
+                        variant="mint"
+                        size="sm"
                         disabled={applyingBudgets}
-                        onClick={handleApplyBudgetProposals}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                        onClick={(e) => void handleApplyBudgetProposals(e)}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {applyingBudgets ? 'Saving...' : 'Apply Selected Limits'}
-                      </MotionButton>
+                      </NyButton>
                     </div>
 
                     {budgetApplyMsg && (
-                      <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {budgetApplyMsg}
+                      <div className="mt-3">
+                        <NyBanner tone="mint">
+                          <span className="text-xs font-semibold">{budgetApplyMsg}</span>
+                        </NyBanner>
                       </div>
                     )}
 
@@ -504,7 +537,7 @@ export default function AiAdvisorPage() {
                         return (
                           <div
                             key={prop.categoryId}
-                            className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/70 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                            className="flex flex-col gap-2 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs sm:flex-row sm:items-start sm:justify-between sm:gap-3"
                           >
                             <div className="flex min-w-0 items-start gap-2.5">
                               <RadixCheckbox
@@ -520,13 +553,13 @@ export default function AiAdvisorPage() {
                                 className="mt-0.5"
                               />
                               <label htmlFor={checkboxId} className="min-w-0 cursor-pointer">
-                                <div className="font-semibold">{prop.categoryName}</div>
-                                <div className="text-slate-500 dark:text-slate-400">{prop.rationale}</div>
+                                <div className="font-semibold text-ny-text">{prop.categoryName}</div>
+                                <div className="text-ny-muted">{prop.rationale}</div>
                               </label>
                             </div>
-                            <div className="shrink-0 pl-7 font-mono font-semibold sm:pl-0 sm:text-right">
+                            <div className="shrink-0 pl-7 font-mono font-semibold text-ny-text sm:pl-0 sm:text-right">
                               {prop.currentBudget} →{' '}
-                              <span className="text-emerald-600 dark:text-emerald-400">
+                              <span className="text-ny-mint-text">
                                 {prop.suggestedMonthlyBudget}
                               </span>
                             </div>
@@ -534,82 +567,84 @@ export default function AiAdvisorPage() {
                         );
                       })}
                     </div>
-                  </div>
+                  </NyCard>
                 )}
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                    <h3 className="text-sm font-semibold">Where You Can Save Money</h3>
+                  <NyCard>
+                    <h3 className="font-display text-sm font-semibold text-ny-text">Where You Can Save Money</h3>
                     <ul className="mt-3 space-y-3">
                       {s.topSpendingLeaks.map((leak, idx) => (
                         <li
                           key={idx}
-                          className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/70"
+                          className="rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
                         >
-                          <div className="flex flex-wrap justify-between gap-1 font-semibold">
+                          <div className="flex flex-wrap justify-between gap-1 font-semibold text-ny-text">
                             <span>{leak.category}</span>
-                            <span className="text-emerald-600 dark:text-emerald-400">
+                            <NyPill tone="mint">
                               Save ~{leak.estimatedMonthlySavings}/mo
-                            </span>
+                            </NyPill>
                           </div>
-                          <p className="mt-1 text-slate-600 dark:text-slate-300">{leak.actionTip}</p>
+                          <p className="mt-1.5 text-ny-muted">{leak.actionTip}</p>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </NyCard>
 
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                    <h3 className="text-sm font-semibold">Spending Balance &amp; Next Steps</h3>
-                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                  <NyCard>
+                    <h3 className="font-display text-sm font-semibold text-ny-text">Spending Balance &amp; Next Steps</h3>
+                    <p className="mt-2 text-xs text-ny-muted">
                       {s.frameworkComparison.summary} (Essentials {s.frameworkComparison.needsPct}% · Fun &amp; Extras{' '}
                       {s.frameworkComparison.wantsPct}% · Savings &amp; Debt{' '}
                       {s.frameworkComparison.savingsAndDebtPct}%)
                     </p>
-                    <ol className="mt-4 list-decimal space-y-2 pl-4 text-xs text-slate-700 dark:text-slate-200">
+                    <ol className="mt-4 list-decimal space-y-2 pl-4 text-xs text-ny-text">
                       {s.actionPlan.map((step, i) => (
                         <li key={i}>{step}</li>
                       ))}
                     </ol>
-                  </div>
+                  </NyCard>
                 </div>
               </div>
             )}
 
             {selectedReport && !s && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-                <div className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+              <NyCard>
+                <div className="mb-2 text-xs text-ny-muted">
                   AI Response ({selectedReport.model})
                 </div>
-                <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-ny-text">
                   {selectedReport.rawMarkdown}
                 </pre>
-              </div>
+              </NyCard>
             )}
           </div>
         )}
 
         {tab === 'chat' && (
-          <div className="flex h-[62dvh] min-h-[420px] max-h-[600px] flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 sm:h-[560px]">
+          <div className="ny-rise flex h-[62dvh] min-h-[420px] max-h-[600px] flex-col rounded-[22px] border border-ny-line bg-ny-card sm:h-[560px]">
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
               {chatHistory.length === 0 ? (
                 <div className="space-y-4 py-6 text-center">
-                  <Bot className="mx-auto h-10 w-10 text-sky-500" />
+                  <div className="flex justify-center">
+                    <CoachEye state={coachState} size={64} />
+                  </div>
                   <div>
-                    <h3 className="text-base font-semibold">Ask About Your Money</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <h3 className="font-display text-base font-semibold text-ny-text">Ask About Your Money</h3>
+                    <p className="text-xs text-ny-muted">
                       Answers based on your {month} spending, loans, and savings goals.
                     </p>
                   </div>
                   <div className="mx-auto grid max-w-2xl gap-2 sm:grid-cols-2">
                     {starterPrompts.map((p, idx) => (
-                      <MotionButton
+                      <button
                         key={idx}
                         type="button"
                         onClick={() => sendChatMessage(p)}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs font-medium hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-sky-500"
+                        className="ny-press min-h-11 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-left text-xs font-medium text-ny-text transition-colors hover:border-ny-guava"
                       >
                         {p}
-                      </MotionButton>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -623,10 +658,10 @@ export default function AiAdvisorPage() {
                     className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-xs leading-relaxed sm:max-w-[82%] sm:text-sm ${
+                      className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-xs leading-relaxed sm:max-w-[82%] sm:text-sm ${
                         msg.role === 'user'
-                          ? 'bg-sky-600 text-white'
-                          : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
+                          ? 'bg-ny-guava font-medium text-ny-ink'
+                          : 'border border-ny-line bg-ny-bg text-ny-text'
                       }`}
                     >
                       {msg.role === 'assistant'
@@ -637,9 +672,9 @@ export default function AiAdvisorPage() {
                 ))
               )}
               {chatError && (
-                <div className="rounded-xl bg-rose-50 px-4 py-2.5 text-xs text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  {chatError}
-                </div>
+                <NyBanner tone="pink">
+                  <span className="text-xs">{chatError}</span>
+                </NyBanner>
               )}
             </div>
 
@@ -648,9 +683,9 @@ export default function AiAdvisorPage() {
                 e.preventDefault();
                 sendChatMessage(chatInput);
               }}
-              className="border-t border-slate-200 p-3 dark:border-slate-800 sm:p-4"
+              className="border-t border-ny-line p-3 sm:p-4"
             >
-              <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5 pl-3.5 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800">
+              <div className="flex items-center gap-2 rounded-full border-[1.5px] border-ny-field bg-ny-bg/60 p-1.5 pl-4 transition focus-within:border-ny-guava">
                 <input
                   type="text"
                   placeholder={
@@ -661,16 +696,17 @@ export default function AiAdvisorPage() {
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   disabled={streaming}
-                  className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-slate-900 outline-none placeholder:text-slate-400 dark:text-white sm:text-sm"
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-ny-text outline-none placeholder:text-ny-muted sm:text-sm"
                 />
-                <MotionButton
+                <NyButton
                   type="submit"
+                  variant="primary"
+                  size="sm"
                   disabled={streaming || !chatInput.trim()}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50 sm:px-4"
                 >
                   <Send className="h-4 w-4" />
                   <span>Send</span>
-                </MotionButton>
+                </NyButton>
               </div>
             </form>
           </div>
@@ -679,44 +715,45 @@ export default function AiAdvisorPage() {
         {tab === 'reports' && (
           <div className="space-y-3">
             {savedReports.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              <NyCard className="border-dashed p-8 text-center text-sm text-ny-muted">
                 No saved checkups yet. Run a Monthly Checkup to save it on this device.
-              </div>
+              </NyCard>
             ) : (
               savedReports.map((r) => (
-                <div
+                <NyCard
                   key={r.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <div className="break-words text-sm font-semibold">
+                    <div className="break-words font-display text-sm font-semibold text-ny-text">
                       {r.month} Money Checkup · {r.model || 'AI'}
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 text-xs text-ny-muted">
                       Created {new Date(r.createdAt).toLocaleString()}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <MotionButton
+                    <NyButton
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => {
                         setSelectedReport(r);
                         setTab('breakdown');
                       }}
-                      className="min-h-10 rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
                     >
                       View Checkup
-                    </MotionButton>
+                    </NyButton>
                     <button
                       type="button"
                       aria-label={`Delete ${r.month} checkup`}
                       onClick={() => handleDeleteReport(r.id)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                </div>
+                </NyCard>
               ))
             )}
           </div>
@@ -725,47 +762,42 @@ export default function AiAdvisorPage() {
         {tab === 'usage' && usageData && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Total AI Requests</div>
-                <div className="mt-1 text-xl font-bold sm:text-2xl">{usageData.summary.totalCalls}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {usageData.summary.errorCount} failed
-                </div>
-              </div>
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Total Tokens Used</div>
-                <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                  {usageData.summary.totalTokens.toLocaleString()}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Sent: {usageData.summary.totalPromptTokens.toLocaleString()} · Reply:{' '}
-                  {usageData.summary.totalCompletionTokens.toLocaleString()}
-                </div>
-              </div>
-              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Average Speed</div>
-                <div className="mt-1 text-xl font-bold sm:text-2xl">{usageData.summary.avgLatencyMs} ms</div>
-              </div>
-              <div className="col-span-2 flex items-center justify-start rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:col-span-1 lg:justify-end">
-                <MotionButton
+              <NyStatCard
+                label="Total AI Requests"
+                value={String(usageData.summary.totalCalls)}
+                sub={`${usageData.summary.errorCount} failed`}
+              />
+              <NyStatCard
+                label="Total Tokens Used"
+                value={usageData.summary.totalTokens.toLocaleString()}
+                sub={`Sent: ${usageData.summary.totalPromptTokens.toLocaleString()} · Reply: ${usageData.summary.totalCompletionTokens.toLocaleString()}`}
+              />
+              <NyStatCard
+                label="Average Speed"
+                value={`${usageData.summary.avgLatencyMs} ms`}
+              />
+              <NyCard className="col-span-2 flex items-center justify-start lg:col-span-1 lg:justify-end">
+                <NyButton
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={handleClearUsageLogs}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+                  className="border-ny-guava/40 bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Clear History
-                </MotionButton>
-              </div>
+                </NyButton>
+              </NyCard>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 text-xs font-semibold dark:border-slate-800">
-                <Activity className="h-4 w-4 text-sky-500" />
+            <div className="ny-rise overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
+              <div className="flex items-center gap-2 border-b border-ny-line px-4 py-3 font-display text-xs font-semibold text-ny-text">
+                <Activity className="h-4 w-4 text-ny-guava" />
                 Recent AI Activity
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800/50 dark:text-slate-300">
+                  <thead className="border-b border-ny-line bg-ny-bg/70 text-ny-muted">
                     <tr>
                       <th className="whitespace-nowrap px-4 py-2.5">Task</th>
                       <th className="whitespace-nowrap px-4 py-2.5">Model</th>
@@ -774,34 +806,28 @@ export default function AiAdvisorPage() {
                       <th className="whitespace-nowrap px-4 py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-ny-line">
                     {usageData.logs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
+                        <td colSpan={5} className="px-4 py-6 text-center text-ny-muted">
                           No AI requests logged yet.
                         </td>
                       </tr>
                     ) : (
                       usageData.logs.map((log) => (
-                        <tr key={log.id}>
-                          <td className="whitespace-nowrap px-4 py-2 font-medium capitalize">
+                        <tr key={log.id} className="transition-colors hover:bg-ny-bg/40">
+                          <td className="whitespace-nowrap px-4 py-2 font-medium capitalize text-ny-text">
                             {log.task.replace('_', ' ')}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px]">{log.model}</td>
-                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono">
+                          <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px] text-ny-muted">{log.model}</td>
+                          <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-ny-text">
                             {log.totalTokens.toLocaleString()}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2 text-right">{log.latencyMs} ms</td>
+                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums text-ny-text">{log.latencyMs} ms</td>
                           <td className="whitespace-nowrap px-4 py-2">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                log.status === 'ok'
-                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                              }`}
-                            >
+                            <NyPill tone={log.status === 'ok' ? 'mint' : 'pink'}>
                               {log.status}
-                            </span>
+                            </NyPill>
                           </td>
                         </tr>
                       ))

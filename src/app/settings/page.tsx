@@ -30,7 +30,6 @@ import {
 import { APP_VERSION, getSupportEmail } from '@/lib/app/releases';
 import { useFinance } from '@/components/FinanceContext';
 import { DataHealthPanel } from '@/components/DataHealthPanel';
-import { MotionButton } from '@/components/MotionPrimitives';
 import {
   FileDropzone,
   FormField,
@@ -40,6 +39,15 @@ import {
   RadixSelect,
   RadixSwitch,
 } from '@/components/form';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import {
+  NyBanner,
+  NyButton,
+  NyCard,
+  NyPageHeader,
+  NyPill,
+  NyStepper,
+} from '@/components/ny/ui';
 import { CURRENCIES } from '@/lib/finance/currency';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
@@ -60,6 +68,7 @@ interface SyncTargetItem {
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
+  const burst = useGlobalBurst();
   const {
     user,
     signOut,
@@ -92,7 +101,9 @@ export default function SettingsPage() {
   const [testing, setTesting] = useState(false);
 
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [testShake, setTestShake] = useState(false);
   const [seedBusy, setSeedBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -221,8 +232,17 @@ export default function SettingsPage() {
           ok: false,
           message: json.error || 'Could not connect to 9Router.',
         });
+        setTestShake(true);
+        setTimeout(() => setTestShake(false), 500);
       }
       await refreshRouterHealth();
+    } catch {
+      setTestResult({
+        ok: false,
+        message: 'Could not reach 9Router server.',
+      });
+      setTestShake(true);
+      setTimeout(() => setTestShake(false), 500);
     } finally {
       setTesting(false);
     }
@@ -232,6 +252,7 @@ export default function SettingsPage() {
     e.preventDefault();
     setSaving(true);
     setSavedMsg(null);
+    setJustSaved(false);
     try {
       const res = await fetch('/api/settings', {
         method: 'PATCH',
@@ -257,6 +278,9 @@ export default function SettingsPage() {
         await refreshRouterHealth();
         bumpDataVersion();
         setSavedMsg('Settings saved.');
+        setJustSaved(true);
+        burst();
+        setTimeout(() => setJustSaved(false), 2500);
       }
     } finally {
       setSaving(false);
@@ -303,8 +327,8 @@ export default function SettingsPage() {
     const dateTag = new Date().toISOString().slice(0, 10);
     a.href = url;
     a.download = backupPassphrase.trim()
-      ? `finsight-backup-${dateTag}.enc.json`
-      : `finsight-backup-${dateTag}.json`;
+      ? `nabungyuk-backup-${dateTag}.enc.json`
+      : `nabungyuk-backup-${dateTag}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -489,14 +513,32 @@ export default function SettingsPage() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
   }
 
+  const totalSplitPct = needsPct + wantsPct + savingsPct;
+  const splitDenominator = Math.max(100, totalSplitPct, 1);
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Choose your currency and theme, connect your AI assistant, set an app lock, and back up your data.
-        </p>
-      </div>
+      <NyPageHeader
+        title="Settings"
+        subtitle="Choose your currency and theme, connect your AI assistant, set an app lock, and back up your data."
+        actions={
+          <NyButton
+            type="submit"
+            form="settings-main-form"
+            variant="primary"
+            disabled={saving}
+          >
+            {saving ? (
+              <span className="ny-spinner h-4 w-4 rounded-full border-2 border-ny-ink border-t-transparent" />
+            ) : justSaved ? (
+              <CheckCircle2 className="h-4 w-4" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {saving ? 'Saving...' : justSaved ? 'Saved' : 'Save Settings'}
+          </NyButton>
+        }
+      />
 
       <AnimatePresence>
         {savedMsg && (
@@ -505,18 +547,21 @@ export default function SettingsPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
           >
-            <CheckCircle2 className="h-4 w-4" />
-            {savedMsg}
+            <NyBanner tone="mint">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-ny-mint-text" />
+                <span>{savedMsg}</span>
+              </div>
+            </NyBanner>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <form onSubmit={handleSaveSettings} className="space-y-6">
+      <form id="settings-main-form" onSubmit={handleSaveSettings} className="space-y-6">
         {/* General Preferences */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-          <h2 className="text-base font-semibold">Currency, Theme &amp; Money Goals</h2>
+        <NyCard className="p-4 sm:p-6">
+          <h2 className="font-display text-base font-semibold text-ny-text">Currency, Theme &amp; Money Goals</h2>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
             <FormField label="Currency">
@@ -545,70 +590,165 @@ export default function SettingsPage() {
             </FormField>
 
             <FormField label="Emergency Backup Goal (Months)">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={36}
-                value={efMonths}
-                onChange={(e) => setEfMonths(Number(e.target.value))}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
-              />
+              <div className="space-y-2">
+                <NyStepper
+                  valueDisplay={`${efMonths} mo`}
+                  onDecrement={() => setEfMonths((v) => Math.max(1, v - 1))}
+                  onIncrement={() => setEfMonths((v) => Math.min(36, v + 1))}
+                  disableDecrement={efMonths <= 1}
+                  disableIncrement={efMonths >= 36}
+                  decrementLabel="Decrease emergency backup months"
+                  incrementLabel="Increase emergency backup months"
+                  className="w-full justify-between"
+                />
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Emergency Backup Goal Months input"
+                  min={1}
+                  max={36}
+                  value={efMonths}
+                  onChange={(e) => setEfMonths(Number(e.target.value))}
+                  className="h-10 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-base tabular-nums text-ny-text outline-none focus:border-ny-guava sm:text-xs"
+                />
+              </div>
             </FormField>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
+          <div className="mt-5 grid gap-4 sm:grid-cols-3 sm:items-end">
             <FormField label="Essentials Goal (%)">
-              <PercentInput
-                value={String(needsPct)}
-                onChange={(v) => setNeedsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-              />
+              <div className="space-y-2">
+                <NyStepper
+                  valueDisplay={`${needsPct}%`}
+                  onDecrement={() => setNeedsPct((v) => Math.max(0, v - 5))}
+                  onIncrement={() => setNeedsPct((v) => Math.min(100, v + 5))}
+                  disableDecrement={needsPct <= 0}
+                  disableIncrement={needsPct >= 100}
+                  decrementLabel="Decrease Essentials percentage"
+                  incrementLabel="Increase Essentials percentage"
+                  className="w-full justify-between"
+                />
+                <PercentInput
+                  value={String(needsPct)}
+                  onChange={(v) => setNeedsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+                />
+              </div>
             </FormField>
             <FormField label="Fun & Extras Goal (%)">
-              <PercentInput
-                value={String(wantsPct)}
-                onChange={(v) => setWantsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-              />
+              <div className="space-y-2">
+                <NyStepper
+                  valueDisplay={`${wantsPct}%`}
+                  onDecrement={() => setWantsPct((v) => Math.max(0, v - 5))}
+                  onIncrement={() => setWantsPct((v) => Math.min(100, v + 5))}
+                  disableDecrement={wantsPct <= 0}
+                  disableIncrement={wantsPct >= 100}
+                  decrementLabel="Decrease Fun and Extras percentage"
+                  incrementLabel="Increase Fun and Extras percentage"
+                  className="w-full justify-between"
+                />
+                <PercentInput
+                  value={String(wantsPct)}
+                  onChange={(v) => setWantsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+                />
+              </div>
             </FormField>
             <FormField label="Savings & Debt Goal (%)">
-              <PercentInput
-                value={String(savingsPct)}
-                onChange={(v) => setSavingsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-              />
+              <div className="space-y-2">
+                <NyStepper
+                  valueDisplay={`${savingsPct}%`}
+                  onDecrement={() => setSavingsPct((v) => Math.max(0, v - 5))}
+                  onIncrement={() => setSavingsPct((v) => Math.min(100, v + 5))}
+                  disableDecrement={savingsPct <= 0}
+                  disableIncrement={savingsPct >= 100}
+                  decrementLabel="Decrease Savings and Debt percentage"
+                  incrementLabel="Increase Savings and Debt percentage"
+                  className="w-full justify-between"
+                />
+                <PercentInput
+                  value={String(savingsPct)}
+                  onChange={(v) => setSavingsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
+                />
+              </div>
             </FormField>
           </div>
-        </div>
+
+          {/* Live 50/30/20 split visualizer */}
+          <div className="mt-5 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-3 font-medium text-ny-muted">
+                <span className="inline-flex items-center gap-1.5 text-ny-text">
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--ny-guava)' }} />
+                  Essentials {needsPct}%
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-ny-text">
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--ny-lilac)' }} />
+                  Fun &amp; Extras {wantsPct}%
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-ny-text">
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: 'var(--ny-mint)' }} />
+                  Savings &amp; Debt {savingsPct}%
+                </span>
+              </div>
+              <NyPill tone={totalSplitPct === 100 ? 'mint' : 'pink'}>
+                Total {totalSplitPct}%
+              </NyPill>
+            </div>
+            <div
+              role="img"
+              aria-label={`Income goal split: ${needsPct}% Essentials, ${wantsPct}% Fun and Extras, ${savingsPct}% Savings and Debt (Total ${totalSplitPct}%)`}
+              className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full border border-ny-line bg-ny-card p-0.5"
+            >
+              {needsPct > 0 && (
+                <div
+                  className="ny-bar h-full rounded-l-full transition-[width] duration-300"
+                  style={{ width: `${(needsPct / splitDenominator) * 100}%`, backgroundColor: 'var(--ny-guava)' }}
+                />
+              )}
+              {wantsPct > 0 && (
+                <div
+                  className="ny-bar h-full transition-[width] duration-300"
+                  style={{ width: `${(wantsPct / splitDenominator) * 100}%`, backgroundColor: 'var(--ny-lilac)' }}
+                />
+              )}
+              {savingsPct > 0 && (
+                <div
+                  className="ny-bar h-full rounded-r-full transition-[width] duration-300"
+                  style={{ width: `${(savingsPct / splitDenominator) * 100}%`, backgroundColor: 'var(--ny-mint)' }}
+                />
+              )}
+            </div>
+          </div>
+        </NyCard>
 
         {/* AI Connection (9Router) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <NyCard className={`p-4 sm:p-6 ${testShake ? 'ny-shake' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">AI Connection (9Router)</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">AI Connection (9Router)</h2>
+              <p className="text-xs text-ny-muted">
                 Connect your local 9Router AI service to unlock money checkups, chat, auto-sorting, and receipt scanning.
               </p>
             </div>
-            <button
+            <NyButton
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleTestConnection}
               disabled={testing}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${testing ? 'animate-spin' : ''}`} />
               {testing ? 'Testing...' : 'Test Connection'}
-            </button>
+            </NyButton>
           </div>
 
           {testResult && (
-            <div
-              className={`mt-4 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-                testResult.ok
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-              }`}
-            >
-              {testResult.ok ? <Wifi className="h-4 w-4 shrink-0" /> : <WifiOff className="h-4 w-4 shrink-0" />}
-              <span className="min-w-0 break-words">{testResult.message}</span>
+            <div className="mt-4">
+              <NyBanner tone={testResult.ok ? 'mint' : 'pink'}>
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  {testResult.ok ? <Wifi className="h-4 w-4 shrink-0" /> : <WifiOff className="h-4 w-4 shrink-0" />}
+                  <span className="min-w-0 break-words">{testResult.message}</span>
+                </div>
+              </NyBanner>
             </div>
           )}
 
@@ -621,7 +761,7 @@ export default function SettingsPage() {
                   placeholder="http://localhost:20128/v1"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
               </FormField>
               <FormField label="API Key (optional)">
@@ -655,15 +795,15 @@ export default function SettingsPage() {
                 placeholder="e.g., combo-smart"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
               />
             </FormField>
 
-            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="border-t border-ny-line pt-3">
               <button
                 type="button"
                 onClick={() => setShowAdvancedAi((v) => !v)}
-                className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-ny-muted hover:text-ny-text"
               >
                 {showAdvancedAi ? (
                   <ChevronUp className="h-4 w-4" />
@@ -681,7 +821,7 @@ export default function SettingsPage() {
                       placeholder="Uses default model"
                       value={fastModel}
                       onChange={(e) => setFastModel(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                      className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                     />
                   </FormField>
                   <FormField label="Smart Model (for checkups & chat)">
@@ -690,7 +830,7 @@ export default function SettingsPage() {
                       placeholder="Uses default model"
                       value={reasoningModel}
                       onChange={(e) => setReasoningModel(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                      className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                     />
                   </FormField>
                   <FormField label="Photo Model (for scanning receipts)">
@@ -699,46 +839,51 @@ export default function SettingsPage() {
                       placeholder="Uses default model"
                       value={visionModel}
                       onChange={(e) => setVisionModel(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                      className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                     />
                   </FormField>
                 </div>
               )}
             </div>
           </div>
-        </div>
+        </NyCard>
 
         <div className="flex justify-end">
-          <MotionButton
+          <NyButton
             type="submit"
+            variant="primary"
             disabled={saving}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 sm:w-auto"
+            className="w-full sm:w-auto"
           >
-            <Save className="h-4 w-4" />
-            {saving ? 'Saving...' : 'Save Settings'}
-          </MotionButton>
+            {saving ? (
+              <span className="ny-spinner h-4 w-4 rounded-full border-2 border-ny-ink border-t-transparent" />
+            ) : justSaved ? (
+              <CheckCircle2 className="h-4 w-4" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {saving ? 'Saving...' : justSaved ? 'Saved' : 'Save Settings'}
+          </NyButton>
         </div>
       </form>
 
       {/* Account & Session */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <UserCheck className="h-5 w-5 shrink-0 text-sky-500" />
+            <UserCheck className="h-5 w-5 shrink-0 text-ny-guava" />
             <div>
-              <h2 className="text-base font-semibold">Account &amp; Session</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">Account &amp; Session</h2>
+              <p className="text-xs text-ny-muted">
                 Your financial ledger is private and tied to your Google account.
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            Signed in with Google
-          </span>
+          <NyPill tone="mint">Signed in with Google</NyPill>
         </div>
 
         {user && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3.5">
             <div className="flex min-w-0 items-center gap-3">
               {user.avatarUrl ? (
                 <img
@@ -748,37 +893,39 @@ export default function SettingsPage() {
                   className="h-10 w-10 shrink-0 rounded-full object-cover"
                 />
               ) : (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-sm font-bold text-white">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ny-guava text-sm font-bold text-ny-ink">
                   {(user.name || user.email).charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <div className="truncate text-sm font-semibold text-ny-text">
                   {user.name}
                 </div>
-                <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                <div className="truncate text-xs text-ny-muted">
                   {user.email}
                 </div>
               </div>
             </div>
 
-            <MotionButton
+            <NyButton
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void signOut()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+              className="border-ny-guava/40 bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
-            </MotionButton>
+            </NyButton>
           </div>
         )}
-      </div>
+      </NyCard>
 
       {/* Backups & Sample Data */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="space-y-4 p-4 sm:p-6">
         <div>
-          <h2 className="text-base font-semibold">Backups &amp; Sample Data</h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <h2 className="font-display text-base font-semibold text-ny-text">Backups &amp; Sample Data</h2>
+          <p className="mt-1 text-xs text-ny-muted">
             Add an optional password to lock your backup file so nobody else can read it.
           </p>
         </div>
@@ -791,7 +938,7 @@ export default function SettingsPage() {
           />
         </FormField>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+        <div className="rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2">
           <RadixSwitch
             accent="sky"
             checked={includeAttachments}
@@ -802,41 +949,46 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <MotionButton
+          <NyButton
             type="button"
+            variant="outline"
+            size="sm"
             onClick={handleExportBackup}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <Download className="h-4 w-4" />
             {backupPassphrase.trim() ? 'Download Locked Backup' : 'Download Backup'}
-          </MotionButton>
+          </NyButton>
 
           {!confirmReset ? (
-            <button
+            <NyButton
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setConfirmReset(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+              className="border-ny-guava/40 bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
             >
               <Trash2 className="h-4 w-4" />
               Clear All Data
-            </button>
+            </NyButton>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <NyButton
                 type="button"
+                variant="primary"
+                size="sm"
                 disabled={seedBusy}
                 onClick={handleResetAllData}
-                className="min-h-10 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
               >
                 Yes, Erase Everything
-              </button>
-              <button
+              </NyButton>
+              <NyButton
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-10 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 Cancel
-              </button>
+              </NyButton>
             </div>
           )}
         </div>
@@ -852,56 +1004,58 @@ export default function SettingsPage() {
             hint="Accepts .json or password-locked .enc.json files"
           />
         </FormField>
-      </div>
+      </NyCard>
 
       {/* Guided Setup */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 shrink-0 text-sky-500" />
+            <Sparkles className="h-5 w-5 shrink-0 text-ny-guava" />
             <div>
-              <h2 className="text-base font-semibold">Guided Setup</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">Guided Setup</h2>
+              <p className="text-xs text-ny-muted">
                 Re-run the 3-step setup wizard to adjust your starter accounts or budget template.
               </p>
             </div>
           </div>
-          <MotionButton
+          <NyButton
             type="button"
+            variant="outline"
+            size="sm"
             onClick={openOnboarding}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Run 1-Minute Setup Wizard
-          </MotionButton>
+          </NyButton>
         </div>
-      </div>
+      </NyCard>
 
       {/* Auto-Backup Folders & Cloud Sync */}
       <section
         ref={syncSectionRef}
-        className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+        className="ny-rise rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CloudUpload className="h-5 w-5 shrink-0 text-indigo-500" />
+            <CloudUpload className="h-5 w-5 shrink-0 text-ny-lilac" />
             <div>
-              <h2 className="text-base font-semibold">Auto-Backup Folders &amp; Cloud Sync</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">Auto-Backup Folders &amp; Cloud Sync</h2>
+              <p className="text-xs text-ny-muted">
                 Save backup copies to a synced folder on your computer or your own cloud storage (WebDAV or S3).
               </p>
             </div>
           </div>
           {syncTargets.length > 0 && (
-            <MotionButton
+            <NyButton
               type="button"
+              variant="outline"
+              size="sm"
               disabled={checkingDueSync}
               onClick={() => void handleCheckDueSync()}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingDueSync ? 'animate-spin' : ''}`} />
               {checkingDueSync ? 'Running...' : 'Run Due Backups Now'}
-            </MotionButton>
+            </NyButton>
           )}
         </div>
 
@@ -913,7 +1067,7 @@ export default function SettingsPage() {
               placeholder={syncType === 'google_drive' ? 'e.g., My Google Drive' : 'e.g., Cloud Backup'}
               value={syncName}
               onChange={(e) => setSyncName(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
             />
           </FormField>
           <FormField label="Storage Type">
@@ -949,40 +1103,40 @@ export default function SettingsPage() {
               </div>
 
               {gdriveMode === 'oauth' && (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 sm:col-span-2">
+                <div className="space-y-2 rounded-[14px] border border-ny-line bg-ny-bg/60 p-3 text-xs text-ny-muted sm:col-span-2">
                   {gdriveStatusLoading ? (
-                    <p className="text-slate-500 dark:text-slate-400">
+                    <p className="text-ny-muted">
                       Checking Google Drive OAuth configuration...
                     </p>
                   ) : gdriveStatusError ? (
-                    <p className="font-semibold text-rose-600 dark:text-rose-400">
+                    <p className="font-semibold text-ny-pink-text">
                       Could not check Google Drive OAuth status. Refresh the page or use Service Account JSON.
                     </p>
                   ) : gdriveStatus?.oauthConfigured ? (
-                    <p>
+                    <p className="text-ny-text">
                       Google OAuth is ready. Clicking <strong>Connect Google Drive</strong> grants
-                      access only to backup files created by FinSight (<code>drive.file</code> scope).
+                      access only to backup files created by NabungYuk (<code>drive.file</code> scope).
                     </p>
                   ) : (
-                    <p className="font-semibold text-amber-700 dark:text-amber-300">
+                    <p className="font-semibold text-ny-pink-text">
                       Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to your <code>.env</code> to enable browser sign-in (or switch to Service Account JSON).
                     </p>
                   )}
 
                   {gdriveStatus?.redirectUri && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-2.5 py-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-900/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-ny-line bg-ny-card px-2.5 py-1.5 text-[11px]">
                       <div className="min-w-0 flex-1">
-                        <span className="font-medium text-slate-500 dark:text-slate-400">
+                        <span className="font-medium text-ny-muted">
                           Authorized redirect URI:{' '}
                         </span>
-                        <code className="break-all text-slate-800 dark:text-slate-200">
+                        <code className="break-all text-ny-text">
                           {gdriveStatus.redirectUri}
                         </code>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCopyGdriveRedirect(gdriveStatus.redirectUri)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-ny-line bg-ny-bg px-3 py-1 text-[11px] font-medium text-ny-text hover:bg-ny-bg/80 sm:min-h-8"
                       >
                         <Copy className="h-3 w-3" />
                         {copiedGdriveRedirect ? 'Copied' : 'Copy URI'}
@@ -1006,7 +1160,7 @@ export default function SettingsPage() {
                   placeholder="e.g., 1AbCdefGhIjKlMnOpQrStUvWxYz"
                   value={syncPath}
                   onChange={(e) => setSyncPath(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
               </FormField>
 
@@ -1022,7 +1176,7 @@ export default function SettingsPage() {
                     placeholder='{"type":"service_account","client_email":"...","private_key":"..."}'
                     value={syncSecret}
                     onChange={(e) => setSyncSecret(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                    className="w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-3 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                   />
                 </FormField>
               )}
@@ -1036,7 +1190,7 @@ export default function SettingsPage() {
               </FormField>
 
               <div className="flex items-end">
-                <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex min-h-11 w-full items-center rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-1">
                   <RadixSwitch
                     accent="indigo"
                     checked={syncEncrypt}
@@ -1061,24 +1215,26 @@ export default function SettingsPage() {
 
               <div className="sm:col-span-2">
                 {gdriveMode === 'oauth' ? (
-                  <MotionButton
+                  <NyButton
                     type="submit"
+                    variant="primary"
+                    size="sm"
                     disabled={
                       connectingGdrive || gdriveStatusLoading || !gdriveStatus?.oauthConfigured
                     }
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
                   >
                     <CloudUpload className="h-3.5 w-3.5" />
                     {connectingGdrive ? 'Connecting...' : 'Connect Google Drive'}
-                  </MotionButton>
+                  </NyButton>
                 ) : (
-                  <MotionButton
+                  <NyButton
                     type="submit"
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                    variant="primary"
+                    size="sm"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Google Drive Destination
-                  </MotionButton>
+                  </NyButton>
                 )}
               </div>
             </>
@@ -1091,7 +1247,7 @@ export default function SettingsPage() {
                   placeholder="e.g., https://nas.local/remote.php/dav/files/user"
                   value={syncEndpoint}
                   onChange={(e) => setSyncEndpoint(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
               </FormField>
 
@@ -1105,7 +1261,7 @@ export default function SettingsPage() {
                   placeholder={syncType === 's3' ? 'Bucket name' : 'Remote folder'}
                   value={syncPath}
                   onChange={(e) => setSyncPath(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
               </FormField>
 
@@ -1115,7 +1271,7 @@ export default function SettingsPage() {
                   placeholder={syncType === 's3' ? 'Access Key ID' : 'Username'}
                   value={syncUser}
                   onChange={(e) => setSyncUser(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
                 />
               </FormField>
 
@@ -1130,7 +1286,7 @@ export default function SettingsPage() {
               </FormField>
 
               <div className="flex items-end">
-                <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex min-h-11 w-full items-center rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-1">
                   <RadixSwitch
                     accent="indigo"
                     checked={syncEncrypt}
@@ -1154,27 +1310,24 @@ export default function SettingsPage() {
               </FormField>
 
               <div className="sm:col-span-2">
-                <MotionButton
+                <NyButton
                   type="submit"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                  variant="primary"
+                  size="sm"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add Backup Destination
-                </MotionButton>
+                </NyButton>
               </div>
             </>
           )}
         </form>
 
         {syncMsg && (
-          <div
-            className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${
-              syncMsg.ok
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-            }`}
-          >
-            {syncMsg.text}
+          <div className="mt-3">
+            <NyBanner tone={syncMsg.ok ? 'mint' : 'pink'}>
+              <span className="text-xs font-medium">{syncMsg.text}</span>
+            </NyBanner>
           </div>
         )}
 
@@ -1183,26 +1336,20 @@ export default function SettingsPage() {
             {syncTargets.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/60"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ny-text">
                     <span>{t.name}</span>
-                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase dark:bg-slate-700">
-                      {t.targetType.replace('_', ' ')}
-                    </span>
-                    {t.encryptBackup && (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                        Password Locked
-                      </span>
-                    )}
+                    <NyPill tone="neutral">{t.targetType.replace('_', ' ')}</NyPill>
+                    {t.encryptBackup && <NyPill tone="mint">Password Locked</NyPill>}
                   </div>
-                  <div className="mt-0.5 break-all text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 break-all text-[11px] text-ny-muted">
                     {t.endpointUrl ? `${t.endpointUrl} / ` : ''}
                     {t.bucketOrPath} · Last: {t.lastStatus}{' '}
                     {t.lastSyncedAt ? `(${new Date(t.lastSyncedAt).toLocaleString()})` : ''}
                   </div>
-                  {t.lastError && <div className="text-[11px] text-rose-500">{t.lastError}</div>}
+                  {t.lastError && <div className="text-[11px] text-ny-pink-text">{t.lastError}</div>}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <div className="w-28">
@@ -1223,19 +1370,20 @@ export default function SettingsPage() {
                       ]}
                     />
                   </div>
-                  <MotionButton
+                  <NyButton
                     type="button"
+                    variant="primary"
+                    size="sm"
                     disabled={runningSyncId === t.id}
                     onClick={() => handleRunSync(t.id)}
-                    className="min-h-9 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
                   >
                     {runningSyncId === t.id ? 'Backing up...' : 'Back Up Now'}
-                  </MotionButton>
+                  </NyButton>
                   <button
                     type="button"
                     aria-label={`Delete ${t.name}`}
                     onClick={() => handleDeleteSync(t.id)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1248,49 +1396,48 @@ export default function SettingsPage() {
 
       <DataHealthPanel />
 
-      {/* About FinSight & Support */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      {/* About NabungYuk & Support */}
+      <NyCard className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Info className="h-5 w-5 shrink-0 text-sky-500" />
+            <Info className="h-5 w-5 shrink-0 text-ny-guava" />
             <div>
-              <h2 className="text-base font-semibold">About FinSight &amp; Support</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-base font-semibold text-ny-text">About NabungYuk &amp; Support</h2>
+              <p className="text-xs text-ny-muted">
                 App overview, release version, and direct support options.
               </p>
             </div>
           </div>
-          <span className="rounded-lg bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-            Version v{APP_VERSION}
-          </span>
+          <NyPill tone="mint">Version v{APP_VERSION}</NyPill>
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-          FinSight is your multi-account personal finance workspace for tracking everyday spending,
+        <p className="mt-3 text-xs leading-relaxed text-ny-muted">
+          NabungYuk is your multi-account personal finance workspace for tracking everyday spending,
           monthly budgets, statement reconciliation, loans &amp; debt payoff, net worth, receipts
           vault, and optional AI insights — isolated per Google account in PostgreSQL.
         </p>
 
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="mt-4 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-ny-muted">
             Support Email
           </div>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <a
-              href={`mailto:${supportEmail}?subject=${encodeURIComponent(`FinSight Support (v${APP_VERSION})`)}`}
-              className="inline-flex min-h-11 items-center gap-2 break-all text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400 sm:min-h-0"
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent(`NabungYuk Support (v${APP_VERSION})`)}`}
+              className="inline-flex min-h-11 items-center gap-2 break-all text-xs font-semibold text-ny-text underline decoration-ny-guava underline-offset-2 sm:min-h-0"
             >
-              <Mail className="h-4 w-4 shrink-0" />
+              <Mail className="h-4 w-4 shrink-0 text-ny-guava" />
               <span>{supportEmail}</span>
             </a>
-            <button
+            <NyButton
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void handleCopySupportEmail()}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:min-h-9"
             >
               {copiedSupportEmail ? (
                 <>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-ny-mint-text" />
                   Copied
                 </>
               ) : (
@@ -1299,46 +1446,50 @@ export default function SettingsPage() {
                   Copy Email
                 </>
               )}
-            </button>
+            </NyButton>
           </div>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <MotionButton
+          <NyButton
             type="button"
+            variant="outline"
+            size="sm"
             onClick={openChangelog}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:min-h-10"
           >
-            <Sparkles className="h-4 w-4 text-sky-500" />
+            <Sparkles className="h-4 w-4 text-ny-guava" />
             What&apos;s New
-          </MotionButton>
-          <MotionButton
+          </NyButton>
+          <NyButton
             type="button"
+            variant="outline"
+            size="sm"
             onClick={openBugReport}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 sm:min-h-10"
+            className="border-ny-guava/40 bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
           >
             <Bug className="h-4 w-4" />
             Report a Bug
-          </MotionButton>
-          <MotionButton
+          </NyButton>
+          <NyButton
             type="button"
+            variant="outline"
+            size="sm"
             onClick={openFeatureRequest}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70 sm:min-h-10"
           >
-            <Lightbulb className="h-4 w-4" />
+            <Lightbulb className="h-4 w-4 text-ny-guava" />
             Request a Feature
-          </MotionButton>
+          </NyButton>
           {user?.isAdmin && (
             <Link
               href="/admin/bugs"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 dark:hover:bg-sky-500 sm:min-h-10"
+              className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink hover:brightness-95"
             >
               <ShieldAlert className="h-4 w-4" />
               Open Admin Feedback Inbox
             </Link>
           )}
         </div>
-      </div>
+      </NyCard>
     </div>
   );
 }

@@ -36,9 +36,9 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       await userPage.reload();
       await expect(userPage.getByTestId('update-notice-banner')).toHaveCount(0);
 
-      // About FinSight & Support in /settings
+      // About NabungYuk & Support in /settings
       await userPage.goto('/settings');
-      await expect(userPage.getByText('About FinSight & Support')).toBeVisible();
+      await expect(userPage.getByText('About NabungYuk & Support')).toBeVisible();
       await expect(userPage.getByText('Version v1.6.1')).toBeVisible();
       const mailtoLink = userPage.locator('a[href^="mailto:"]');
       await expect(mailtoLink).toBeVisible();

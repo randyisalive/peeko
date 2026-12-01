@@ -6,7 +6,7 @@ import {
   CreditCard,
   Globe,
   Pencil,
-  PiggyBank,
+  Coins,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -18,9 +18,16 @@ import {
 import { useFinance } from '@/components/FinanceContext';
 import {
   AnimatedModal,
-  AnimatedProgressBar,
   MotionButton,
 } from '@/components/MotionPrimitives';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import {
+  NyButton,
+  NyCard,
+  NyPageHeader,
+  NyPill,
+  NyProgressBar,
+} from '@/components/ny/ui';
 import {
   CurrencyInput,
   DateInput,
@@ -181,6 +188,7 @@ export default function SavingsPage() {
   };
 
   // Modals
+  const burst = useGlobalBurst();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalName, setGoalName] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
@@ -486,23 +494,21 @@ export default function SavingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Savings, Accounts &amp; Investments
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Track your emergency backup, savings goals, credit card usage, investments, and accounts in one place.
-        </p>
-      </div>
+      <NyPageHeader
+        title="Savings, Accounts & Investments"
+        subtitle="Track your emergency backup, savings goals, credit card usage, investments, and accounts in one place."
+      />
 
       {/* Emergency Backup */}
-      <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <ShieldAlert className="h-5 w-5 shrink-0 text-emerald-500" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-mint-soft text-ny-mint-text">
+              <ShieldAlert className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">Emergency Backup</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-lg font-semibold text-ny-text">Emergency Backup</h2>
+              <p className="text-xs text-ny-muted">
                 How many months your available cash could cover your essential bills (converted to {currency}).
               </p>
             </div>
@@ -523,121 +529,118 @@ export default function SavingsPage() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60 sm:p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Months Covered</div>
-            <div className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400 sm:text-2xl">
+          <div className="min-w-0 rounded-[16px] bg-ny-mint-soft p-3.5 sm:p-4">
+            <div className="text-xs font-semibold text-ny-mint-text">Months Covered</div>
+            <div className="mt-1 font-display text-lg font-semibold text-ny-mint-text sm:text-2xl">
               {emergencyFund.monthsCovered} mo
             </div>
           </div>
-          <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60 sm:p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Available Cash</div>
-            <div className="mt-1 break-words text-lg font-bold sm:text-2xl">{format(netWorth.liquidSavings)}</div>
+          <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
+            <div className="text-xs font-semibold text-ny-muted">Available Cash</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(netWorth.liquidSavings)}</div>
           </div>
-          <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60 sm:p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">{targetMonths}-Month Goal</div>
-            <div className="mt-1 break-words text-lg font-bold sm:text-2xl">{format(emergencyFund.targetAmount)}</div>
+          <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
+            <div className="text-xs font-semibold text-ny-muted">{targetMonths}-Month Goal</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(emergencyFund.targetAmount)}</div>
           </div>
-          <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/60 sm:p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Still Needed</div>
-            <div className="mt-1 break-words text-lg font-bold sm:text-2xl">{format(emergencyFund.shortfall)}</div>
+          <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
+            <div className="text-xs font-semibold text-ny-muted">Still Needed</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(emergencyFund.shortfall)}</div>
           </div>
         </div>
 
         <div className="mt-4">
-          <div className="mb-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="mb-1.5 flex justify-between text-xs font-semibold text-ny-muted">
             <span>Progress toward {targetMonths}-month safety net</span>
-            <span>{emergencyFund.progressPct}%</span>
+            <span className="text-ny-text">{emergencyFund.progressPct}%</span>
           </div>
-          <AnimatedProgressBar
-            pct={emergencyFund.progressPct}
-            colorClass="bg-emerald-500"
-            heightClass="h-2.5"
-          />
+          <NyProgressBar pct={emergencyFund.progressPct} fillTone="mint" />
         </div>
-      </div>
+      </NyCard>
 
       {/* Credit Card Usage & Due Dates */}
       {creditUtil.cards.length > 0 && (
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <NyCard className="sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <CreditCard className="h-5 w-5 shrink-0 text-sky-500" />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+                <CreditCard className="h-4 w-4" />
+              </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold">Credit Card Usage &amp; Due Dates</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h2 className="font-display text-lg font-semibold text-ny-text">Credit Card Usage &amp; Due Dates</h2>
+                <p className="text-xs text-ny-muted">
                   Try to use under 30% of your card limit for a healthier credit score. Overall used: {creditUtil.overallPct}%
                 </p>
               </div>
             </div>
-            <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                creditUtil.overallStatus === 'critical'
-                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                  : creditUtil.overallStatus === 'warning'
-                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-              }`}
+            <NyPill
+              tone={
+                creditUtil.overallStatus === 'critical' || creditUtil.overallStatus === 'warning'
+                  ? 'pink'
+                  : 'mint'
+              }
+              className="shrink-0"
             >
               {creditUtil.overallStatus === 'critical'
                 ? 'High'
                 : creditUtil.overallStatus === 'warning'
                   ? 'Getting High'
                   : 'Healthy'}
-            </span>
+            </NyPill>
           </div>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {creditUtil.cards.map((card) => (
               <div
                 key={card.accountId}
-                className="min-w-0 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+                className="min-w-0 rounded-[18px] border border-ny-line bg-ny-bg/50 p-4"
               >
-                <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                <div className="flex items-center justify-between gap-2 text-sm font-bold text-ny-text">
                   <span className="truncate">{card.name}</span>
                   <span className="shrink-0">{card.utilizationPct}% used</span>
                 </div>
-                <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-ny-muted">
                   <span>Owed: {format(card.balance)}</span>
                   <span>Limit: {card.creditLimit > 0 ? format(card.creditLimit) : 'Not set'}</span>
                 </div>
                 <div className="mt-2">
-                  <AnimatedProgressBar
+                  <NyProgressBar
                     pct={card.utilizationPct}
-                    colorClass={
-                      card.status === 'critical'
-                        ? 'bg-rose-500'
-                        : card.status === 'warning'
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
+                    fillTone={
+                      card.status === 'critical' || card.status === 'warning'
+                        ? 'guava'
+                        : 'mint'
                     }
                   />
                 </div>
-                <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="mt-2 text-[11px] text-ny-muted">
                   {card.statementClosingDay ? `Bill closes day ${card.statementClosingDay}` : 'Closing day unset'} ·{' '}
                   {card.paymentDueDay ? `Due day ${card.paymentDueDay}` : 'Due day unset'}
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </NyCard>
       )}
 
       {/* Investments */}
-      <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <NyCard className="sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <TrendingUp className="h-5 w-5 shrink-0 text-indigo-500" />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-track text-ny-text">
+              <TrendingUp className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">Investments</h2>
+              <h2 className="font-display text-lg font-semibold text-ny-text">Investments</h2>
               {portfolioSummary && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Current Value: <span className="font-semibold">{format(portfolioSummary.totalMarketValue)}</span> ·
+                <p className="text-xs text-ny-muted">
+                  Current Value: <span className="font-bold text-ny-text">{format(portfolioSummary.totalMarketValue)}</span> ·
                   Amount Invested: {format(portfolioSummary.totalCostBasis)} · Profit / Loss:{' '}
                   <span
-                    className={`font-semibold ${
+                    className={`font-bold ${
                       portfolioSummary.unrealizedGain >= 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
+                        ? 'text-ny-mint-text'
+                        : 'text-ny-pink-text'
                     }`}
                   >
                     {format(portfolioSummary.unrealizedGain, { signed: true })} ({portfolioSummary.unrealizedGainPct}%)
@@ -648,57 +651,57 @@ export default function SavingsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {holdingsList.length > 0 && (
-              <MotionButton
-                type="button"
+              <NyButton
+                variant="outline"
+                size="sm"
                 disabled={syncPricesBusy}
                 onClick={() => void handleRefreshLivePrices()}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncPricesBusy ? 'animate-spin' : ''}`} />
                 {syncPricesBusy ? 'Updating...' : 'Refresh Live Prices'}
-              </MotionButton>
+              </NyButton>
             )}
-            <MotionButton
-              type="button"
+            <NyButton
+              variant="primary"
+              size="sm"
               onClick={() => setHoldingModalOpen(true)}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
             >
               <Plus className="h-4 w-4" />
               Add Investment
-            </MotionButton>
+            </NyButton>
           </div>
         </div>
 
         {syncStatusMsg && (
-          <p className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+          <p className="mt-2 rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
             {syncStatusMsg}
           </p>
         )}
 
         {holdingsList.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-4 text-xs text-ny-muted">
             No investments added yet. Add stocks, ETFs, bonds, or crypto to track your total value.
           </p>
         ) : (
           <div className="mt-5 grid gap-6 lg:grid-cols-2">
             <div className="min-w-0 space-y-3">
-              <ul aria-label="Investment chart legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
-                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-indigo-500" /> Current Mix</li>
-                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-slate-400" /> Goal Mix</li>
+              <ul aria-label="Investment chart legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ny-text">
+                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-ny-guava" /> Current Mix</li>
+                <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-ny-lilac" /> Goal Mix</li>
               </ul>
               <ul aria-label="Current and goal investment mix" className="space-y-3">
                 {allocation.map((item) => (
                   <li key={item.assetClass} className="space-y-1">
-                    <div className="text-xs font-semibold uppercase">{item.assetClass}</div>
+                    <div className="text-xs font-bold text-ny-text uppercase">{item.assetClass}</div>
                     {[
-                      { label: 'Current Mix', percent: item.actualPct, color: 'bg-indigo-500' },
-                      { label: 'Goal Mix', percent: item.targetPct, color: 'bg-slate-400' },
+                      { label: 'Current Mix', percent: item.actualPct, color: 'bg-ny-guava' },
+                      { label: 'Goal Mix', percent: item.targetPct, color: 'bg-ny-lilac' },
                     ].map(({ label, percent, color }) => (
                       <div key={label} className="flex min-w-0 items-center gap-2">
-                        <div aria-hidden="true" className="h-2.5 min-w-0 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
-                          <div className={`h-full rounded ${color}`} style={{ width: `${percent / allocationMaximum * 100}%` }} />
+                        <div aria-hidden="true" className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-[9px] bg-ny-track">
+                          <div className={`h-full rounded-[9px] ${color}`} style={{ width: `${percent / allocationMaximum * 100}%` }} />
                         </div>
-                        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                        <span className="w-14 shrink-0 text-right text-xs font-semibold tabular-nums text-ny-muted">
                           <span className="sr-only">{label} </span>{percent}%
                         </span>
                       </div>
@@ -710,7 +713,7 @@ export default function SavingsPage() {
 
             <div className="min-w-0 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <thead className="border-b border-ny-line text-ny-muted">
                   <tr>
                     <th className="py-2 pr-2">Investment</th>
                     <th className="px-2 py-2">Type</th>
@@ -719,26 +722,26 @@ export default function SavingsPage() {
                     <th className="py-2 pl-2 text-right" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-ny-line">
                   {holdingsList.map((h) => (
                     <tr key={h.id}>
                       <td className="py-2.5 pr-2">
-                        <div className="font-semibold">{h.symbol}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{h.name}</div>
+                        <div className="font-bold text-ny-text">{h.symbol}</div>
+                        <div className="text-[11px] text-ny-muted">{h.name}</div>
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 uppercase text-slate-500 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-2 py-2.5 uppercase text-ny-muted">
                         {h.assetClass}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 text-right font-semibold">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right font-bold text-ny-text">
                         {format(h.marketValue)}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 text-right">{h.targetAllocationPct}%</td>
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-ny-text">{h.targetAllocationPct}%</td>
                       <td className="py-2.5 pl-2 text-right">
                         <button
                           type="button"
                           aria-label={`Delete ${h.symbol}`}
                           onClick={() => handleDeleteHolding(h.id)}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -750,59 +753,65 @@ export default function SavingsPage() {
             </div>
           </div>
         )}
-      </div>
+      </NyCard>
 
       {/* Savings Goals */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <PiggyBank className="h-5 w-5 shrink-0 text-sky-500" />
-            <h2 className="text-lg font-semibold">Savings Goals</h2>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+              <Coins className="h-4 w-4" />
+            </div>
+            <h2 className="font-display text-lg font-semibold text-ny-text">Savings Goals</h2>
           </div>
-          <MotionButton
-            type="button"
+          <NyButton
+            variant="primary"
+            size="sm"
             onClick={() => setGoalModalOpen(true)}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
           >
             <Plus className="h-4 w-4" />
             Add Goal
-          </MotionButton>
+          </NyButton>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {goals.map((g) => (
             <div
               key={g.id}
-              className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+              className="ny-lift flex min-w-0 flex-col justify-between rounded-[22px] border border-ny-line bg-ny-card p-5"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="inline-flex rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-ny-muted uppercase">
                       {formatGoalCategory(g.category)}
                     </span>
-                    <h3 className="mt-1.5 truncate text-base font-semibold">{g.name}</h3>
+                    <h3 className="mt-1.5 truncate font-display text-base font-semibold text-ny-text">{g.name}</h3>
                   </div>
-                  <span className="shrink-0 text-sm font-bold text-sky-600 dark:text-sky-400">
-                    {g.progressPct}%
-                  </span>
+                  {g.progressPct >= 100 ? (
+                    <NyPill tone="mint" className="shrink-0">Done</NyPill>
+                  ) : (
+                    <span className="shrink-0 font-display text-sm font-semibold text-ny-pink-text">
+                      {g.progressPct}%
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 text-sm">
-                  <span className="font-bold">{format(g.currentAmount)}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">of {format(g.targetAmount)}</span>
+                  <span className="font-display text-lg font-semibold text-ny-text">{format(g.currentAmount)}</span>
+                  <span className="text-xs text-ny-muted">of {format(g.targetAmount)}</span>
                 </div>
 
                 <div className="mt-2">
-                  <AnimatedProgressBar pct={g.progressPct} colorClass="bg-sky-500" />
+                  <NyProgressBar pct={g.progressPct} fillTone={g.progressPct >= 100 ? 'mint' : 'guava'} />
                 </div>
 
-                <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-3 space-y-1 text-xs text-ny-muted">
                   {g.targetDate && <div>Target date: {g.targetDate}</div>}
                   {g.requiredMonthlyContribution !== null && (
                     <div>
                       Needed/mo:{' '}
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      <span className="font-bold text-ny-text">
                         {format(g.requiredMonthlyContribution)}
                       </span>{' '}
                       (planned {format(g.monthlyContribution)})
@@ -811,14 +820,14 @@ export default function SavingsPage() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="mt-4 flex items-center justify-between border-t border-ny-line pt-3">
                 <MotionButton
                   type="button"
                   onClick={() => {
                     setContribGoal(g);
                     setContribAmount(String(fromMinor(g.monthlyContribution || 10000)));
                   }}
-                  className="min-h-11 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70 sm:min-h-9"
+                  className="ny-press min-h-10 rounded-full bg-ny-mint-soft px-4 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink"
                 >
                   + Contribute
                 </MotionButton>
@@ -826,7 +835,7 @@ export default function SavingsPage() {
                   type="button"
                   aria-label={`Delete ${g.name}`}
                   onClick={() => handleDeleteGoal(g.id)}
-                  className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 sm:h-9 sm:w-9"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -839,35 +848,37 @@ export default function SavingsPage() {
       {/* Accounts & Total Wealth */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Wallet className="h-5 w-5 shrink-0 text-indigo-500" />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-track text-ny-text">
+              <Wallet className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">Accounts &amp; Total Wealth ({currency})</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="font-display text-lg font-semibold text-ny-text">Accounts &amp; Total Wealth ({currency})</h2>
+              <p className="text-xs text-ny-muted">
                 What you own {format(netWorth.totalAssets)} − What you owe {format(netWorth.totalLiabilities)} ={' '}
-                <span className="font-semibold text-slate-900 dark:text-white">
+                <span className="font-bold text-ny-text">
                   {format(netWorth.netWorth)}
                 </span>
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <MotionButton
-              type="button"
+            <NyButton
+              variant="outline"
+              size="sm"
               onClick={() => setFxModalOpen(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Globe className="h-3.5 w-3.5" />
               Currency Rates
-            </MotionButton>
-            <MotionButton
-              type="button"
+            </NyButton>
+            <NyButton
+              variant="outline"
+              size="sm"
               onClick={openAddAccountModal}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Plus className="h-4 w-4" />
               Add Account
-            </MotionButton>
+            </NyButton>
           </div>
         </div>
 
@@ -880,27 +891,27 @@ export default function SavingsPage() {
             return (
               <div
                 key={acc.id}
-                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+                className="ny-lift min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-bold text-ny-muted uppercase">
                         {acc.type.replace('_', ' ')}
                       </span>
-                      <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                      <span className="rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text">
                         {accCurr}
                       </span>
                     </div>
-                    <h3 className="mt-1.5 truncate text-sm font-semibold">{acc.name}</h3>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{acc.institution || 'Local Account'}</p>
+                    <h3 className="mt-1.5 truncate font-display text-sm font-semibold text-ny-text">{acc.name}</h3>
+                    <p className="truncate text-xs text-ny-muted">{acc.institution || 'Local Account'}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       aria-label={`Edit ${acc.name}`}
                       onClick={() => openEditAccountModal(acc)}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-950/50 dark:hover:text-sky-400 sm:h-9 sm:w-9"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -908,20 +919,20 @@ export default function SavingsPage() {
                       type="button"
                       aria-label={`Delete ${acc.name}`}
                       onClick={() => handleDeleteAccount(acc.id)}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 sm:h-9 sm:w-9"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-3 break-words text-xl font-bold">
+                <div className="mt-3 break-words font-display text-xl font-semibold text-ny-text">
                   {acc.type === 'credit_card'
                     ? `−${formatMoney(Math.abs(acc.balance), accCurr)}`
                     : formatMoney(acc.balance, accCurr)}
                 </div>
                 {isForeign && (
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-ny-muted">
                     ≈ {format(converted)} in {currency}
                   </div>
                 )}
@@ -941,7 +952,7 @@ export default function SavingsPage() {
                   <MotionButton
                     type="button"
                     onClick={() => handleUpdateBalance(acc.id)}
-                    className="min-h-11 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500 sm:min-h-9"
+                    className="ny-press min-h-10 shrink-0 rounded-full bg-ny-ink px-4 py-1.5 text-xs font-bold text-ny-milk dark:bg-ny-guava dark:text-ny-ink"
                   >
                     Update
                   </MotionButton>
@@ -955,12 +966,12 @@ export default function SavingsPage() {
       {/* Add Investment Modal */}
       <AnimatedModal open={holdingModalOpen} onClose={() => setHoldingModalOpen(false)}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Add Investment</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">Add Investment</h2>
           <button
             type="button"
             aria-label="Close add investment modal"
             onClick={() => setHoldingModalOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -974,7 +985,7 @@ export default function SavingsPage() {
                 placeholder="e.g., VTI"
                 value={hSymbol}
                 onChange={(e) => setHSymbol(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+                className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
               />
             </FormField>
             <FormField label="Type">
@@ -999,7 +1010,7 @@ export default function SavingsPage() {
               placeholder="e.g., Vanguard Total Stock ETF"
               value={hName}
               onChange={(e) => setHName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
@@ -1012,7 +1023,7 @@ export default function SavingsPage() {
                 placeholder="1"
                 value={hQty}
                 onChange={(e) => setHQty(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+                className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
               />
             </FormField>
             <FormField label="Amount Invested" required>
@@ -1054,13 +1065,13 @@ export default function SavingsPage() {
             <button
               type="button"
               onClick={() => setHoldingModalOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save Investment
             </MotionButton>
@@ -1071,39 +1082,39 @@ export default function SavingsPage() {
       {/* Currency Exchange Rates Modal */}
       <AnimatedModal open={fxModalOpen} onClose={() => setFxModalOpen(false)}>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Currency Exchange Rates</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">Currency Exchange Rates</h2>
           <button
             type="button"
             aria-label="Close currency rates modal"
             onClick={() => setFxModalOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-ny-muted">
             Set how much 1 USD equals in each currency so foreign accounts convert cleanly into {currency}.
           </p>
           <MotionButton
             type="button"
             disabled={syncingFx}
             onClick={() => void handleRefreshLiveFx()}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncingFx ? 'animate-spin' : ''}`} />
             {syncingFx ? 'Refreshing...' : 'Refresh Live Rates'}
           </MotionButton>
         </div>
         {syncStatusMsg && (
-          <div className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+          <div className="mb-3 rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
             {syncStatusMsg}
           </div>
         )}
         <form onSubmit={handleSaveFxRates} className="space-y-2.5">
           {Object.keys(CURRENCIES).map((code) => (
             <div key={code} className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold">{code}</span>
+              <span className="text-xs font-bold text-ny-text">{code}</span>
               <input
                 type="number"
                 inputMode="decimal"
@@ -1112,7 +1123,7 @@ export default function SavingsPage() {
                 onChange={(e) =>
                   setFxDrafts((prev) => ({ ...prev, [code]: e.target.value }))
                 }
-                className="min-h-9 w-36 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:w-44 sm:text-xs"
+                className="min-h-10 w-36 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-base tabular-nums text-ny-text outline-none focus:border-ny-guava sm:w-44 sm:text-xs"
               />
             </div>
           ))}
@@ -1120,13 +1131,13 @@ export default function SavingsPage() {
             <button
               type="button"
               onClick={() => setFxModalOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save Rates
             </MotionButton>
@@ -1137,12 +1148,12 @@ export default function SavingsPage() {
       {/* Add Goal Modal */}
       <AnimatedModal open={goalModalOpen} onClose={() => setGoalModalOpen(false)}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">New Savings Goal</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">New Savings Goal</h2>
           <button
             type="button"
             aria-label="Close add goal modal"
             onClick={() => setGoalModalOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -1155,7 +1166,7 @@ export default function SavingsPage() {
               placeholder="e.g., Emergency Fund, Japan Trip"
               value={goalName}
               onChange={(e) => setGoalName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
@@ -1206,13 +1217,13 @@ export default function SavingsPage() {
             <button
               type="button"
               onClick={() => setGoalModalOpen(false)}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               Save Goal
             </MotionButton>
@@ -1229,12 +1240,14 @@ export default function SavingsPage() {
         {contribGoal && (
           <>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="truncate text-base font-semibold">Contribute to {contribGoal.name}</h2>
+              <h2 className="truncate font-display text-base font-semibold text-ny-text">
+                Contribute to {contribGoal.name}
+              </h2>
               <button
                 type="button"
                 aria-label="Close contribute modal"
                 onClick={() => setContribGoal(null)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1263,13 +1276,14 @@ export default function SavingsPage() {
                 <button
                   type="button"
                   onClick={() => setContribGoal(null)}
-                  className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
                 >
                   Cancel
                 </button>
                 <MotionButton
                   type="submit"
-                  className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                  onClick={(e) => burst(e)}
+                  className="ny-press min-h-10 rounded-full bg-ny-mint px-5 py-2 text-xs font-bold text-ny-ink"
                 >
                   Add Contribution
                 </MotionButton>
@@ -1282,14 +1296,14 @@ export default function SavingsPage() {
       {/* Add / Edit Account Modal */}
       <AnimatedModal open={accModalOpen} onClose={closeAccountModal}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
+          <h2 className="font-display text-lg font-semibold text-ny-text">
             {editingAccountId !== null ? 'Edit Account' : 'Add Account'}
           </h2>
           <button
             type="button"
             aria-label={editingAccountId !== null ? 'Close edit account modal' : 'Close add account modal'}
             onClick={closeAccountModal}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
@@ -1302,7 +1316,7 @@ export default function SavingsPage() {
               placeholder="e.g., Main Checking, Wise EUR"
               value={accName}
               onChange={(e) => setAccName(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
@@ -1383,20 +1397,20 @@ export default function SavingsPage() {
               placeholder="e.g., Chase, BCA"
               value={accInst}
               onChange={(e) => setAccInst(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
+              className="min-h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
             />
           </FormField>
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={closeAccountModal}
-              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
             </button>
             <MotionButton
               type="submit"
-              className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
               {editingAccountId !== null ? 'Update Account' : 'Save Account'}
             </MotionButton>
