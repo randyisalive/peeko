@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -17,16 +17,24 @@ import {
 } from 'lucide-react';
 import {
   CashFlowTrendChart,
-  CategorySpendDonut,
+  CategorySpendBar,
   NetWorthTrendChart,
 } from '@/components/DashboardCharts';
 import { useFinance } from '@/components/FinanceContext';
+import { MotionButton } from '@/components/MotionPrimitives';
+import { EyeLogo, HeroEye } from '@/components/ny/EyeLogo';
+import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import { useTween } from '@/components/ny/useTween';
 import {
-  AnimatedProgressBar,
-  MotionButton,
-  StaggerContainer,
-  StaggerItem,
-} from '@/components/MotionPrimitives';
+  NyBanner,
+  NyButton,
+  NyCard,
+  NyCheckCircle,
+  NyEmptyState,
+  NyPageHeader,
+  NyPill,
+  NyStatCard,
+} from '@/components/ny/ui';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
 interface DashboardData {
@@ -131,6 +139,8 @@ interface DashboardData {
 
 export default function DashboardPage() {
   const { month, format, bumpDataVersion, openQuickAdd, openOnboarding } = useFinance();
+  const burst = useGlobalBurst();
+  const [paidIds, setPaidIds] = useState<Record<number, boolean>>({});
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.dashboard(month),
@@ -139,31 +149,38 @@ export default function DashboardPage() {
     placeholderData: keepPreviousData,
   });
 
-  async function handleLogOverdue(id: number) {
-    await fetch(`/api/recurring/${id}/log`, { method: 'POST' });
-    bumpDataVersion();
+  const sts = data?.safeToSpend;
+  const tweenDaily = useTween(sts?.remainingDaily ?? 0);
+  const tweenWeekly = useTween(sts?.remainingWeekly ?? 0);
+  const tweenMonthly = useTween(sts?.remainingMonthly ?? 0);
+  const tweenIncome = useTween(data?.cashFlow.monthlyIncome ?? 0);
+  const tweenExpenses = useTween(data?.cashFlow.monthlyExpenses ?? 0);
+  const tweenNet = useTween(data?.cashFlow.netSavings ?? 0);
+  const tweenWealth = useTween(data?.netWorth.netWorth ?? 0);
+
+  async function handleLogOverdue(id: number, e?: React.MouseEvent<HTMLElement>) {
+    if (e) burst(e);
+    setPaidIds((prev) => ({ ...prev, [id]: true }));
+    try {
+      await fetch(`/api/recurring/${id}/log`, { method: 'POST' });
+      bumpDataVersion();
+    } catch {
+      setPaidIds((prev) => ({ ...prev, [id]: false }));
+    }
   }
 
   if (isLoading && !data) {
     return (
       <div className="space-y-4">
-        <div className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-44 animate-pulse rounded-[22px] bg-ny-track" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+            <div key={i} className="h-28 animate-pulse rounded-[22px] bg-ny-track" />
           ))}
         </div>
       </div>
     );
   }
-
-  const sts = data?.safeToSpend;
-  const stsBadgeColor =
-    sts?.status === 'overspent'
-      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-      : sts?.status === 'tight'
-        ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
 
   const latestParsed = (() => {
     if (!data?.latestReport?.responseJson) return null;
@@ -174,169 +191,92 @@ export default function DashboardPage() {
     }
   })();
 
+  const overdueBills = data?.overdueRecurring ?? [];
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Monthly Overview</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            See what came in, what went out, and what is left for everyday spending in {month}.
-          </p>
-        </div>
-      </div>
+      <NyPageHeader
+        title="Monthly Overview"
+        subtitle={`See what came in, what went out, and what is left for everyday spending in ${month}.`}
+      />
 
       {/* Empty State Onboarding Banner */}
       {data && !data.hasData && (
-        <div className="rounded-2xl border border-dashed border-sky-300 bg-sky-50/70 p-6 dark:border-sky-800 dark:bg-sky-950/30">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Nothing tracked yet
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Set up your starter accounts with the 1-minute wizard or add your first transaction below.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <MotionButton
-                type="button"
-                onClick={openOnboarding}
-                className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
-              >
-                <Sparkles className="mr-1.5 inline h-4 w-4" />
+        <NyEmptyState
+          icon={<EyeLogo size={52} variant="mark" />}
+          title="Nothing tracked yet"
+          description="Set up your starter accounts with the 1-minute wizard or add your first transaction below."
+          action={
+            <>
+              <NyButton variant="primary" onClick={openOnboarding} burstOnClick>
+                <Sparkles className="h-4 w-4" />
                 1-Minute Setup
-              </MotionButton>
-              <MotionButton
-                type="button"
-                onClick={openQuickAdd}
-                className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
+              </NyButton>
+              <NyButton variant="outline" onClick={openQuickAdd}>
                 Add First Transaction
-              </MotionButton>
-            </div>
-          </div>
-        </div>
+              </NyButton>
+            </>
+          }
+        />
       )}
 
       {/* Overdue Recurring Bills Alert */}
       <AnimatePresence>
-        {data && data.overdueRecurring && data.overdueRecurring.length > 0 && (
+        {overdueBills.length > 0 && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.22 }}
-            className="overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900 dark:bg-amber-950/30"
+            className="overflow-hidden"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>
-                  {data.overdueRecurring.length} upcoming bill(s) ready to mark as paid:
-                </span>
+            <NyBanner tone="pink">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-ny-pink-text">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {overdueBills.length} upcoming bill(s) ready to mark as paid:
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {overdueBills.map((item) => (
+                    <MotionButton
+                      key={item.id}
+                      type="button"
+                      onClick={(e) => void handleLogOverdue(item.id, e)}
+                      className="inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-full border border-ny-blush bg-ny-card px-3.5 py-1.5 text-left text-xs font-bold text-ny-text transition-colors hover:border-ny-guava"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
+                      <span>
+                        Mark {item.name} paid ({format(item.amount)}) · due {item.nextDueDate}
+                      </span>
+                    </MotionButton>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {data.overdueRecurring.map((item) => (
-                  <MotionButton
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleLogOverdue(item.id)}
-                    className="inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-xl bg-white px-3 py-1.5 text-left text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-slate-800"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    <span>
-                      Mark {item.name} paid ({format(item.amount)}) · due {item.nextDueDate}
-                    </span>
-                  </MotionButton>
-                ))}
-              </div>
-            </div>
+            </NyBanner>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Top 4 KPI Cards */}
-      {data && (
-        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Monthly Income</span>
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-emerald-500" />
-            </div>
-            <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
-              {format(data.cashFlow.monthlyIncome)}
-            </div>
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Expected monthly income: {format(data.cashFlow.effectiveMonthlyIncome)}
-            </div>
-          </StaggerItem>
-
-          <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Total Spent</span>
-              <ArrowDownRight className="h-4 w-4 shrink-0 text-rose-500" />
-            </div>
-            <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
-              {format(data.cashFlow.monthlyExpenses)}
-            </div>
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Includes {format(data.cashFlow.monthlyLoanPaymentsActual)} in loan payments
-            </div>
-          </StaggerItem>
-
-          <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Money Left Over</span>
-              <TrendingUp className="h-4 w-4 shrink-0 text-sky-500" />
-            </div>
-            <div
-              className={`mt-2 break-words text-xl font-bold sm:text-2xl ${
-                data.cashFlow.netSavings >= 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              }`}
-            >
-              {format(data.cashFlow.netSavings, { signed: true })}
-            </div>
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Saved: <span className="font-semibold">{data.cashFlow.savingsRate}%</span> of income
-            </div>
-          </StaggerItem>
-
-          <StaggerItem className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Total Wealth</span>
-              <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-500" />
-            </div>
-            <div className="mt-2 break-words text-xl font-bold sm:text-2xl">
-              {format(data.netWorth.netWorth)}
-            </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              What you own minus what you owe
-            </div>
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Debt load: <span className="font-semibold">{data.dti.ratioPct}%</span> · Emergency backup:{' '}
-              <span className="font-semibold">{data.emergencyFund.monthsCovered} mo</span>
-              {data.creditUtilization && data.creditUtilization.totalLimit > 0 && (
-                <> · Card used: <span className="font-semibold">{data.creditUtilization.overallPct}%</span></>
-              )}
-              {data.portfolioSummary && data.portfolioSummary.totalMarketValue > 0 && (
-                <> · Investments: <span className="font-semibold">{format(data.portfolioSummary.totalMarketValue)}</span></>
-              )}
-            </div>
-          </StaggerItem>
-        </StaggerContainer>
-      )}
-
-      {/* Safe-to-Spend Hero Card */}
+      {/* Safe-to-Spend Ink Hero Card + Bills Due Soon */}
       {sts && (
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
+        <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+          <section className="ny-rise min-w-0 rounded-[22px] bg-ny-ink p-5 text-ny-milk shadow-(--ny-shadow-card) sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">Safe to Spend</h2>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${stsBadgeColor}`}>
+                <span className="font-display text-sm font-semibold text-ny-milk/85">
+                  Safe to Spend
+                </span>
+                <span
+                  className={`rounded-full px-3 py-0.5 text-xs font-bold ${
+                    sts.status === 'overspent'
+                      ? 'bg-ny-guava text-ny-ink'
+                      : sts.status === 'tight'
+                        ? 'bg-ny-pink-soft text-ny-pink-text'
+                        : 'bg-ny-mint text-ny-ink'
+                  }`}
+                >
                   {sts.status === 'overspent'
                     ? 'Over Budget'
                     : sts.status === 'tight'
@@ -344,198 +284,327 @@ export default function DashboardPage() {
                       : 'On Track'}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Income minus bills, loan payments, savings goals, and spending so far ({sts.daysRemainingInMonth} days left this month)
-              </p>
-            </div>
-            <Link
-              href="/ai-advisor"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Get AI Money Tips
-            </Link>
-          </div>
-
-          <div className="mt-5 grid gap-3 sm:gap-4 md:grid-cols-3">
-            <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/70 sm:p-4">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Remaining This Month
-              </div>
-              <div
-                className={`mt-1 break-words text-xl font-bold sm:text-2xl ${
-                  sts.remainingMonthly < 0 ? 'text-rose-600 dark:text-rose-400' : ''
-                }`}
+              <Link
+                href="/ai-advisor"
+                className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-guava hover:text-ny-ink"
               >
-                {format(sts.remainingMonthly)}
-              </div>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                of {format(sts.monthlyDiscretionaryBudget)} free-to-spend budget
+                <Sparkles className="h-3.5 w-3.5" />
+                Get AI Money Tips
+              </Link>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-center">
+              <HeroEye size={132} variant="ink" follow className="shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold tracking-wide text-ny-sidebar-text uppercase">
+                  Safe to spend today
+                </div>
+                <div
+                  className={`mt-1 break-words font-display text-3xl font-semibold tabular-nums sm:text-4xl ${
+                    sts.remainingDaily < 0 ? 'text-ny-blush' : 'text-ny-milk'
+                  }`}
+                >
+                  {format(Math.round(tweenDaily))}
+                </div>
+                <p className="mt-1 text-xs text-ny-sidebar-text">
+                  Per week: <strong className="text-ny-milk">{format(Math.round(tweenWeekly))}</strong> ·
+                  This month:{' '}
+                  <strong className="text-ny-milk">{format(Math.round(tweenMonthly))}</strong> of{' '}
+                  {format(sts.monthlyDiscretionaryBudget)} ({sts.daysRemainingInMonth}d left)
+                </p>
+
+                <div className="mt-4">
+                  <div className="mb-1.5 flex justify-between text-xs text-ny-sidebar-text">
+                    <span>Extra Spending Used: {format(sts.spentSoFar)}</span>
+                    <span className="font-bold text-ny-milk">{sts.usedPct}% used</span>
+                  </div>
+                  <div className="ny-bar h-2.5 w-full overflow-hidden rounded-[9px] bg-ny-sidebar-hover">
+                    <i
+                      className="bg-ny-guava"
+                      style={{ width: `${Math.min(100, Math.max(0, sts.usedPct))}%` }}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/70 sm:p-4">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Safe Per Week
-              </div>
-              <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                {format(sts.remainingWeekly)}
-              </div>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Spread across the rest of the month
-              </div>
-            </div>
-
-            <div className="min-w-0 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/70 sm:p-4">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Safe Per Day
-              </div>
-              <div className="mt-1 break-words text-xl font-bold sm:text-2xl">
-                {format(sts.remainingDaily)}
-              </div>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Per day for the next {sts.daysRemainingInMonth} days
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <div className="mb-1.5 flex justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Extra Spending Used: {format(sts.spentSoFar)}</span>
-              <span>{sts.usedPct}% used</span>
-            </div>
-            <AnimatedProgressBar
-              pct={sts.usedPct}
-              heightClass="h-2.5"
-              colorClass={
-                sts.status === 'overspent'
-                  ? 'bg-rose-500'
-                  : sts.status === 'tight'
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
-              }
-            />
-
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
-              <div className="min-w-0 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <div className="text-slate-500 dark:text-slate-400">Income</div>
-                <div className="truncate font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+                <div className="text-ny-sidebar-text">Income</div>
+                <div className="truncate font-bold text-ny-mint">
                   +{format(sts.monthlyIncome)}
                 </div>
               </div>
-              <div className="min-w-0 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <div className="text-slate-500 dark:text-slate-400">Regular Bills</div>
-                <div className="truncate font-semibold">−{format(sts.fixedBills)}</div>
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+                <div className="text-ny-sidebar-text">Regular Bills</div>
+                <div className="truncate font-bold text-ny-milk">−{format(sts.fixedBills)}</div>
               </div>
-              <div className="min-w-0 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <div className="text-slate-500 dark:text-slate-400">Loan Payments</div>
-                <div className="truncate font-semibold">−{format(sts.minimumLoanPayments)}</div>
-              </div>
-              <div className="min-w-0 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <div className="text-slate-500 dark:text-slate-400">Savings Goals</div>
-                <div className="truncate font-semibold">−{format(sts.savingsTargets)}</div>
-              </div>
-              <div className="col-span-2 min-w-0 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800 sm:col-span-1">
-                <div className="text-slate-500 dark:text-slate-400">Extra Spending</div>
-                <div className="truncate font-semibold text-rose-600 dark:text-rose-400">
-                  −{format(sts.spentSoFar)}
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+                <div className="text-ny-sidebar-text">Loan Payments</div>
+                <div className="truncate font-bold text-ny-milk">
+                  −{format(sts.minimumLoanPayments)}
                 </div>
               </div>
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+                <div className="text-ny-sidebar-text">Savings Goals</div>
+                <div className="truncate font-bold text-ny-milk">−{format(sts.savingsTargets)}</div>
+              </div>
+              <div className="col-span-2 min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 sm:col-span-1">
+                <div className="text-ny-sidebar-text">Extra Spending</div>
+                <div className="truncate font-bold text-ny-blush">−{format(sts.spentSoFar)}</div>
+              </div>
             </div>
-          </div>
+          </section>
+
+          <NyCard className="flex flex-col justify-between">
+            <div>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold text-ny-text">Bills due soon</h2>
+                <Link
+                  href="/transactions"
+                  className="text-xs font-bold text-ny-pink-text hover:underline"
+                >
+                  Manage →
+                </Link>
+              </div>
+
+              {overdueBills.length === 0 && (data?.upcomingItems?.length ?? 0) === 0 ? (
+                <p className="rounded-[16px] bg-ny-bg/60 p-4 text-xs text-ny-muted">
+                  All caught up — no overdue or upcoming bills due in the next 30 days.
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {overdueBills.map((item) => {
+                    const checked = Boolean(paidIds[item.id]);
+                    return (
+                      <li
+                        key={`due-now-${item.id}`}
+                        className="flex items-center justify-between gap-2 rounded-[16px] border border-ny-line bg-ny-bg/60 px-2.5 py-2"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <NyCheckCircle
+                            checked={checked}
+                            onClick={(e) => void handleLogOverdue(item.id, e)}
+                            ariaLabel={`Mark ${item.name} as paid`}
+                            disabled={checked}
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-ny-text">
+                              {item.name}
+                            </div>
+                            <div className="text-[11px] text-ny-pink-text">
+                              Due {item.nextDueDate}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-ny-text">
+                          {format(item.amount)}
+                        </span>
+                      </li>
+                    );
+                  })}
+
+                  {(data?.upcomingItems ?? []).slice(0, Math.max(0, 4 - overdueBills.length)).map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-bold text-ny-text">{item.name}</div>
+                        <div className="text-[11px] text-ny-muted">
+                          {item.dueDate} · {item.kind === 'loan' ? 'Loan Payment' : 'Regular Bill'}
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-ny-text">
+                        {format(item.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-ny-line pt-3 text-xs text-ny-muted">
+              <span>Free-to-spend left:</span>
+              <NyPill tone={sts.remainingMonthly >= 0 ? 'mint' : 'pink'}>
+                {format(sts.remainingMonthly)}
+              </NyPill>
+            </div>
+          </NyCard>
+        </div>
+      )}
+
+      {/* Top 4 KPI Cards */}
+      {data && (
+        <div className="ny-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <NyStatCard
+            label="Monthly Income"
+            value={format(Math.round(tweenIncome))}
+            tone="mint"
+            icon={<ArrowUpRight className="h-4 w-4 text-ny-mint-text" />}
+            sub={`Expected monthly income: ${format(data.cashFlow.effectiveMonthlyIncome)}`}
+          />
+
+          <NyStatCard
+            label="Total Spent"
+            value={format(Math.round(tweenExpenses))}
+            tone="default"
+            icon={<ArrowDownRight className="h-4 w-4 text-ny-pink-text" />}
+            sub={`Includes ${format(data.cashFlow.monthlyLoanPaymentsActual)} in loan payments`}
+          />
+
+          <NyStatCard
+            label="Money Left Over"
+            value={format(Math.round(tweenNet), { signed: true })}
+            tone={data.cashFlow.netSavings >= 0 ? 'mint' : 'pink'}
+            icon={<TrendingUp className="h-4 w-4 text-ny-guava" />}
+            sub={
+              <span>
+                Saved: <strong className="text-ny-text">{data.cashFlow.savingsRate}%</strong> of income
+              </span>
+            }
+          />
+
+          <NyStatCard
+            label="Total Wealth"
+            value={format(Math.round(tweenWealth))}
+            icon={<ShieldCheck className="h-4 w-4 text-ny-mint-text" />}
+            sub={
+              <div className="space-y-0.5">
+                <div>What you own minus what you owe</div>
+                <div>
+                  Debt load: <strong className="text-ny-text">{data.dti.ratioPct}%</strong> ·
+                  Emergency backup:{' '}
+                  <strong className="text-ny-text">{data.emergencyFund.monthsCovered} mo</strong>
+                  {data.creditUtilization && data.creditUtilization.totalLimit > 0 && (
+                    <>
+                      {' '}
+                      · Card used:{' '}
+                      <strong className="text-ny-text">{data.creditUtilization.overallPct}%</strong>
+                    </>
+                  )}
+                  {data.portfolioSummary && data.portfolioSummary.totalMarketValue > 0 && (
+                    <>
+                      {' '}
+                      · Investments:{' '}
+                      <strong className="text-ny-text">
+                        {format(data.portfolioSummary.totalMarketValue)}
+                      </strong>
+                    </>
+                  )}
+                </div>
+              </div>
+            }
+          />
         </div>
       )}
 
       {/* Charts Row */}
       {data && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <h3 className="mb-3 text-base font-semibold">Spending by Category</h3>
-            <CategorySpendDonut data={data.categoryBreakdown} />
-          </div>
+          <NyCard>
+            <h3 className="mb-3 font-display text-base font-semibold text-ny-text">
+              Spending by Category
+            </h3>
+            <CategorySpendBar data={data.categoryBreakdown} />
+          </NyCard>
 
-          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <h3 className="mb-3 text-base font-semibold">6-Month Income vs. Expenses</h3>
+          <NyCard>
+            <h3 className="mb-3 font-display text-base font-semibold text-ny-text">
+              6-Month Income vs. Expenses
+            </h3>
             <CashFlowTrendChart data={data.monthlyTrend} />
-          </div>
+          </NyCard>
         </div>
       )}
 
       {/* Bottom Grid */}
       {data && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-5 lg:col-span-2">
+          <NyCard className="lg:col-span-2">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold">Total Wealth Over Time</h3>
-              <Link href="/savings" className="text-xs font-medium text-sky-600 hover:underline dark:text-sky-400">
+              <h3 className="font-display text-base font-semibold text-ny-text">
+                Total Wealth Over Time
+              </h3>
+              <Link
+                href="/savings"
+                className="text-xs font-bold text-ny-pink-text hover:underline"
+              >
                 Manage Accounts →
               </Link>
             </div>
             <NetWorthTrendChart data={data.netWorthHistory} />
-          </div>
+          </NyCard>
 
           <div className="min-w-0 space-y-6">
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <CalendarClock className="h-4 w-4 shrink-0 text-sky-500" />
-                  <h3 className="truncate text-base font-semibold">Upcoming Due Dates</h3>
+                  <CalendarClock className="h-4 w-4 shrink-0 text-ny-guava" />
+                  <h3 className="truncate font-display text-base font-semibold text-ny-text">
+                    Upcoming Due Dates
+                  </h3>
                 </div>
-                <Link href="/transactions" className="shrink-0 text-xs font-medium text-sky-600 hover:underline dark:text-sky-400">
+                <Link
+                  href="/transactions"
+                  className="shrink-0 text-xs font-bold text-ny-pink-text hover:underline"
+                >
                   View all
                 </Link>
               </div>
               {data.upcomingItems.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ny-muted">
                   No upcoming bills or loan due dates in the next 30 days.
                 </p>
               ) : (
                 <ul className="space-y-2.5">
                   {data.upcomingItems.map((item) => (
                     <li
-                      key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/70"
+                      key={`upcoming-${item.id}`}
+                      className="flex items-center justify-between gap-3 rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate font-medium text-slate-900 dark:text-white">
-                          {item.name}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="truncate font-bold text-ny-text">{item.name}</div>
+                        <div className="text-[11px] text-ny-muted">
                           {item.dueDate} · {item.kind === 'loan' ? 'Loan Payment' : 'Regular Bill'}
                         </div>
                       </div>
-                      <div className="shrink-0 font-semibold">{format(item.amount)}</div>
+                      <div className="shrink-0 font-bold text-ny-text">{format(item.amount)}</div>
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
+            </NyCard>
 
-            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <NyCard>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Bot className="h-4 w-4 shrink-0 text-sky-500" />
-                  <h3 className="truncate text-base font-semibold">Latest AI Checkup</h3>
+                  <Bot className="h-4 w-4 shrink-0 text-ny-guava" />
+                  <h3 className="truncate font-display text-base font-semibold text-ny-text">
+                    Latest AI Checkup
+                  </h3>
                 </div>
-                <Link href="/ai-advisor" className="shrink-0 text-xs font-medium text-sky-600 hover:underline dark:text-sky-400">
+                <Link
+                  href="/ai-advisor"
+                  className="shrink-0 text-xs font-bold text-ny-pink-text hover:underline"
+                >
                   Open AI Coach →
                 </Link>
               </div>
               {data.latestReport ? (
                 <div className="space-y-2">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-[11px] font-semibold text-ny-muted">
                     {data.latestReport.month} · Model: {data.latestReport.model || 'AI'}
                   </div>
-                  <p className="line-clamp-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="line-clamp-4 text-xs leading-relaxed text-ny-muted">
                     {latestParsed?.executiveSummary || data.latestReport.rawMarkdown}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ny-muted">
                   No AI checkup yet. Open AI Money Coach to get simple tips on your spending, debt, and savings.
                 </p>
               )}
-            </div>
+            </NyCard>
           </div>
         </div>
       )}

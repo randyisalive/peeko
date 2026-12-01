@@ -9,7 +9,7 @@ test.describe('Authentication, Multi-Tenant Isolation & Sign Out', () => {
 
     await page.goto('/');
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { name: 'Sign in to FinSight' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to NabungYuk' })).toBeVisible();
     await expect(page.locator('aside')).toHaveCount(0);
     await expect(page.locator('header')).toHaveCount(0);
 

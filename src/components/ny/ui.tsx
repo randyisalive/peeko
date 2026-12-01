@@ -340,20 +340,21 @@ export function NyCheckCircle({
       aria-label={ariaLabel}
       aria-pressed={checked}
       disabled={disabled}
-      data-done={checked ? 'true' : 'false'}
       onClick={onClick}
-      className="ny-check ny-press shrink-0 cursor-pointer disabled:opacity-50"
+      className="ny-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:opacity-50"
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M3 8.5l3.2 3.2L13 4.8"
-          fill="none"
-          stroke="var(--ny-ink)"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <span className="ny-check" data-done={checked ? 'true' : 'false'}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M3 8.5l3.2 3.2L13 4.8"
+            fill="none"
+            stroke="var(--ny-ink)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
     </button>
   );
 }

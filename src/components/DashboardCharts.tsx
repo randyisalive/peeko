@@ -1,16 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Area,
   AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,6 +15,15 @@ import {
 } from 'recharts';
 import { fromMinor } from '@/lib/finance/currency';
 import { useFinance } from './FinanceContext';
+
+const NY_SEGMENT_COLORS = [
+  'var(--ny-guava)',
+  'var(--ny-mint)',
+  'var(--ny-lilac)',
+  'var(--ny-blush)',
+  'var(--ny-text)',
+  'var(--ny-muted)',
+];
 
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
@@ -28,57 +34,102 @@ function formatCompactAxis(val: number): string {
   return `${val}`;
 }
 
-export function CategorySpendDonut({
+export function CategorySpendBar({
   data,
 }: {
-  data: Array<{ name: string; spent: number; color: string }>;
+  data: Array<{
+    categoryId?: number | null;
+    name: string;
+    spent: number;
+    budget?: number;
+    pctUsed?: number;
+    color?: string;
+  }>;
 }) {
   const { format } = useFinance();
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const nonZero = data.filter((d) => d.spent > 0);
+  const total = nonZero.reduce((sum, item) => sum + item.spent, 0);
 
-  if (nonZero.length === 0) {
+  if (nonZero.length === 0 || total <= 0) {
     return (
-      <div className="flex h-72 items-center justify-center text-sm text-slate-500 dark:text-slate-400">
+      <div className="flex h-44 items-center justify-center text-sm text-ny-muted">
         No spending recorded for this month yet.
       </div>
     );
   }
 
   return (
-    <div className="h-80 w-full min-w-0 sm:h-72">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={nonZero}
-            dataKey="spent"
-            nameKey="name"
-            cx="50%"
-            cy="46%"
-            innerRadius="46%"
-            outerRadius="74%"
-            paddingAngle={2}
-          >
-            {nonZero.map((entry, idx) => (
-              <Cell key={idx} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip
-            formatter={(val) => format(Number(val) || 0)}
-            contentStyle={{
-              borderRadius: '12px',
-              border: '1px solid rgba(148,163,184,0.25)',
-              backgroundColor: 'rgba(15, 23, 42, 0.92)',
-              color: '#f8fafc',
-              fontSize: '12px',
-            }}
-            itemStyle={{ color: '#f8fafc' }}
-            labelStyle={{ color: '#cbd5e1' }}
-          />
-          <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} iconSize={8} />
-        </PieChart>
-      </ResponsiveContainer>
+    <div className="space-y-4">
+      <div
+        role="img"
+        aria-label="Spending by category breakdown"
+        className="flex h-5 w-full items-center gap-1 rounded-[12px]"
+      >
+        {nonZero.map((entry, idx) => {
+          const sharePct = Math.max(2, (entry.spent / total) * 100);
+          const color = NY_SEGMENT_COLORS[idx % NY_SEGMENT_COLORS.length];
+          const isActive = hoveredIdx === idx;
+          return (
+            <button
+              key={`${entry.name}-${idx}`}
+              type="button"
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx(null)}
+              aria-label={`${entry.name}: ${format(entry.spent)} (${Math.round((entry.spent / total) * 100)}%)`}
+              style={{ width: `${sharePct}%`, backgroundColor: color }}
+              className={`ny-seg h-5 min-w-[6px] cursor-pointer rounded-[8px] border-0 p-0 ${
+                isActive ? 'scale-y-150 opacity-100' : hoveredIdx !== null ? 'opacity-70' : 'opacity-100'
+              }`}
+              title={`${entry.name}: ${format(entry.spent)}`}
+            />
+          );
+        })}
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {nonZero.map((entry, idx) => {
+          const color = NY_SEGMENT_COLORS[idx % NY_SEGMENT_COLORS.length];
+          const sharePct = Math.round((entry.spent / total) * 100);
+          const isActive = hoveredIdx === idx;
+          return (
+            <div
+              key={`${entry.name}-legend-${idx}`}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              className={`flex items-center justify-between gap-2 rounded-[14px] border px-3 py-2 text-xs transition-colors ${
+                isActive
+                  ? 'border-ny-guava bg-ny-pink-soft/50'
+                  : 'border-ny-line bg-ny-bg/60'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="truncate font-semibold text-ny-text">{entry.name}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                <span className="text-[11px] font-bold text-ny-muted">{sharePct}%</span>
+                <span className="font-bold text-ny-text">{format(entry.spent)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
+}
+
+export function CategorySpendDonut({
+  data,
+}: {
+  data: Array<{ name: string; spent: number; color: string }>;
+}) {
+  return <CategorySpendBar data={data} />;
 }
 
 export function CashFlowTrendChart({
@@ -99,24 +150,24 @@ export function CashFlowTrendChart({
     <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-          <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
-          <YAxis width={46} tick={{ fontSize: 11 }} tickFormatter={formatCompactAxis} stroke="#94a3b8" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+          <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+          <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
           <Tooltip
             formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
             contentStyle={{
-              borderRadius: '12px',
-              border: '1px solid rgba(148,163,184,0.25)',
-              backgroundColor: 'rgba(15, 23, 42, 0.92)',
-              color: '#f8fafc',
+              borderRadius: '14px',
+              border: '1px solid var(--ny-line)',
+              backgroundColor: 'var(--ny-card)',
+              color: 'var(--ny-text)',
               fontSize: '12px',
             }}
-            itemStyle={{ color: '#f8fafc' }}
-            labelStyle={{ color: '#cbd5e1' }}
+            itemStyle={{ color: 'var(--ny-text)' }}
+            labelStyle={{ color: 'var(--ny-muted)' }}
           />
           <Legend wrapperStyle={{ fontSize: '12px' }} />
-          <Bar dataKey="Income" fill="#10b981" radius={[6, 6, 0, 0]} />
-          <Bar dataKey="Expenses" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
+          <Bar dataKey="Expenses" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -140,34 +191,29 @@ export function NetWorthTrendChart({
     <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
-          <defs>
-            <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-          <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={16} stroke="#94a3b8" />
-          <YAxis width={46} tick={{ fontSize: 11 }} tickFormatter={formatCompactAxis} stroke="#94a3b8" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
+          <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+          <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
           <Tooltip
             formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
             contentStyle={{
-              borderRadius: '12px',
-              border: '1px solid rgba(148,163,184,0.25)',
-              backgroundColor: 'rgba(15, 23, 42, 0.92)',
-              color: '#f8fafc',
+              borderRadius: '14px',
+              border: '1px solid var(--ny-line)',
+              backgroundColor: 'var(--ny-card)',
+              color: 'var(--ny-text)',
               fontSize: '12px',
             }}
-            itemStyle={{ color: '#f8fafc' }}
-            labelStyle={{ color: '#cbd5e1' }}
+            itemStyle={{ color: 'var(--ny-text)' }}
+            labelStyle={{ color: 'var(--ny-muted)' }}
           />
           <Area
             type="monotone"
             dataKey="NetWorth"
             name="Total Wealth"
-            stroke="#0ea5e9"
+            stroke="var(--ny-guava)"
             strokeWidth={2.5}
-            fill="url(#nwGrad)"
+            fill="var(--ny-guava)"
+            fillOpacity={0.14}
           />
         </AreaChart>
       </ResponsiveContainer>
