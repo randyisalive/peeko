@@ -28,10 +28,10 @@ const NY_SEGMENT_COLORS = [
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}B`;
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(0)}k`;
-  return `${val}`;
+  return `${Math.round(val)}`;
 }
 
 export function CategorySpendBar({
@@ -64,7 +64,7 @@ export function CategorySpendBar({
       <div
         role="img"
         aria-label="Spending by category breakdown"
-        className="flex h-5 w-full items-center gap-1 rounded-[12px]"
+        className="flex w-full items-center gap-1 py-1"
       >
         {nonZero.map((entry, idx) => {
           const sharePct = Math.max(2, (entry.spent / total) * 100);
@@ -79,12 +79,20 @@ export function CategorySpendBar({
               onFocus={() => setHoveredIdx(idx)}
               onBlur={() => setHoveredIdx(null)}
               aria-label={`${entry.name}: ${format(entry.spent)} (${Math.round((entry.spent / total) * 100)}%)`}
-              style={{ width: `${sharePct}%`, backgroundColor: color }}
-              className={`ny-seg h-5 min-w-[6px] cursor-pointer rounded-[8px] border-0 p-0 ${
-                isActive ? 'scale-y-150 opacity-100' : hoveredIdx !== null ? 'opacity-70' : 'opacity-100'
-              }`}
+              style={{ width: `${sharePct}%` }}
+              className="relative flex h-7 min-w-[8px] cursor-pointer items-center rounded-[10px] border-0 bg-transparent p-0"
               title={`${entry.name}: ${format(entry.spent)}`}
-            />
+            >
+              <span
+                style={{
+                  backgroundColor: color,
+                  transform: isActive ? 'scaleY(1.3)' : 'scaleY(1)',
+                }}
+                className={`block h-4 w-full origin-center rounded-[6px] transition-[transform,opacity] duration-200 ${
+                  isActive ? 'opacity-100' : hoveredIdx !== null ? 'opacity-55' : 'opacity-100'
+                }`}
+              />
+            </button>
           );
         })}
       </div>
@@ -187,13 +195,28 @@ export function NetWorthTrendChart({
     Liabilities: fromMinor(d.totalLiabilities),
   }));
 
+  const netValues = chartData.map((d) => d.NetWorth);
+  const minVal = netValues.length > 0 ? Math.min(...netValues) : 0;
+  const maxVal = netValues.length > 0 ? Math.max(...netValues) : 0;
+  const spread = maxVal - minVal;
+  const pad = spread > 0 ? Math.ceil(spread * 0.15) : Math.max(Math.abs(minVal) * 0.15, 100);
+  const yLower = minVal >= 0 ? Math.max(0, minVal - pad) : minVal - pad;
+  const yUpper = minVal === 0 && maxVal === 0 ? 100 : maxVal + pad;
+  const yDomain: [number, number] = [yLower, yUpper];
+
   return (
     <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
-          <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
+          <YAxis
+            width={54}
+            domain={yDomain}
+            tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
+            tickFormatter={formatCompactAxis}
+            stroke="var(--ny-muted)"
+          />
           <Tooltip
             formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
             contentStyle={{
@@ -210,6 +233,7 @@ export function NetWorthTrendChart({
             type="monotone"
             dataKey="NetWorth"
             name="Total Wealth"
+            baseValue="dataMin"
             stroke="var(--ny-guava)"
             strokeWidth={2.5}
             fill="var(--ny-guava)"

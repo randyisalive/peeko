@@ -182,7 +182,7 @@ export function NyTabs<T extends string>({
             className={`ny-press min-h-10 cursor-pointer whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold sm:text-sm ${
               active
                 ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
-                : 'border-ny-line bg-ny-card text-ny-muted hover:text-ny-text'
+                : 'border-ny-line bg-ny-card text-ny-muted hover:border-ny-field hover:bg-ny-bg hover:text-ny-text dark:hover:border-ny-lilac/60 dark:hover:bg-ny-sidebar-hover'
             }`}
           >
             {tab.label}

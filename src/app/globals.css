@@ -31,6 +31,8 @@
   --ny-shadow-card: 0 18px 50px rgba(31, 27, 58, 0.08);
   --ny-shadow-lift: 0 16px 32px rgba(31, 27, 58, 0.12);
   --ny-shadow-press: 0 8px 18px rgba(255, 92, 122, 0.3);
+  --ny-shadow-press-neutral: 0 6px 14px rgba(31, 27, 58, 0.1);
+  --ny-shadow-press-mint: 0 8px 18px rgba(111, 227, 193, 0.28);
   --ny-spring: cubic-bezier(0.34, 1.8, 0.5, 1);
   --ny-out: cubic-bezier(0.2, 0.9, 0.3, 1.15);
 
@@ -65,6 +67,9 @@
   --ny-mint-text: #6FE3C1;
   --ny-shadow-card: 0 18px 50px rgba(7, 5, 18, 0.38);
   --ny-shadow-lift: 0 16px 32px rgba(7, 5, 18, 0.5);
+  --ny-shadow-press: 0 8px 18px rgba(255, 92, 122, 0.24);
+  --ny-shadow-press-neutral: 0 6px 14px rgba(7, 5, 18, 0.42);
+  --ny-shadow-press-mint: 0 8px 18px rgba(111, 227, 193, 0.22);
 }
 
 @theme inline {
@@ -114,6 +119,16 @@ html body[data-scroll-locked] {
 :focus-visible {
   outline: 2px solid var(--ny-guava);
   outline-offset: 2px;
+}
+
+.bg-ny-guava:focus-visible {
+  outline-color: var(--ny-ink);
+}
+
+.dark .bg-ny-guava:focus-visible,
+.dark [class~="dark:bg-ny-guava"]:focus-visible,
+aside .ny-nav[data-active='true']:focus-visible {
+  outline-color: var(--ny-milk);
 }
 
 .no-scrollbar {
@@ -167,11 +182,19 @@ input[type='number'] {
     border-color 0.25s;
 }
 .ny-press:hover:not(:disabled) {
-  transform: translateY(-2px);
+  transform: translateY(-1.5px);
+  box-shadow: var(--ny-shadow-press-neutral);
+}
+.ny-press.bg-ny-guava:hover:not(:disabled),
+.dark .ny-press[class~="dark:bg-ny-guava"]:hover:not(:disabled) {
   box-shadow: var(--ny-shadow-press);
 }
+.ny-press.bg-ny-mint:hover:not(:disabled),
+.ny-press.bg-ny-mint-soft:hover:not(:disabled) {
+  box-shadow: var(--ny-shadow-press-mint);
+}
 .ny-press:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.96);
   box-shadow: none;
 }
 
@@ -181,11 +204,11 @@ input[type='number'] {
     background-color 0.25s,
     color 0.25s;
 }
-.ny-nav:hover {
-  transform: translateX(4px);
+.ny-nav:hover:not([data-active='true']) {
+  transform: translateX(3px);
 }
 .ny-nav:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 .ny-rise {
@@ -235,10 +258,10 @@ input[type='number'] {
   display: block;
   border-radius: 8px;
   transition: transform 0.25s var(--ny-spring);
-  transform-origin: bottom;
+  transform-origin: center;
 }
 .ny-seg:hover {
-  transform: scaleY(1.7);
+  transform: scaleY(1.25);
 }
 
 .ny-seg-fill {

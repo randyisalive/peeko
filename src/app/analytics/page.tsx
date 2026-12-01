@@ -330,6 +330,7 @@ export default function AnalyticsPage() {
                       type="monotone"
                       dataKey="LiquidBalance"
                       name="Available Cash"
+                      baseValue="dataMin"
                       stroke="var(--ny-text)"
                       fill="var(--ny-mint)"
                       fillOpacity={0.16}
@@ -468,6 +469,7 @@ export default function AnalyticsPage() {
                         type="monotone"
                         dataKey="NetWorth"
                         name="Total Wealth"
+                        baseValue="dataMin"
                         stroke="var(--ny-guava)"
                         fill="var(--ny-guava)"
                         fillOpacity={0.14}

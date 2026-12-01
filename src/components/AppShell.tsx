@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto">
+        <nav className="-mx-2 flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-2 py-1.5">
           {navItems.map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
@@ -227,6 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                data-active={active ? 'true' : undefined}
                 className={`ny-nav relative flex min-h-10 items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] ${
                   active
                     ? 'font-bold text-ny-ink'
@@ -292,7 +293,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav className="flex-1 space-y-1">
+              <nav className="-mx-1.5 flex-1 space-y-1 px-1.5 py-1">
                 {navItems.map((item) => {
                   const active = pathname === item.href;
                   const Icon = item.icon;
@@ -300,6 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
+                      data-active={active ? 'true' : undefined}
                       onClick={() => setMobileNavOpen(false)}
                       className={`ny-nav flex min-h-[44px] items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm ${
                         active
