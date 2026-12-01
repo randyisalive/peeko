@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { aiUsageLogs, settings } from '@/db/schema';
+import { decryptSecret } from '@/lib/security/crypto';
 
 export type AiTaskKind = 'default' | 'fast' | 'reasoning' | 'vision';
-export type AiUsageTaskName = 'breakdown' | 'chat' | 'categorize' | 'receipt_ocr';
+export type AiUsageTaskName = 'breakdown' | 'chat' | 'categorize' | 'receipt_ocr' | 'annual_brief';
 
 export interface NineRouterConfig {
   baseUrl: string;
@@ -35,16 +36,18 @@ export function normalizeBaseUrl(raw?: string): string {
 }
 
 export async function getNineRouterConfig(
+  userId: string,
   override?: Partial<NineRouterConfig>
 ): Promise<NineRouterConfig> {
   await ensureDbReady();
-  const [row] = await db.select().from(settings).where(eq(settings.id, 1));
+  const [row] = await db.select().from(settings).where(eq(settings.userId, userId));
+  const decryptedKey = row?.nineRouterApiKey ? decryptSecret(row.nineRouterApiKey) : '';
 
   return {
     baseUrl: normalizeBaseUrl(
       override?.baseUrl ?? row?.nineRouterBaseUrl ?? process.env.NINEROUTER_BASE_URL
     ),
-    apiKey: (override?.apiKey ?? row?.nineRouterApiKey ?? process.env.NINEROUTER_API_KEY ?? '').trim(),
+    apiKey: (override?.apiKey ?? decryptedKey ?? process.env.NINEROUTER_API_KEY ?? '').trim(),
     model: (override?.model ?? row?.nineRouterModel ?? process.env.NINEROUTER_MODEL ?? '').trim(),
     fastModel: (override?.fastModel ?? row?.nineRouterFastModel ?? '').trim(),
     reasoningModel: (override?.reasoningModel ?? row?.nineRouterReasoningModel ?? '').trim(),
@@ -79,6 +82,7 @@ export function estimateTokensFromMessages(messages: ChatMessage[]): number {
 }
 
 export async function recordAiUsage(params: {
+  userId: string;
   task: AiUsageTaskName;
   model: string;
   promptTokens: number;
@@ -91,6 +95,7 @@ export async function recordAiUsage(params: {
   try {
     await ensureDbReady();
     await db.insert(aiUsageLogs).values({
+      userId: params.userId,
       task: params.task,
       model: params.model,
       promptTokens: Math.max(0, Math.round(params.promptTokens)),
@@ -135,14 +140,17 @@ export function mapNineRouterError(
   return `9Router error: ${msg}`;
 }
 
-export async function fetchNineRouterModels(override?: Partial<NineRouterConfig>): Promise<{
+export async function fetchNineRouterModels(
+  userId: string,
+  override?: Partial<NineRouterConfig>
+): Promise<{
   ok: boolean;
   baseUrl: string;
   models: NineRouterModel[];
   latencyMs: number;
   error?: string;
 }> {
-  const cfg = await getNineRouterConfig(override);
+  const cfg = await getNineRouterConfig(userId, override);
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -192,6 +200,7 @@ export async function fetchNineRouterModels(override?: Partial<NineRouterConfig>
 }
 
 export async function callNineRouterChat(params: {
+  userId: string;
   messages: ChatMessage[];
   model?: string;
   task?: AiTaskKind;
@@ -199,17 +208,18 @@ export async function callNineRouterChat(params: {
   temperature?: number;
   override?: Partial<NineRouterConfig>;
 }): Promise<{ ok: true; content: string; model: string } | { ok: false; error: string }> {
-  const cfg = await getNineRouterConfig(params.override);
+  const cfg = await getNineRouterConfig(params.userId, params.override);
   let targetModel = resolveConfiguredModelForTask(params.task ?? 'default', cfg, params.model);
   const usageTask: AiUsageTaskName = params.usageTask ?? 'breakdown';
   const started = Date.now();
   const estPrompt = estimateTokensFromMessages(params.messages);
 
   if (!targetModel) {
-    const discovery = await fetchNineRouterModels(cfg);
+    const discovery = await fetchNineRouterModels(params.userId, cfg);
     if (!discovery.ok) {
       const errMsg = discovery.error || 'No model configured and 9Router is unreachable.';
       await recordAiUsage({
+        userId: params.userId,
         task: usageTask,
         model: '(unconfigured)',
         promptTokens: estPrompt,
@@ -257,6 +267,7 @@ export async function callNineRouterChat(params: {
       const body = await res.text().catch(() => '');
       const errMsg = mapNineRouterError(null, cfg.baseUrl, res.status, body);
       await recordAiUsage({
+        userId: params.userId,
         task: usageTask,
         model: targetModel,
         promptTokens: estPrompt,
@@ -278,6 +289,7 @@ export async function callNineRouterChat(params: {
     if (!content) {
       const errMsg = '9Router returned an empty response.';
       await recordAiUsage({
+        userId: params.userId,
         task: usageTask,
         model: data.model || targetModel,
         promptTokens: estPrompt,
@@ -295,6 +307,7 @@ export async function callNineRouterChat(params: {
     const totalTokens = data.usage?.total_tokens ?? promptTokens + completionTokens;
 
     await recordAiUsage({
+      userId: params.userId,
       task: usageTask,
       model: data.model || targetModel,
       promptTokens,
@@ -308,6 +321,7 @@ export async function callNineRouterChat(params: {
   } catch (err) {
     const errMsg = mapNineRouterError(err, cfg.baseUrl);
     await recordAiUsage({
+      userId: params.userId,
       task: usageTask,
       model: targetModel,
       promptTokens: estPrompt,
@@ -324,6 +338,7 @@ export async function callNineRouterChat(params: {
 }
 
 export async function openNineRouterChatStream(params: {
+  userId: string;
   messages: ChatMessage[];
   model?: string;
   task?: AiTaskKind;
@@ -331,12 +346,12 @@ export async function openNineRouterChatStream(params: {
 }): Promise<
   { ok: true; response: Response; model: string; estimatedPromptTokens: number } | { ok: false; error: string }
 > {
-  const cfg = await getNineRouterConfig();
+  const cfg = await getNineRouterConfig(params.userId);
   let targetModel = resolveConfiguredModelForTask(params.task ?? 'reasoning', cfg, params.model);
   const estPrompt = estimateTokensFromMessages(params.messages);
 
   if (!targetModel) {
-    const discovery = await fetchNineRouterModels(cfg);
+    const discovery = await fetchNineRouterModels(params.userId, cfg);
     if (!discovery.ok) {
       return { ok: false, error: discovery.error || 'Cannot connect to 9Router.' };
     }

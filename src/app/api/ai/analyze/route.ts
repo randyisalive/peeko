@@ -5,6 +5,7 @@ import { aiReports } from '@/db/schema';
 import { callNineRouterChat, extractJsonFromLlmText } from '@/lib/ai/nine-router';
 import { buildMonthlyBreakdownMessages, type StructuredBreakdownResponse } from '@/lib/ai/prompts';
 import { buildFinancialSummaryForMonth } from '@/lib/ai/summary-builder';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const analyzeSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
@@ -13,6 +14,7 @@ const analyzeSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json().catch(() => ({}));
     const parsed = analyzeSchema.safeParse(json);
@@ -20,9 +22,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid analyze request' }, { status: 400 });
     }
 
-    const { summary, estimatedTokens } = await buildFinancialSummaryForMonth(parsed.data.month);
+    const { summary, estimatedTokens } = await buildFinancialSummaryForMonth(
+      user.id,
+      parsed.data.month
+    );
     const messages = buildMonthlyBreakdownMessages(summary);
     const aiRes = await callNineRouterChat({
+      userId: user.id,
       messages,
       model: parsed.data.model,
       task: 'reasoning',
@@ -38,6 +44,7 @@ export async function POST(req: NextRequest) {
     const [saved] = await db
       .insert(aiReports)
       .values({
+        userId: user.id,
         month: summary.period,
         reportType: 'monthly_breakdown',
         model: aiRes.model,
@@ -56,7 +63,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('POST /api/ai/analyze error:', err);
-    return NextResponse.json({ error: 'Failed to generate AI financial analysis' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ai/analyze', 'Failed to generate AI financial analysis');
   }
 }

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { getMonthlyDashboardData } from '@/lib/finance/dashboard-service';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     const month = req.nextUrl.searchParams.get('month') ?? undefined;
     const rawProfile = req.nextUrl.searchParams.get('profileId');
     let profileId: number | 'all' | undefined;
@@ -12,10 +14,9 @@ export async function GET(req: NextRequest) {
       const parsed = parseInt(rawProfile, 10);
       if (Number.isFinite(parsed) && parsed > 0) profileId = parsed;
     }
-    const data = await getMonthlyDashboardData(month, profileId);
+    const data = await getMonthlyDashboardData(user.id, month, profileId);
     return NextResponse.json(data);
   } catch (err) {
-    console.error('GET /api/dashboard error:', err);
-    return NextResponse.json({ error: 'Failed to load dashboard data' }, { status: 500 });
+    return handleApiError(err, 'GET /api/dashboard', 'Failed to load dashboard data');
   }
 }

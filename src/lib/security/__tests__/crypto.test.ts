@@ -1,31 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import {
   decryptBackupJson,
+  decryptSecret,
   encryptBackupJson,
-  hashPin,
-  signSessionToken,
-  verifyPin,
-  verifySessionToken,
+  encryptSecret,
+  signHmacToken,
+  verifyHmacToken,
 } from '../crypto';
 
 describe('security crypto helpers', () => {
-  it('hashes and verifies PINs with timing-safe comparison', () => {
-    const hashed = hashPin('2468');
-    expect(verifyPin('2468', hashed)).toBe(true);
-    expect(verifyPin('1234', hashed)).toBe(false);
-    expect(verifyPin('2468', 'malformed')).toBe(false);
+  it('encrypts and decrypts secrets with AES-256-GCM and leaves unprefixed legacy text intact', () => {
+    const raw = 'sk-test-api-key-12345';
+    const encrypted = encryptSecret(raw);
+    expect(encrypted.startsWith('enc:v1:')).toBe(true);
+    expect(encrypted).not.toContain(raw);
+    expect(decryptSecret(encrypted)).toBe(raw);
+    expect(decryptSecret('legacy-plaintext')).toBe('legacy-plaintext');
+    expect(encryptSecret('')).toBe('');
+    expect(decryptSecret('')).toBe('');
   });
 
-  it('signs and validates HMAC session tokens', () => {
+  it('signs and validates HMAC payload tokens', () => {
     const secret = 'super-secret-hex-key';
-    const token = signSessionToken(secret, 60);
-    expect(verifySessionToken(token, secret)).toBe(true);
-    expect(verifySessionToken(token, 'wrong-secret')).toBe(false);
-    expect(verifySessionToken('invalid.token', secret)).toBe(false);
+    const token = signHmacToken({ sub: 'user-1', exp: 9999999999 }, secret);
+    const parsed = verifyHmacToken<{ sub: string; exp: number }>(token, secret);
+    expect(parsed?.sub).toBe('user-1');
+    expect(verifyHmacToken(token, 'wrong-secret')).toBeNull();
+    expect(verifyHmacToken('invalid.token', secret)).toBeNull();
   });
 
   it('encrypts and decrypts backups with AES-256-GCM and rejects tampering/wrong passphrases', () => {
-    const payload = JSON.stringify({ schemaVersion: 2, data: { accounts: [{ name: 'Checking' }] } });
+    const payload = JSON.stringify({ schemaVersion: 4, data: { accounts: [{ name: 'Checking' }] } });
     const envelope = encryptBackupJson(payload, 'my-strong-passphrase');
     expect(envelope.encrypted).toBe(true);
 

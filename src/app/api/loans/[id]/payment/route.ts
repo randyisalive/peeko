@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories, loans } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { insertTransactionWithEffects } from '@/lib/finance/ledger';
 
 const paymentSchema = z.object({
@@ -17,6 +19,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const loanId = parseInt(id, 10);
@@ -24,7 +27,10 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid loan ID' }, { status: 400 });
     }
 
-    const [loan] = await db.select().from(loans).where(eq(loans.id, loanId));
+    const [loan] = await db
+      .select()
+      .from(loans)
+      .where(and(eq(loans.id, loanId), eq(loans.userId, user.id)));
     if (!loan) {
       return NextResponse.json({ error: 'Loan not found' }, { status: 404 });
     }
@@ -35,12 +41,21 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid payment payload' }, { status: 400 });
     }
 
+    const refErr = await validateOwnedReferences(user.id, {
+      accountId: parsed.data.accountId ?? null,
+    });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const [loanCat] = await db
       .select()
       .from(categories)
-      .where(eq(categories.bucket, 'debt'));
+      .where(and(eq(categories.userId, user.id), eq(categories.bucket, 'debt')));
 
     const tx = await insertTransactionWithEffects({
+      userId: user.id,
+      profileId: loan.profileId,
       date: parsed.data.date,
       amount: parsed.data.amount,
       type: 'expense',
@@ -56,10 +71,12 @@ export async function POST(
       createdAt: new Date().toISOString(),
     });
 
-    const [updatedLoan] = await db.select().from(loans).where(eq(loans.id, loan.id));
+    const [updatedLoan] = await db
+      .select()
+      .from(loans)
+      .where(and(eq(loans.id, loan.id), eq(loans.userId, user.id)));
     return NextResponse.json({ transaction: tx, loan: updatedLoan }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/loans/[id]/payment error:', err);
-    return NextResponse.json({ error: 'Failed to record loan payment' }, { status: 500 });
+    return handleApiError(err, 'POST /api/loans/[id]/payment', 'Failed to record loan payment');
   }
 }

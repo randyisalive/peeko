@@ -3,6 +3,8 @@ import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { accounts, holdings, settings } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { getFxRatesMap } from '@/lib/finance/ledger';
 import { calculatePortfolioSummary } from '@/lib/finance/metrics';
 
@@ -20,14 +22,15 @@ const createHoldingSchema = z.object({
   currency: z.string().max(10).optional().default(''),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const [[cfg], rows, accRows, fxMap] = await Promise.all([
-      db.select().from(settings).where(eq(settings.id, 1)),
-      db.select().from(holdings).orderBy(desc(holdings.marketValue)),
-      db.select().from(accounts),
-      getFxRatesMap(),
+      db.select().from(settings).where(eq(settings.userId, user.id)),
+      db.select().from(holdings).where(eq(holdings.userId, user.id)).orderBy(desc(holdings.marketValue)),
+      db.select().from(accounts).where(eq(accounts.userId, user.id)),
+      getFxRatesMap(user.id),
     ]);
     const accMap = new Map(accRows.map((a) => [a.id, a.name]));
     const summary = calculatePortfolioSummary(rows, cfg?.currency ?? 'USD', fxMap);
@@ -40,13 +43,13 @@ export async function GET() {
       summary,
     });
   } catch (err) {
-    console.error('GET /api/holdings error:', err);
-    return NextResponse.json({ error: 'Failed to load holdings' }, { status: 500 });
+    return handleApiError(err, 'GET /api/holdings', 'Failed to load holdings');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createHoldingSchema.safeParse(json);
@@ -54,9 +57,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid holding payload' }, { status: 400 });
     }
     const d = parsed.data;
+    const refErr = await validateOwnedReferences(user.id, { accountId: d.accountId ?? null });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const [created] = await db
       .insert(holdings)
       .values({
+        userId: user.id,
         accountId: d.accountId ?? null,
         symbol: d.symbol.trim().toUpperCase(),
         name: d.name.trim(),
@@ -72,7 +81,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ holding: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/holdings error:', err);
-    return NextResponse.json({ error: 'Failed to create holding' }, { status: 500 });
+    return handleApiError(err, 'POST /api/holdings', 'Failed to create holding');
   }
 }

@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { decryptBackupJson, encryptBackupJson, type EncryptedBackupEnvelope } from '@/lib/security/crypto';
+import { handleApiError, requireUser } from '@/lib/auth/session';
+import {
+  decryptBackupJson,
+  encryptBackupJson,
+  type EncryptedBackupEnvelope,
+} from '@/lib/security/crypto';
 import {
   backupSnapshotSchema,
   buildBackupSnapshotObject,
@@ -8,9 +13,13 @@ import {
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     const passphrase =
       req.headers.get('x-backup-passphrase') || req.nextUrl.searchParams.get('passphrase') || '';
-    const snapshot = await buildBackupSnapshotObject();
+    const includeAttachments =
+      req.nextUrl.searchParams.get('includeAttachments') === '1' ||
+      req.nextUrl.searchParams.get('includeAttachments') === 'true';
+    const snapshot = await buildBackupSnapshotObject(user.id, { includeAttachments });
     const rawJson = JSON.stringify(snapshot, null, 2);
     const dateTag = new Date().toISOString().slice(0, 10);
 
@@ -33,16 +42,13 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('GET /api/backup error:', err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to export backup' },
-      { status: 500 }
-    );
+    return handleApiError(err, 'GET /api/backup', 'Failed to export backup');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     const body = (await req.json()) as Record<string, unknown>;
     const headerPassphrase = req.headers.get('x-backup-passphrase') || '';
 
@@ -81,10 +87,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const restored = await restoreBackupSnapshotObject(parsed.data);
+    const restored = await restoreBackupSnapshotObject(user.id, parsed.data);
     return NextResponse.json({ ok: true, restored });
   } catch (err) {
-    console.error('POST /api/backup error:', err);
-    return NextResponse.json({ error: 'Failed to restore backup' }, { status: 500 });
+    return handleApiError(err, 'POST /api/backup', 'Failed to restore backup');
   }
 }

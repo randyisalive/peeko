@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
-import { categorizationRules, settings, transactions } from '@/db/schema';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
+import { accounts, categories, categorizationRules, transactions } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { insertTransactionWithEffects } from '@/lib/finance/ledger';
 import {
   detectDuplicateTransactions,
@@ -30,6 +31,7 @@ const importSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = importSchema.safeParse(json);
@@ -41,8 +43,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { rows, skipDuplicates, profileId } = parsed.data;
-    const [[cfg], existingRows, activeRules] = await Promise.all([
-      db.select().from(settings).where(eq(settings.id, 1)),
+    const [defaultProfileId, existingRows, activeRules, ownedCats, ownedAccs] = await Promise.all([
+      getUserActiveProfileId(user.id),
       db
         .select({
           date: transactions.date,
@@ -50,14 +52,33 @@ export async function POST(req: NextRequest) {
           description: transactions.description,
           type: transactions.type,
         })
-        .from(transactions),
+        .from(transactions)
+        .where(and(eq(transactions.userId, user.id), isNull(transactions.deletedAt))),
       db
         .select()
         .from(categorizationRules)
-        .where(eq(categorizationRules.isActive, true)),
+        .where(
+          and(
+            eq(categorizationRules.userId, user.id),
+            eq(categorizationRules.isActive, true)
+          )
+        ),
+      db.select({ id: categories.id }).from(categories).where(eq(categories.userId, user.id)),
+      db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, user.id)),
     ]);
 
-    const effectiveProfileId = profileId ?? cfg?.activeProfileId ?? 1;
+    const ownedCatSet = new Set(ownedCats.map((c) => c.id));
+    const ownedAccSet = new Set(ownedAccs.map((a) => a.id));
+    for (const row of rows) {
+      if (row.categoryId != null && !ownedCatSet.has(row.categoryId)) {
+        return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+      }
+      if (row.accountId != null && !ownedAccSet.has(row.accountId)) {
+        return NextResponse.json({ error: 'Account not found' }, { status: 404 });
+      }
+    }
+
+    const effectiveProfileId = profileId ?? defaultProfileId;
     const duplicateIndices = detectDuplicateTransactions(rows, existingRows);
 
     const nowIso = new Date().toISOString();
@@ -94,6 +115,7 @@ export async function POST(req: NextRequest) {
       }
 
       await insertTransactionWithEffects({
+        userId: user.id,
         date: row.date,
         amount: row.amount,
         type: row.type,
@@ -117,7 +139,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error('POST /api/transactions/import error:', err);
-    return NextResponse.json({ error: 'Failed to import CSV rows' }, { status: 500 });
+    return handleApiError(err, 'POST /api/transactions/import', 'Failed to import CSV rows');
   }
 }

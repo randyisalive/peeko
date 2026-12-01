@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { savingsGoals } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const patchGoalSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -19,6 +20,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const goalId = parseInt(id, 10);
@@ -34,7 +36,7 @@ export async function PATCH(
     const [updated] = await db
       .update(savingsGoals)
       .set({ ...parsed.data, updatedAt: new Date().toISOString() })
-      .where(eq(savingsGoals.id, goalId))
+      .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, user.id)))
       .returning();
 
     if (!updated) {
@@ -42,26 +44,31 @@ export async function PATCH(
     }
     return NextResponse.json({ goal: updated });
   } catch (err) {
-    console.error('PATCH /api/goals/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update goal' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/goals/[id]', 'Failed to update goal');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const goalId = parseInt(id, 10);
     if (!Number.isFinite(goalId)) {
       return NextResponse.json({ error: 'Invalid goal ID' }, { status: 400 });
     }
-    await db.delete(savingsGoals).where(eq(savingsGoals.id, goalId));
+    const deleted = await db
+      .delete(savingsGoals)
+      .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, user.id)))
+      .returning({ id: savingsGoals.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Goal not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/goals/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete goal' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/goals/[id]', 'Failed to delete goal');
   }
 }

@@ -1,9 +1,10 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import {
   accounts,
   aiReports,
   categories,
+  categoryBudgetOverrides,
   fxRates,
   holdings,
   loans,
@@ -14,6 +15,7 @@ import {
   transactions,
   transactionSplits,
 } from '@/db/schema';
+import { resolveEffectiveCategoryBudget } from './budget-overrides';
 import {
   calculateBudgetSplit,
   calculateCreditUtilization,
@@ -71,11 +73,12 @@ function getPreviousMonths(month: string, count: number): string[] {
 }
 
 export async function getMonthlyDashboardData(
+  userId: string,
   requestedMonth?: string,
   requestedProfileId?: number | 'all'
 ) {
   await ensureDbReady();
-  await processAutoPostRecurring();
+  await processAutoPostRecurring(userId);
 
   const month =
     requestedMonth && /^\d{4}-\d{2}$/.test(requestedMonth)
@@ -96,19 +99,38 @@ export async function getMonthlyDashboardData(
     allHoldings,
     allSnapshots,
     latestReports,
+    allMonthOverrides,
   ] = await Promise.all([
-    db.select().from(settings).where(eq(settings.id, 1)),
-    db.select().from(accounts),
-    db.select().from(categories),
-    db.select().from(loans),
-    db.select().from(savingsGoals),
-    db.select().from(recurringTransactions),
-    db.select().from(transactions).orderBy(desc(transactions.date), desc(transactions.id)),
-    db.select().from(transactionSplits),
-    db.select().from(fxRates),
-    db.select().from(holdings),
-    db.select().from(netWorthSnapshots),
-    db.select().from(aiReports).orderBy(desc(aiReports.createdAt)).limit(3),
+    db.select().from(settings).where(eq(settings.userId, userId)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(categories).where(eq(categories.userId, userId)),
+    db.select().from(loans).where(eq(loans.userId, userId)),
+    db.select().from(savingsGoals).where(eq(savingsGoals.userId, userId)),
+    db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId)),
+    db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt)))
+      .orderBy(desc(transactions.date), desc(transactions.id)),
+    db.select().from(transactionSplits).where(eq(transactionSplits.userId, userId)),
+    db.select().from(fxRates).where(eq(fxRates.userId, userId)),
+    db.select().from(holdings).where(eq(holdings.userId, userId)),
+    db.select().from(netWorthSnapshots).where(eq(netWorthSnapshots.userId, userId)),
+    db
+      .select()
+      .from(aiReports)
+      .where(eq(aiReports.userId, userId))
+      .orderBy(desc(aiReports.createdAt))
+      .limit(3),
+    db
+      .select()
+      .from(categoryBudgetOverrides)
+      .where(
+        and(
+          eq(categoryBudgetOverrides.userId, userId),
+          eq(categoryBudgetOverrides.month, month)
+        )
+      ),
   ]);
 
   const effectiveProfile =
@@ -117,6 +139,14 @@ export async function getMonthlyDashboardData(
       : typeof requestedProfileId === 'number'
         ? requestedProfileId
         : (cfg?.activeProfileId ?? 1);
+
+  const overrideProfileId = effectiveProfile > 0 ? effectiveProfile : (cfg?.activeProfileId ?? 1);
+  const monthOverrideMap = new Map<number, number>();
+  for (const ov of allMonthOverrides) {
+    if (ov.profileId === overrideProfileId) {
+      monthOverrideMap.set(ov.categoryId, ov.amount);
+    }
+  }
 
   const matchProfile = <T extends { profileId: number }>(row: T) =>
     effectiveProfile <= 0 || row.profileId === effectiveProfile;
@@ -158,7 +188,6 @@ export async function getMonthlyDashboardData(
       const txSplits = splitsByTx.get(tx.id);
 
       if (txSplits && txSplits.length > 0 && !tx.loanId) {
-        // Aggregate split portions per category so parent + splits are never double-counted
         for (const sp of txSplits) {
           const spCat = sp.categoryId ? catMap.get(sp.categoryId) : undefined;
           if (sp.categoryId) {
@@ -214,7 +243,15 @@ export async function getMonthlyDashboardData(
       return sum + r.amount;
     }, 0);
 
-  const reservedFixedBills = Math.max(fixedBillsActual, activeFixedExpenseRecurring);
+  const overriddenFixedCategoryTotal = allCategories
+    .filter((c) => c.type === 'expense' && c.isFixed && monthOverrideMap.has(c.id))
+    .reduce((sum, c) => sum + (monthOverrideMap.get(c.id) ?? 0), 0);
+
+  const reservedFixedBills = Math.max(
+    fixedBillsActual,
+    activeFixedExpenseRecurring,
+    overriddenFixedCategoryTotal
+  );
   const reservedLoanPayments = Math.max(minimumLoanPayments, monthlyLoanPaymentsActual);
   const plannedGoalSavings = allGoals.reduce((s, g) => s + g.monthlyContribution, 0);
   const reservedSavingsTargets = Math.max(plannedGoalSavings, monthlySavingsTransfers);
@@ -261,8 +298,10 @@ export async function getMonthlyDashboardData(
     .filter((c) => c.type === 'expense')
     .map((c) => {
       const spent = categorySpendMap.get(c.id) ?? 0;
+      const overrideBudget = monthOverrideMap.get(c.id);
+      const effectiveBudget = resolveEffectiveCategoryBudget(c.monthlyBudget, overrideBudget);
       const pctUsed =
-        c.monthlyBudget > 0 ? Math.round((spent / c.monthlyBudget) * 1000) / 10 : 0;
+        effectiveBudget > 0 ? Math.round((spent / effectiveBudget) * 1000) / 10 : 0;
       return {
         categoryId: c.id,
         name: c.name,
@@ -270,7 +309,9 @@ export async function getMonthlyDashboardData(
         isFixed: c.isFixed,
         color: c.color,
         spent,
-        budget: c.monthlyBudget,
+        budget: effectiveBudget,
+        baseBudget: c.monthlyBudget,
+        isOverridden: overrideBudget !== undefined,
         pctUsed,
       };
     })

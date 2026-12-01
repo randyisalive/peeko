@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories } from '@/db/schema';
 import { callNineRouterChat, extractJsonFromLlmText } from '@/lib/ai/nine-router';
 import { buildReceiptOcrMessages } from '@/lib/ai/prompts';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const ocrSchema = z.object({
   imageDataUrl: z
@@ -24,6 +26,7 @@ interface ParsedReceipt {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = ocrSchema.safeParse(json);
@@ -34,12 +37,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const allCats = await db.select().from(categories);
+    const allCats = await db
+      .select()
+      .from(categories)
+      .where(eq(categories.userId, user.id));
     const catList = allCats.map((c) => ({ id: c.id, name: c.name, type: c.type }));
     const validCatIds = new Set(allCats.map((c) => c.id));
 
     const messages = buildReceiptOcrMessages(parsed.data.imageDataUrl, catList);
     const aiRes = await callNineRouterChat({
+      userId: user.id,
       messages,
       task: 'vision',
       usageTask: 'receipt_ocr',
@@ -53,7 +60,10 @@ export async function POST(req: NextRequest) {
     const receipt = extractJsonFromLlmText<ParsedReceipt>(aiRes.content);
     if (!receipt) {
       return NextResponse.json(
-        { error: 'Vision model could not extract structured JSON from the receipt.', raw: aiRes.content },
+        {
+          error: 'Vision model could not extract structured JSON from the receipt.',
+          raw: aiRes.content,
+        },
         { status: 422 }
       );
     }
@@ -69,7 +79,10 @@ export async function POST(req: NextRequest) {
       receipt: {
         merchant: (receipt.merchant || 'Scanned Receipt').slice(0, 150),
         date: validDate,
-        totalAmount: typeof receipt.totalAmount === 'number' && receipt.totalAmount > 0 ? receipt.totalAmount : 0,
+        totalAmount:
+          typeof receipt.totalAmount === 'number' && receipt.totalAmount > 0
+            ? receipt.totalAmount
+            : 0,
         categoryId: catId,
         notes: (receipt.notes || '').slice(0, 300),
         lineItems: Array.isArray(receipt.lineItems)
@@ -83,7 +96,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('POST /api/ai/receipt-ocr error:', err);
-    return NextResponse.json({ error: 'Failed to scan receipt via 9Router' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ai/receipt-ocr', 'Failed to scan receipt via 9Router');
   }
 }

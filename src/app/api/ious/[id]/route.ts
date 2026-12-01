@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { ious } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { deriveIouStatus } from '@/lib/finance/ious';
 
 const patchIouSchema = z.object({
@@ -21,6 +22,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const iouId = parseInt(id, 10);
@@ -28,7 +30,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid IOU ID' }, { status: 400 });
     }
 
-    const [existing] = await db.select().from(ious).where(eq(ious.id, iouId));
+    const [existing] = await db
+      .select()
+      .from(ious)
+      .where(and(eq(ious.id, iouId), eq(ious.userId, user.id)));
     if (!existing) {
       return NextResponse.json({ error: 'IOU not found' }, { status: 404 });
     }
@@ -63,31 +68,36 @@ export async function PATCH(
         dueDate: d.dueDate !== undefined ? d.dueDate : existing.dueDate,
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(ious.id, iouId))
+      .where(and(eq(ious.id, iouId), eq(ious.userId, user.id)))
       .returning();
 
     return NextResponse.json({ iou: updated });
   } catch (err) {
-    console.error('PATCH /api/ious/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update IOU' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/ious/[id]', 'Failed to update IOU');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const iouId = parseInt(id, 10);
     if (!Number.isFinite(iouId)) {
       return NextResponse.json({ error: 'Invalid IOU ID' }, { status: 400 });
     }
-    await db.delete(ious).where(eq(ious.id, iouId));
+    const deleted = await db
+      .delete(ious)
+      .where(and(eq(ious.id, iouId), eq(ious.userId, user.id)))
+      .returning({ id: ious.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'IOU not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/ious/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete IOU' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/ious/[id]', 'Failed to delete IOU');
   }
 }

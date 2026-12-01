@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { syncTargets } from '@/db/schema';
 import { runSyncToTarget } from './backup-sync';
@@ -29,7 +29,7 @@ export function isSyncTargetDue(
 
 let runningDueSync = false;
 
-export async function runDueScheduledSyncs(): Promise<{
+export async function runDueScheduledSyncs(onlyUserId?: string): Promise<{
   checked: number;
   ran: number;
   results: ScheduledSyncResult[];
@@ -41,7 +41,9 @@ export async function runDueScheduledSyncs(): Promise<{
   runningDueSync = true;
   try {
     await ensureDbReady();
-    const targets = await db.select().from(syncTargets);
+    const targets = onlyUserId
+      ? await db.select().from(syncTargets).where(eq(syncTargets.userId, onlyUserId))
+      : await db.select().from(syncTargets);
     const nowMs = Date.now();
     const results: ScheduledSyncResult[] = [];
 
@@ -53,7 +55,7 @@ export async function runDueScheduledSyncs(): Promise<{
         await db
           .update(syncTargets)
           .set({ lastSyncedAt: nowIso, lastStatus: 'ok', lastError: '' })
-          .where(eq(syncTargets.id, target.id));
+          .where(and(eq(syncTargets.id, target.id), eq(syncTargets.userId, target.userId)));
         results.push({
           targetId: target.id,
           name: target.name,
@@ -65,7 +67,7 @@ export async function runDueScheduledSyncs(): Promise<{
         await db
           .update(syncTargets)
           .set({ lastSyncedAt: nowIso, lastStatus: 'error', lastError: msg })
-          .where(eq(syncTargets.id, target.id));
+          .where(and(eq(syncTargets.id, target.id), eq(syncTargets.userId, target.userId)));
         results.push({
           targetId: target.id,
           name: target.name,

@@ -1,59 +1,67 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createClient } from '@libsql/client';
+import { Pool } from 'pg';
 
-const dbUrl = process.env.DATABASE_URL || 'file:./data/finance.db';
-if (dbUrl.startsWith('file:')) {
-  const filePath = dbUrl.slice('file:'.length);
-  if (filePath && filePath !== ':memory:') {
-    fs.mkdirSync(path.dirname(path.resolve(process.cwd(), filePath)), { recursive: true });
-  }
-}
+const dbUrl =
+  process.env.DATABASE_URL || 'postgresql://finsight:finsight@localhost:5432/finsight';
 
-const client = createClient({ url: dbUrl });
+const pool = new Pool({ connectionString: dbUrl });
 const drizzleDir = path.resolve(process.cwd(), 'drizzle');
 const journalPath = path.join(drizzleDir, 'meta', '_journal.json');
+const ADVISORY_LOCK_KEY = 73910421;
+
+function splitSqlStatements(sql: string): string[] {
+  return sql
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((s) =>
+      s
+        .split('\n')
+        .filter((l) => !l.trim().startsWith('--'))
+        .join('\n')
+        .trim()
+    )
+    .filter(Boolean);
+}
 
 async function main() {
-  await client.execute(`PRAGMA foreign_keys = ON;`);
-  await client.execute(
-    `CREATE TABLE IF NOT EXISTS _finsight_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL);`
-  );
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock($1);', [ADVISORY_LOCK_KEY]);
+    await client.query(
+      'CREATE TABLE IF NOT EXISTS _finsight_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL);'
+    );
 
-  const existing = await client.execute(`SELECT id FROM _finsight_migrations;`);
-  const appliedSet = new Set(existing.rows.map((r) => String(r.id)));
-  const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8'));
+    const existing = await client.query('SELECT id FROM _finsight_migrations;');
+    const appliedSet = new Set(existing.rows.map((r) => String(r.id)));
+    const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8'));
 
-  for (const entry of journal.entries || []) {
-    if (appliedSet.has(entry.tag)) continue;
-    const sql = fs.readFileSync(path.join(drizzleDir, `${entry.tag}.sql`), 'utf8');
-    const stmts = sql
-      .split(/;\s*(?:\r?\n|$)/)
-      .map((s) =>
-        s
-          .split('\n')
-          .filter((l) => !l.trim().startsWith('--'))
-          .join('\n')
-          .trim()
-      )
-      .filter(Boolean);
+    for (const entry of journal.entries || []) {
+      if (appliedSet.has(entry.tag)) continue;
+      const sql = fs.readFileSync(path.join(drizzleDir, `${entry.tag}.sql`), 'utf8');
+      const stmts = splitSqlStatements(sql);
 
-    for (const stmt of stmts) {
-      const m = stmt.match(/^ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ADD\s+COLUMN\s+([a-zA-Z0-9_]+)\s+/i);
-      if (m) {
-        const info = await client.execute(`PRAGMA table_info(${m[1]});`);
-        if (info.rows.some((r) => String(r.name) === m[2])) continue;
+      await client.query('BEGIN');
+      try {
+        for (const stmt of stmts) {
+          await client.query(`${stmt};`);
+        }
+        await client.query(
+          'INSERT INTO _finsight_migrations (id, applied_at) VALUES ($1, $2);',
+          [entry.tag, new Date().toISOString()]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
       }
-      await client.execute(`${stmt};`);
+      console.log(`Applied migration: ${entry.tag}`);
     }
-
-    await client.execute({
-      sql: `INSERT INTO _finsight_migrations (id, applied_at) VALUES (?, ?);`,
-      args: [entry.tag, new Date().toISOString()],
-    });
-    console.log(`Applied migration: ${entry.tag}`);
+    console.log('Migrations complete.');
+  } finally {
+    await client.query('SELECT pg_advisory_unlock($1);', [ADVISORY_LOCK_KEY]).catch(() => {});
+    client.release();
+    await pool.end();
   }
-  console.log('Migrations complete.');
 }
 
 main().catch((err) => {

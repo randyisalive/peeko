@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { openNineRouterChatStream, recordAiUsage } from '@/lib/ai/nine-router';
 import { buildAdvisorChatMessages } from '@/lib/ai/prompts';
 import { buildFinancialSummaryForMonth } from '@/lib/ai/summary-builder';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const chatSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
@@ -19,17 +20,19 @@ const chatSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     const json = await req.json();
     const parsed = chatSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid chat payload' }, { status: 400 });
     }
 
-    const { summary } = await buildFinancialSummaryForMonth(parsed.data.month);
+    const { summary } = await buildFinancialSummaryForMonth(user.id, parsed.data.month);
     const messages = buildAdvisorChatMessages(summary, parsed.data.messages);
     const started = Date.now();
 
     const streamRes = await openNineRouterChatStream({
+      userId: user.id,
       messages,
       model: parsed.data.model,
       task: 'reasoning',
@@ -37,6 +40,7 @@ export async function POST(req: NextRequest) {
 
     if (!streamRes.ok) {
       await recordAiUsage({
+        userId: user.id,
         task: 'chat',
         model: parsed.data.model || '(reasoning)',
         promptTokens: 0,
@@ -57,6 +61,7 @@ export async function POST(req: NextRequest) {
       const text = data?.choices?.[0]?.message?.content ?? '';
       const completionTokens = Math.ceil(text.length / 4);
       await recordAiUsage({
+        userId: user.id,
         task: 'chat',
         model: streamRes.model,
         promptTokens: streamRes.estimatedPromptTokens,
@@ -84,7 +89,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Wrap SSE stream to count completion chars and record usage when stream finishes
     const upstreamBody = streamRes.response.body;
     if (!upstreamBody) {
       return NextResponse.json({ error: 'Empty stream from 9Router' }, { status: 502 });
@@ -100,6 +104,7 @@ export async function POST(req: NextRequest) {
         if (done) {
           const completionTokens = Math.ceil(completionChars / 4);
           void recordAiUsage({
+            userId: user.id,
             task: 'chat',
             model: streamRes.model,
             promptTokens: streamRes.estimatedPromptTokens,
@@ -128,7 +133,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('POST /api/ai/chat error:', err);
-    return NextResponse.json({ error: 'Failed to stream chat from 9Router' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ai/chat', 'Failed to stream chat from 9Router');
   }
 }

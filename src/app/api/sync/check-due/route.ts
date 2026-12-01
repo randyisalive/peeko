@@ -1,12 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { runDueScheduledSyncs } from '@/lib/sync/scheduler';
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   try {
-    const summary = await runDueScheduledSyncs();
+    const user = await requireUser(req);
+    const summary = await runDueScheduledSyncs(user.id);
     return NextResponse.json({ ok: true, ...summary });
   } catch (err) {
-    console.error('POST /api/sync/check-due error:', err);
-    return NextResponse.json({ error: 'Failed to check scheduled backups' }, { status: 500 });
+    return handleApiError(err, 'POST /api/sync/check-due', 'Failed to check scheduled backups');
   }
 }

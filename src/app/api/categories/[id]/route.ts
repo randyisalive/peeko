@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const patchSchema = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -18,6 +19,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const catId = parseInt(id, 10);
@@ -33,7 +35,7 @@ export async function PATCH(
     const [updated] = await db
       .update(categories)
       .set(parsed.data)
-      .where(eq(categories.id, catId))
+      .where(and(eq(categories.id, catId), eq(categories.userId, user.id)))
       .returning();
 
     if (!updated) {
@@ -41,26 +43,31 @@ export async function PATCH(
     }
     return NextResponse.json({ category: updated });
   } catch (err) {
-    console.error('PATCH /api/categories/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update category' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/categories/[id]', 'Failed to update category');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const catId = parseInt(id, 10);
     if (!Number.isFinite(catId)) {
       return NextResponse.json({ error: 'Invalid category ID' }, { status: 400 });
     }
-    await db.delete(categories).where(eq(categories.id, catId));
+    const deleted = await db
+      .delete(categories)
+      .where(and(eq(categories.id, catId), eq(categories.userId, user.id)))
+      .returning({ id: categories.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/categories/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete category' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/categories/[id]', 'Failed to delete category');
   }
 }

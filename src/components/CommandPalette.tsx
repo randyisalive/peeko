@@ -36,7 +36,7 @@ const QUICK_PAGES = [
   { href: '/savings', label: 'Savings, Accounts & Investments', icon: PiggyBank, keywords: 'savings goals investments net worth' },
   { href: '/analytics', label: 'Forecast, Snapshots & Taxes', icon: LineChart, keywords: 'analytics forecast tax snapshots' },
   { href: '/ai-advisor', label: 'AI Money Coach', icon: Bot, keywords: 'ai coach chat' },
-  { href: '/settings', label: 'Settings, Sync & Workspaces', icon: Settings, keywords: 'settings sync backup workspace' },
+  { href: '/settings', label: 'Settings & Sync', icon: Settings, keywords: 'settings sync backup' },
 ];
 
 export function CommandPalette() {

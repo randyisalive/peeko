@@ -12,8 +12,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calculator, CheckCircle2, DollarSign, Plus, Trash2, Users, X } from 'lucide-react';
+import { Calculator, CheckCircle2, DollarSign, Paperclip, Plus, Trash2, Users, X } from 'lucide-react';
 import { LenderIcon } from '@/components/FinanceIcons';
+import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { useFinance } from '@/components/FinanceContext';
 import {
   AnimatedModal,
@@ -114,6 +115,7 @@ export default function LoansPage() {
   const [payAmount, setPayAmount] = useState('');
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [payAccId, setPayAccId] = useState('');
+  const [vaultLoan, setVaultLoan] = useState<LoanItem | null>(null);
 
   // IOUs & Reimbursements state
   const [iouOpen, setIouOpen] = useState(false);
@@ -405,17 +407,32 @@ export default function LoansPage() {
                   <DollarSign className="h-3.5 w-3.5" />
                   Record Payment
                 </MotionButton>
-                <button
-                  type="button"
-                  aria-label="Delete loan"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteLoan(loan.id);
-                  }}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Documents for ${loan.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setVaultLoan(loan);
+                    }}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    title="Loan documents & contracts"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" />
+                    Docs
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Delete loan"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteLoan(loan.id);
+                    }}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -972,6 +989,13 @@ export default function LoansPage() {
           </>
         )}
       </AnimatedModal>
+
+      <ReceiptVaultModal
+        open={Boolean(vaultLoan)}
+        onClose={() => setVaultLoan(null)}
+        loanId={vaultLoan?.id ?? null}
+        title={vaultLoan ? `Documents: ${vaultLoan.name}` : undefined}
+      />
     </div>
   );
 }

@@ -1,14 +1,17 @@
-import { NextResponse } from 'next/server';
-import { desc } from 'drizzle-orm';
+import { NextRequest, NextResponse } from 'next/server';
+import { desc, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { aiUsageLogs } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const logs = await db
       .select()
       .from(aiUsageLogs)
+      .where(eq(aiUsageLogs.userId, user.id))
       .orderBy(desc(aiUsageLogs.id))
       .limit(100);
 
@@ -60,18 +63,17 @@ export async function GET() {
       logs: logs.slice(0, 50),
     });
   } catch (err) {
-    console.error('GET /api/ai/usage error:', err);
-    return NextResponse.json({ error: 'Failed to load AI usage logs' }, { status: 500 });
+    return handleApiError(err, 'GET /api/ai/usage', 'Failed to load AI usage logs');
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
-    await db.delete(aiUsageLogs);
+    await db.delete(aiUsageLogs).where(eq(aiUsageLogs.userId, user.id));
     return NextResponse.json({ cleared: true });
   } catch (err) {
-    console.error('DELETE /api/ai/usage error:', err);
-    return NextResponse.json({ error: 'Failed to clear AI usage logs' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/ai/usage', 'Failed to clear AI usage logs');
   }
 }

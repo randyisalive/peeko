@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
-import { ious, settings } from '@/db/schema';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
+import { ious } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { computeIouSummary, deriveIouStatus } from '@/lib/finance/ious';
 
 const createIouSchema = z.object({
@@ -18,31 +20,37 @@ const createIouSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const sp = req.nextUrl.searchParams;
     const profileId = sp.get('profileId');
+    const parsedProfile = profileId ? parseInt(profileId, 10) : NaN;
 
     const rows =
-      profileId && profileId !== 'all' && Number.isFinite(parseInt(profileId, 10)) && parseInt(profileId, 10) > 0
+      profileId && profileId !== 'all' && Number.isFinite(parsedProfile) && parsedProfile > 0
         ? await db
             .select()
             .from(ious)
-            .where(eq(ious.profileId, parseInt(profileId, 10)))
+            .where(and(eq(ious.userId, user.id), eq(ious.profileId, parsedProfile)))
             .orderBy(desc(ious.createdAt))
-        : await db.select().from(ious).orderBy(desc(ious.createdAt));
+        : await db
+            .select()
+            .from(ious)
+            .where(eq(ious.userId, user.id))
+            .orderBy(desc(ious.createdAt));
 
     return NextResponse.json({
       ious: rows,
       summary: computeIouSummary(rows),
     });
   } catch (err) {
-    console.error('GET /api/ious error:', err);
-    return NextResponse.json({ error: 'Failed to load IOUs' }, { status: 500 });
+    return handleApiError(err, 'GET /api/ious', 'Failed to load IOUs');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createIouSchema.safeParse(json);
@@ -54,8 +62,14 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
-    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
-    const effectiveProfileId = d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+    const refErr = await validateOwnedReferences(user.id, {
+      transactionId: d.transactionId ?? null,
+    });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
+    const effectiveProfileId = d.profileId ?? (await getUserActiveProfileId(user.id));
     const settledAmount = Math.min(d.amount, d.settledAmount);
     const status = deriveIouStatus(d.amount, settledAmount);
     const nowIso = new Date().toISOString();
@@ -63,6 +77,7 @@ export async function POST(req: NextRequest) {
     const [created] = await db
       .insert(ious)
       .values({
+        userId: user.id,
         personName: d.personName.trim(),
         direction: d.direction,
         amount: d.amount,
@@ -79,7 +94,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ iou: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/ious error:', err);
-    return NextResponse.json({ error: 'Failed to create IOU' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ious', 'Failed to create IOU');
   }
 }

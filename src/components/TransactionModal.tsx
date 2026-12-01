@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Plus, Trash2, X } from 'lucide-react';
+import { Camera, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import { formatMoney, fromMinor, toMinor } from '@/lib/finance/currency';
 import { enqueueOfflineTransaction } from '@/lib/offline/queue';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
@@ -113,6 +113,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   const [splitRows, setSplitRows] = useState<SplitDraftRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [pendingReceiptFile, setPendingReceiptFile] = useState<File | null>(null);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,6 +121,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
     if (!open) return;
     setError(null);
     setOcrStatus(null);
+    setPendingReceiptFile(null);
     if (initialTx) {
       setType(initialTx.type);
       setDate(initialTx.date);
@@ -261,6 +263,18 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
           return;
         }
 
+        const savedJson = (await res.json().catch(() => ({}))) as {
+          transaction?: { id: number };
+        };
+        const savedTxId = initialTx?.id ?? savedJson.transaction?.id;
+        if (pendingReceiptFile && savedTxId) {
+          const formData = new FormData();
+          formData.append('file', pendingReceiptFile);
+          formData.append('profileId', String(entryProfileId ?? 1));
+          formData.append('transactionId', String(savedTxId));
+          await fetch('/api/attachments', { method: 'POST', body: formData });
+        }
+
         bumpDataVersion();
         onSaved?.();
         onClose();
@@ -284,6 +298,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   async function handleReceiptUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPendingReceiptFile(file);
     setError(null);
     setOcrStatus(null);
     setScanningReceipt(true);
@@ -625,6 +640,42 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-sm"
             />
           </FormField>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+            <span className="truncate">
+              {pendingReceiptFile
+                ? `Attached: ${pendingReceiptFile.name}`
+                : 'Attach receipt or invoice to local vault'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {pendingReceiptFile && (
+              <button
+                type="button"
+                onClick={() => setPendingReceiptFile(null)}
+                className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-400"
+              >
+                Remove
+              </button>
+            )}
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <Paperclip className="h-3 w-3" />
+              {pendingReceiptFile ? 'Change File' : 'Attach File'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setPendingReceiptFile(f);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">

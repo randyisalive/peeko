@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categorizationRules } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { parseRuleTags } from '@/lib/finance/rules';
 
 const patchRuleSchema = z.object({
@@ -21,6 +23,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const ruleId = parseInt(id, 10);
@@ -35,6 +38,14 @@ export async function PATCH(
     }
 
     const d = parsed.data;
+    const refErr = await validateOwnedReferences(user.id, {
+      categoryId: d.categoryId,
+      accountId: d.accountId,
+    });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const updateData: Record<string, unknown> = {};
     if (d.pattern !== undefined) updateData.pattern = d.pattern.trim();
     if (d.matchType !== undefined) updateData.matchType = d.matchType;
@@ -50,7 +61,7 @@ export async function PATCH(
     const [updated] = await db
       .update(categorizationRules)
       .set(updateData)
-      .where(eq(categorizationRules.id, ruleId))
+      .where(and(eq(categorizationRules.id, ruleId), eq(categorizationRules.userId, user.id)))
       .returning();
 
     if (!updated) {
@@ -61,16 +72,16 @@ export async function PATCH(
       rule: { ...updated, tags: parseRuleTags(updated.tags) },
     });
   } catch (err) {
-    console.error('PATCH /api/rules/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update rule' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/rules/[id]', 'Failed to update rule');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const ruleId = parseInt(id, 10);
@@ -78,10 +89,15 @@ export async function DELETE(
       return NextResponse.json({ error: 'Invalid rule ID' }, { status: 400 });
     }
 
-    await db.delete(categorizationRules).where(eq(categorizationRules.id, ruleId));
+    const deleted = await db
+      .delete(categorizationRules)
+      .where(and(eq(categorizationRules.id, ruleId), eq(categorizationRules.userId, user.id)))
+      .returning({ id: categorizationRules.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/rules/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete rule' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/rules/[id]', 'Failed to delete rule');
   }
 }

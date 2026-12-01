@@ -157,6 +157,30 @@ Verify that reimporting a statement never creates another copy of an already mat
 
 ---
 
+## Phase 8 — v1.4: Receipts Vault, Monthly Budget Overrides & Annual Insights (Completed)
+
+Focus: Close the loop between daily receipts, irregular monthly budgets, and year-end financial reviews while keeping all data local, private, and verifiable in integer minor units.
+
+- [x] **Local Receipt & Document Vault**
+  - Save receipt photos, invoices, and warranty PDFs locally (`./data/attachments/<profileId>/`) linked via a new `attachments` table rather than discarding files after 9Router Receipt OCR.
+  - Provide inline lightbox/PDF preview from transaction and loan details, filter transactions by *"Has receipt"* / *"Missing receipt (tax-deductible)"*, export a **Year-End Tax ZIP** alongside the CSV/PDF summary, and optionally include attachments in encrypted `.enc.json` backups and self-hosted sync targets.
+- [x] **Per-Month Budget Overrides & Seasonal Planning**
+  - Add a `category_budget_overrides` table (`profileId`, `categoryId`, `month`, `amount`) to adjust individual months (holidays, travel, annual bills) without altering the baseline `monthlyBudget` on `categories`.
+  - Support one-click *"Copy previous month's overrides"*, visual indicators in `/transactions` for overridden vs. baseline budgets, and deterministic budget resolution across `src/lib/finance/safe-to-spend.ts` and `src/lib/finance/rollover.ts` per workspace.
+- [x] **Annual & Custom-Range Financial Review (Year-in-Review)**
+  - Add a YoY / YTD / custom-range review view in `/analytics` featuring a Net Worth waterfall (starting balance → income → expenses → debt paydown → market/FX change → ending balance), top merchants, fastest-growing categories, 12-month savings-rate trajectory, and full-year realized vs. budgeted variance.
+  - Include a print/PDF stylesheet for offline archiving and an optional sanitized annual summary prompt for 9Router.
+- [x] **Unified Alerts Center & Self-Hosted Webhooks**
+  - Consolidate existing signals (overdue recurring bills, >30% credit card utilization, subscription price hikes, unreconciled statements, failed auto-backups) into a dismissible header Alerts Drawer with deep links and user-configurable threshold rules.
+  - Add strictly opt-in webhook delivery (disabled by default) for **ntfy**, **Gotify**, or generic webhook URLs on Docker/LAN deployments.
+- [x] **Trash / Undo Safety Net & Data Health Check**
+  - Support 30-day soft-delete and undo recovery (including bulk deletes) with automatic account balance recalculation and impacted statement review flagging before permanent purge.
+  - Add a Data Health panel in `/settings` surfacing uncategorized transactions, orphaned transfer legs, stale FX rates, and a one-click SQLite integrity check + `VACUUM`.
+
+Cover monthly budget override resolution, rollover interaction, YoY waterfall math, and soft-delete balance restoration in integer minor units with unit tests, verify new tables and workspace isolation with Drizzle migration tests, exercise receipt attach/export, monthly override, and trash restore flows in Playwright, and check form alignment and responsive layouts in light and dark modes at widths from 360px to 412px.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

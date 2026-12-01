@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, like, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { accounts, ious, loans, savingsGoals, transactions } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const q = (req.nextUrl.searchParams.get('q') ?? '').trim();
     if (!q) {
@@ -29,10 +31,14 @@ export async function GET(req: NextRequest) {
         })
         .from(transactions)
         .where(
-          or(
-            like(transactions.description, pat),
-            like(transactions.tags, pat),
-            like(transactions.notes, pat)
+          and(
+            eq(transactions.userId, user.id),
+            isNull(transactions.deletedAt),
+            or(
+              ilike(transactions.description, pat),
+              ilike(transactions.tags, pat),
+              ilike(transactions.notes, pat)
+            )
           )
         )
         .orderBy(desc(transactions.date))
@@ -46,7 +52,12 @@ export async function GET(req: NextRequest) {
           currency: accounts.currency,
         })
         .from(accounts)
-        .where(or(like(accounts.name, pat), like(accounts.institution, pat)))
+        .where(
+          and(
+            eq(accounts.userId, user.id),
+            or(ilike(accounts.name, pat), ilike(accounts.institution, pat))
+          )
+        )
         .limit(5),
       db
         .select({
@@ -56,7 +67,12 @@ export async function GET(req: NextRequest) {
           currentBalance: loans.currentBalance,
         })
         .from(loans)
-        .where(or(like(loans.name, pat), like(loans.lender, pat)))
+        .where(
+          and(
+            eq(loans.userId, user.id),
+            or(ilike(loans.name, pat), ilike(loans.lender, pat))
+          )
+        )
         .limit(5),
       db
         .select({
@@ -66,7 +82,7 @@ export async function GET(req: NextRequest) {
           targetAmount: savingsGoals.targetAmount,
         })
         .from(savingsGoals)
-        .where(like(savingsGoals.name, pat))
+        .where(and(eq(savingsGoals.userId, user.id), ilike(savingsGoals.name, pat)))
         .limit(5),
       db
         .select({
@@ -79,7 +95,12 @@ export async function GET(req: NextRequest) {
           status: ious.status,
         })
         .from(ious)
-        .where(or(like(ious.personName, pat), like(ious.description, pat)))
+        .where(
+          and(
+            eq(ious.userId, user.id),
+            or(ilike(ious.personName, pat), ilike(ious.description, pat))
+          )
+        )
         .limit(5),
     ]);
 
@@ -91,7 +112,6 @@ export async function GET(req: NextRequest) {
       ious: iouRows,
     });
   } catch (err) {
-    console.error('GET /api/search error:', err);
-    return NextResponse.json({ error: 'Search failed' }, { status: 500 });
+    return handleApiError(err, 'GET /api/search', 'Search failed');
   }
 }

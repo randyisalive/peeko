@@ -2,7 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
-  serverExternalPackages: ['@libsql/client'],
+  allowedDevOrigins: ['127.0.0.1'],
+  serverExternalPackages: ['pg'],
   outputFileTracingIncludes: {
     '/api/**': ['./drizzle/**'],
   },

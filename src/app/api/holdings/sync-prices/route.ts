@@ -1,17 +1,19 @@
-import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { holdings, settings } from '@/db/schema';
-import { getFxRatesMap } from '@/lib/finance/ledger';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { convertToBaseMinor, toMinor } from '@/lib/finance/currency';
+import { getFxRatesMap } from '@/lib/finance/ledger';
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const [[cfg], allHoldings, fxMap] = await Promise.all([
-      db.select().from(settings).where(eq(settings.id, 1)),
-      db.select().from(holdings),
-      getFxRatesMap(),
+      db.select().from(settings).where(eq(settings.userId, user.id)),
+      db.select().from(holdings).where(eq(holdings.userId, user.id)),
+      getFxRatesMap(user.id),
     ]);
 
     const baseCurrency = cfg?.currency ?? 'USD';
@@ -32,7 +34,7 @@ export async function POST() {
           )}?range=1d&interval=1d`,
           {
             signal: AbortSignal.timeout(6000),
-            headers: { 'User-Agent': 'FinSight-Local/1.2' },
+            headers: { 'User-Agent': 'FinSight/1.4' },
             cache: 'no-store',
           }
         );
@@ -66,14 +68,13 @@ export async function POST() {
         if (quoteCurrency !== targetCurrency) {
           const usdMinor = convertToBaseMinor(quoteTotalMinor, quoteCurrency, 'USD', fxMap);
           const targetRate = fxMap.get(targetCurrency) ?? 1;
-          nextMarketValue =
-            targetRate > 0 ? Math.round(usdMinor / targetRate) : quoteTotalMinor;
+          nextMarketValue = targetRate > 0 ? Math.round(usdMinor / targetRate) : quoteTotalMinor;
         }
 
         await db
           .update(holdings)
           .set({ marketValue: nextMarketValue, updatedAt: nowIso })
-          .where(eq(holdings.id, h.id));
+          .where(and(eq(holdings.id, h.id), eq(holdings.userId, user.id)));
 
         updated.push({ id: h.id, symbol: h.symbol, marketValue: nextMarketValue });
       } catch (err) {
@@ -87,10 +88,10 @@ export async function POST() {
 
     return NextResponse.json({ ok: true, updated, skipped });
   } catch (err) {
-    console.error('POST /api/holdings/sync-prices error:', err);
-    return NextResponse.json(
-      { error: 'Failed to refresh live investment prices' },
-      { status: 500 }
+    return handleApiError(
+      err,
+      'POST /api/holdings/sync-prices',
+      'Failed to refresh live investment prices'
     );
   }
 }

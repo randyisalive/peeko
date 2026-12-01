@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { loans } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
 const patchLoanSchema = z.object({
@@ -26,6 +27,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const loanId = parseInt(id, 10);
@@ -51,36 +53,41 @@ export async function PATCH(
     const [updated] = await db
       .update(loans)
       .set(updateValues)
-      .where(eq(loans.id, loanId))
+      .where(and(eq(loans.id, loanId), eq(loans.userId, user.id)))
       .returning();
 
     if (!updated) {
       return NextResponse.json({ error: 'Loan not found' }, { status: 404 });
     }
-    await syncCurrentNetWorthSnapshot();
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ loan: updated });
   } catch (err) {
-    console.error('PATCH /api/loans/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update loan' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/loans/[id]', 'Failed to update loan');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const loanId = parseInt(id, 10);
     if (!Number.isFinite(loanId)) {
       return NextResponse.json({ error: 'Invalid loan ID' }, { status: 400 });
     }
-    await db.delete(loans).where(eq(loans.id, loanId));
-    await syncCurrentNetWorthSnapshot();
+    const deleted = await db
+      .delete(loans)
+      .where(and(eq(loans.id, loanId), eq(loans.userId, user.id)))
+      .returning({ id: loans.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Loan not found' }, { status: 404 });
+    }
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/loans/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete loan' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/loans/[id]', 'Failed to delete loan');
   }
 }

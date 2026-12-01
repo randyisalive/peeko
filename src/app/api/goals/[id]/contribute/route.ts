@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories, savingsGoals } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { insertTransactionWithEffects } from '@/lib/finance/ledger';
 
 const contributeSchema = z.object({
@@ -18,6 +20,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const goalId = parseInt(id, 10);
@@ -25,7 +28,10 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid goal ID' }, { status: 400 });
     }
 
-    const [goal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, goalId));
+    const [goal] = await db
+      .select()
+      .from(savingsGoals)
+      .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, user.id)));
     if (!goal) {
       return NextResponse.json({ error: 'Goal not found' }, { status: 404 });
     }
@@ -36,13 +42,23 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid contribution payload' }, { status: 400 });
     }
 
+    const d = parsed.data;
+    const refErr = await validateOwnedReferences(user.id, {
+      accountId: d.accountId ?? null,
+      toAccountId: d.toAccountId ?? null,
+    });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const [savingsCat] = await db
       .select()
       .from(categories)
-      .where(eq(categories.bucket, 'savings'));
+      .where(and(eq(categories.userId, user.id), eq(categories.bucket, 'savings')));
 
-    const d = parsed.data;
     const tx = await insertTransactionWithEffects({
+      userId: user.id,
+      profileId: goal.profileId,
       date: d.date,
       amount: d.amount,
       type: d.toAccountId ? 'transfer' : 'expense',
@@ -58,10 +74,12 @@ export async function POST(
       createdAt: new Date().toISOString(),
     });
 
-    const [updatedGoal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, goal.id));
+    const [updatedGoal] = await db
+      .select()
+      .from(savingsGoals)
+      .where(and(eq(savingsGoals.id, goal.id), eq(savingsGoals.userId, user.id)));
     return NextResponse.json({ transaction: tx, goal: updatedGoal }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/goals/[id]/contribute error:', err);
-    return NextResponse.json({ error: 'Failed to contribute to goal' }, { status: 500 });
+    return handleApiError(err, 'POST /api/goals/[id]/contribute', 'Failed to contribute to goal');
   }
 }

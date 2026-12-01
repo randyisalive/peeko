@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const applySchema = z.object({
   proposals: z
@@ -17,6 +18,7 @@ const applySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = applySchema.safeParse(json);
@@ -29,14 +31,13 @@ export async function POST(req: NextRequest) {
       const [updated] = await db
         .update(categories)
         .set({ monthlyBudget: item.suggestedMonthlyBudget })
-        .where(eq(categories.id, item.categoryId))
+        .where(and(eq(categories.id, item.categoryId), eq(categories.userId, user.id)))
         .returning();
       if (updated) updatedCount++;
     }
 
     return NextResponse.json({ ok: true, updatedCount });
   } catch (err) {
-    console.error('POST /api/ai/apply-budgets error:', err);
-    return NextResponse.json({ error: 'Failed to apply budget proposals' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ai/apply-budgets', 'Failed to apply budget proposals');
   }
 }

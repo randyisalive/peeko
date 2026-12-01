@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { transactions, transactionSplits } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import {
   applyTransactionEffects,
   syncCurrentNetWorthSnapshot,
 } from '@/lib/finance/ledger';
+import { softDeleteTransactionsByIds } from '@/lib/finance/trash';
 
 const splitItemSchema = z.object({
   categoryId: z.number().int().positive().nullable(),
@@ -30,11 +33,12 @@ const updateTxSchema = z.object({
   splits: z.array(splitItemSchema).optional(),
 });
 
-export async function PATCH(
+export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const txId = parseInt(id, 10);
@@ -42,7 +46,49 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 });
     }
 
-    const [existing] = await db.select().from(transactions).where(eq(transactions.id, txId));
+    const [existing] = await db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.id, txId),
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt)
+        )
+      );
+    if (!existing) {
+      return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ transaction: existing });
+  } catch (err) {
+    return handleApiError(err, 'GET /api/transactions/[id]', 'Failed to load transaction');
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await requireUser(req);
+    await ensureDbReady();
+    const { id } = await context.params;
+    const txId = parseInt(id, 10);
+    if (!Number.isFinite(txId)) {
+      return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.id, txId),
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt)
+        )
+      );
     if (!existing) {
       return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
     }
@@ -65,9 +111,44 @@ export async function PATCH(
       }
     }
 
-    await applyTransactionEffects(existing, -1);
-
     const nextType = d.type ?? existing.type;
+    const nextCategoryId =
+      d.splits && d.splits.length > 0
+        ? d.splits[0].categoryId
+        : d.categoryId !== undefined
+          ? d.categoryId
+          : existing.categoryId;
+    const nextAccountId = d.accountId !== undefined ? d.accountId : existing.accountId;
+    const nextToAccountId =
+      nextType === 'transfer'
+        ? d.toAccountId !== undefined
+          ? d.toAccountId
+          : existing.toAccountId
+        : null;
+    const nextLoanId = d.loanId !== undefined ? d.loanId : existing.loanId;
+    const nextGoalId = d.goalId !== undefined ? d.goalId : existing.goalId;
+
+    const refError = await validateOwnedReferences(user.id, {
+      categoryId: nextCategoryId,
+      accountId: nextAccountId,
+      toAccountId: nextToAccountId,
+      loanId: nextLoanId,
+      goalId: nextGoalId,
+    });
+    if (refError) {
+      return NextResponse.json({ error: refError }, { status: 404 });
+    }
+    if (d.splits) {
+      for (const sp of d.splits) {
+        if (sp.categoryId !== null) {
+          const spErr = await validateOwnedReferences(user.id, { categoryId: sp.categoryId });
+          if (spErr) return NextResponse.json({ error: spErr }, { status: 404 });
+        }
+      }
+    }
+
+    await applyTransactionEffects(user.id, existing, -1);
+
     const [updated] = await db
       .update(transactions)
       .set({
@@ -79,30 +160,28 @@ export async function PATCH(
         tags: d.tags !== undefined ? JSON.stringify(d.tags) : existing.tags,
         isTaxDeductible:
           d.isTaxDeductible !== undefined ? d.isTaxDeductible : existing.isTaxDeductible,
-        categoryId:
-          d.splits && d.splits.length > 0
-            ? d.splits[0].categoryId
-            : d.categoryId !== undefined
-              ? d.categoryId
-              : existing.categoryId,
-        accountId: d.accountId !== undefined ? d.accountId : existing.accountId,
-        toAccountId:
-          nextType === 'transfer'
-            ? d.toAccountId !== undefined
-              ? d.toAccountId
-              : existing.toAccountId
-            : null,
-        loanId: d.loanId !== undefined ? d.loanId : existing.loanId,
-        goalId: d.goalId !== undefined ? d.goalId : existing.goalId,
+        categoryId: nextCategoryId,
+        accountId: nextAccountId,
+        toAccountId: nextToAccountId,
+        loanId: nextLoanId,
+        goalId: nextGoalId,
       })
-      .where(eq(transactions.id, txId))
+      .where(and(eq(transactions.id, txId), eq(transactions.userId, user.id)))
       .returning();
 
     if (d.splits !== undefined) {
-      await db.delete(transactionSplits).where(eq(transactionSplits.transactionId, txId));
+      await db
+        .delete(transactionSplits)
+        .where(
+          and(
+            eq(transactionSplits.transactionId, txId),
+            eq(transactionSplits.userId, user.id)
+          )
+        );
       if (d.splits.length > 0) {
         await db.insert(transactionSplits).values(
           d.splits.map((sp) => ({
+            userId: user.id,
             transactionId: txId,
             categoryId: sp.categoryId,
             amount: sp.amount,
@@ -112,21 +191,21 @@ export async function PATCH(
       }
     }
 
-    await applyTransactionEffects(updated, 1);
-    await syncCurrentNetWorthSnapshot();
+    await applyTransactionEffects(user.id, updated, 1);
+    await syncCurrentNetWorthSnapshot(user.id);
 
     return NextResponse.json({ transaction: updated });
   } catch (err) {
-    console.error('PATCH /api/transactions/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update transaction' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/transactions/[id]', 'Failed to update transaction');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const txId = parseInt(id, 10);
@@ -134,18 +213,28 @@ export async function DELETE(
       return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 });
     }
 
-    const [existing] = await db.select().from(transactions).where(eq(transactions.id, txId));
+    const [existing] = await db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.id, txId),
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt)
+        )
+      );
     if (!existing) {
       return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
     }
 
-    await applyTransactionEffects(existing, -1);
-    await db.delete(transactions).where(eq(transactions.id, txId));
-    await syncCurrentNetWorthSnapshot();
+    const result = await softDeleteTransactionsByIds(user.id, [txId]);
 
-    return NextResponse.json({ deleted: true });
+    return NextResponse.json({
+      deleted: true,
+      softDeletedIds: result.softDeletedIds,
+      impactedStatementReviews: result.impactedStatementReviews,
+    });
   } catch (err) {
-    console.error('DELETE /api/transactions/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete transaction' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/transactions/[id]', 'Failed to delete transaction');
   }
 }

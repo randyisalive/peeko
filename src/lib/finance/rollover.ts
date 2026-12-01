@@ -36,24 +36,41 @@ function readSpent(
   return source[id] ?? 0;
 }
 
+function readOptionalBudget(
+  source: Record<number, number> | Map<number, number> | undefined,
+  id: number
+): number | undefined {
+  if (!source) return undefined;
+  return source instanceof Map ? source.get(id) : source[id];
+}
+
+export interface BudgetRolloverOptions {
+  prevMonthBudgetsByCat?: Record<number, number> | Map<number, number>;
+  currMonthBudgetsByCat?: Record<number, number> | Map<number, number>;
+}
+
 /**
- * Computes monthly budget carry-over from previous month unused allowance (clamped at 0).
+ * Computes monthly budget carry-over from previous month unused allowance (clamped at 0),
+ * supporting per-month budget overrides for both previous and current months.
  */
 export function calculateBudgetRollovers(
   categories: RolloverCategoryLike[],
   prevMonthSpentByCat: Record<number, number> | Map<number, number>,
-  currentMonthSpentByCat: Record<number, number> | Map<number, number>
+  currentMonthSpentByCat: Record<number, number> | Map<number, number>,
+  options?: BudgetRolloverOptions
 ): Map<number, CategoryRolloverStatus> {
   const result = new Map<number, CategoryRolloverStatus>();
 
   for (const cat of categories) {
     const prevSpent = readSpent(prevMonthSpentByCat, cat.id);
     const currentSpent = readSpent(currentMonthSpentByCat, cat.id);
+    const prevBudget = readOptionalBudget(options?.prevMonthBudgetsByCat, cat.id) ?? cat.monthlyBudget;
+    const currBudget = readOptionalBudget(options?.currMonthBudgetsByCat, cat.id) ?? cat.monthlyBudget;
     const carryOverMinor =
-      cat.rolloverEnabled && cat.monthlyBudget > 0
-        ? Math.max(0, cat.monthlyBudget - prevSpent)
+      cat.rolloverEnabled && prevBudget > 0
+        ? Math.max(0, prevBudget - prevSpent)
         : 0;
-    const effectiveBudgetMinor = cat.monthlyBudget + carryOverMinor;
+    const effectiveBudgetMinor = currBudget + carryOverMinor;
     const remainingMinor = effectiveBudgetMinor - currentSpent;
 
     result.set(cat.id, {

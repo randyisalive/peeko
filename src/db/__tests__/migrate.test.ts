@@ -1,38 +1,126 @@
-import { describe, expect, it } from 'vitest';
-import { createClient } from '@libsql/client';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Pool } from 'pg';
 import { runVersionedMigrations } from '../migrate';
 
-describe('versioned SQLite migrations', () => {
-  it('applies all versioned migrations cleanly on a fresh DB and is idempotent on re-run', async () => {
-    const client = createClient({ url: 'file::memory:' });
+const ADMIN_PG_URL =
+  process.env.TEST_POSTGRES_ADMIN_URL ||
+  'postgresql://finsight:finsight@127.0.0.1:5432/postgres';
+const TEST_DB_NAME = 'finsight_unit_migrate_test';
+const TEST_DB_URL =
+  process.env.TEST_POSTGRES_UNIT_URL ||
+  `postgresql://finsight:finsight@127.0.0.1:5432/${TEST_DB_NAME}`;
 
-    const firstRun = await runVersionedMigrations(client);
-    expect(firstRun.applied).toEqual([
-      '0000_initial',
-      '0001_phase1_phase2',
-      '0002_phase3_phase4',
-      '0003_phase5_phase6',
-      '0004_dynamic_recurring_date',
-      '0005_statement_reviews',
-    ]);
-    expect(firstRun.totalApplied).toBe(6);
+describe('versioned PostgreSQL migrations', () => {
+  let adminPool: Pool;
+  let testPool: Pool;
 
-    const tablesRes = await client.execute(
-      `SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;`
+  beforeAll(async () => {
+    adminPool = new Pool({ connectionString: ADMIN_PG_URL });
+    await adminPool.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid();`,
+      [TEST_DB_NAME]
     );
-    const tableNames = tablesRes.rows.map((r) => String(r.name));
-    expect(tableNames).toContain('settings');
-    expect(tableNames).toContain('transaction_splits');
-    expect(tableNames).toContain('ai_usage_logs');
-    expect(tableNames).toContain('sync_targets');
-    expect(tableNames).toContain('categorization_rules');
-    expect(tableNames).toContain('profiles');
-    expect(tableNames).toContain('ious');
-    expect(tableNames).toContain('statement_reviews');
-    expect(tableNames).toContain('_finsight_migrations');
+    await adminPool.query(`DROP DATABASE IF EXISTS ${TEST_DB_NAME};`);
+    await adminPool.query(`CREATE DATABASE ${TEST_DB_NAME};`);
+    testPool = new Pool({ connectionString: TEST_DB_URL });
+  });
 
-    const secondRun = await runVersionedMigrations(client);
+  afterAll(async () => {
+    await testPool?.end();
+    await adminPool?.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid();`,
+      [TEST_DB_NAME]
+    );
+    await adminPool?.query(`DROP DATABASE IF EXISTS ${TEST_DB_NAME};`);
+    await adminPool?.end();
+  });
+
+  it('applies PostgreSQL schema idempotently, uses 64-bit bigint amounts, and provisions users safely', async () => {
+    const firstRun = await runVersionedMigrations(testPool);
+    expect(firstRun.applied).toEqual(['0000_postgres_init']);
+    expect(firstRun.totalApplied).toBe(1);
+
+    const tablesRes = await testPool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
+    );
+    const tableNames = tablesRes.rows.map((r) => r.table_name);
+    for (const expected of [
+      'users',
+      'sessions',
+      'settings',
+      'profiles',
+      'accounts',
+      'statement_reviews',
+      'categories',
+      'loans',
+      'savings_goals',
+      'recurring_transactions',
+      'transactions',
+      'transaction_splits',
+      'csv_presets',
+      'fx_rates',
+      'holdings',
+      'net_worth_snapshots',
+      'ai_reports',
+      'ai_usage_logs',
+      'sync_targets',
+      'categorization_rules',
+      'ious',
+      'attachments',
+      'category_budget_overrides',
+      'alert_rules',
+      'alert_dismissals',
+      'webhook_targets',
+      '_finsight_migrations',
+    ]) {
+      expect(tableNames).toContain(expected);
+    }
+
+    const txColsRes = await testPool.query<{ column_name: string; data_type: string }>(
+      `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions';`
+    );
+    const amountCol = txColsRes.rows.find((c) => c.column_name === 'amount');
+    expect(amountCol?.data_type).toBe('bigint');
+    expect(txColsRes.rows.some((c) => c.column_name === 'user_id')).toBe(true);
+    expect(txColsRes.rows.some((c) => c.column_name === 'deleted_at')).toBe(true);
+
+    const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(6);
+    expect(secondRun.totalApplied).toBe(1);
+
+    vi.stubEnv('DATABASE_URL', TEST_DB_URL);
+    vi.resetModules();
+    const { db, pool, provisionNewUser } = await import('../index');
+    const { categories, fxRates, profiles, settings, users } = await import('../schema');
+    const { eq } = await import('drizzle-orm');
+
+    const nowIso = new Date().toISOString();
+    const userId = 'unit-test-user-1';
+    await db.insert(users).values({
+      id: userId,
+      googleSub: 'google-sub-unit-1',
+      email: 'unit1@finsight.test',
+      name: 'Unit One',
+      avatarUrl: '',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    const firstProvision = await provisionNewUser(userId);
+    const secondProvision = await provisionNewUser(userId);
+    expect(secondProvision.activeProfileId).toBe(firstProvision.activeProfileId);
+
+    const userSettings = await db.select().from(settings).where(eq(settings.userId, userId));
+    const userProfiles = await db.select().from(profiles).where(eq(profiles.userId, userId));
+    const userCats = await db.select().from(categories).where(eq(categories.userId, userId));
+    const userFx = await db.select().from(fxRates).where(eq(fxRates.userId, userId));
+
+    expect(userSettings).toHaveLength(1);
+    expect(userProfiles).toHaveLength(1);
+    expect(userCats.length).toBeGreaterThanOrEqual(10);
+    expect(userFx.length).toBeGreaterThanOrEqual(5);
+
+    await pool.end();
+    vi.unstubAllEnvs();
   });
 });

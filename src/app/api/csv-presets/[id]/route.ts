@@ -1,23 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { csvPresets } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const presetId = parseInt(id, 10);
     if (!Number.isFinite(presetId)) {
       return NextResponse.json({ error: 'Invalid preset ID' }, { status: 400 });
     }
-    await db.delete(csvPresets).where(eq(csvPresets.id, presetId));
+    const deleted = await db
+      .delete(csvPresets)
+      .where(and(eq(csvPresets.id, presetId), eq(csvPresets.userId, user.id)))
+      .returning({ id: csvPresets.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Preset not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/csv-presets/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete preset' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/csv-presets/[id]', 'Failed to delete preset');
   }
 }

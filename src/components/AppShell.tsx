@@ -12,7 +12,7 @@ import {
   Landmark,
   LayoutDashboard,
   LineChart,
-  Lock,
+  LogOut,
   Menu,
   Moon,
   PiggyBank,
@@ -25,16 +25,13 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useFinance } from './FinanceContext';
+import { useFinance, type AuthUser } from './FinanceContext';
 import { TransactionModal } from './TransactionModal';
 import { CommandPalette } from './CommandPalette';
 import { OnboardingWizard } from './OnboardingWizard';
-import { RadixSelect } from './form';
+import { AlertsDrawer } from './AlertsDrawer';
 import { MotionButton, PageTransition } from './MotionPrimitives';
-import { LockGate } from './LockGate';
 import { MobileBottomBar } from './MobileBottomBar';
-import { fetchJson, queryKeys } from '@/lib/query/keys';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -46,12 +43,61 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+function UserAccountFooter({
+  user,
+  onSignOut,
+}: {
+  user: AuthUser | null;
+  onSignOut: () => void;
+}) {
+  if (!user) return null;
+  const initial = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+
+  return (
+    <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
+      <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/50">
+        {user.avatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt={user.name}
+            referrerPolicy="no-referrer"
+            className="h-9 w-9 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">
+            {initial}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+            {user.name}
+          </div>
+          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {user.email}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSignOut}
+          aria-label="Sign out"
+          title="Sign out"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-rose-400"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const queryClient = useQueryClient();
+  const isLoginRoute = pathname === '/login';
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const {
-    settings,
+    user,
+    authLoading,
+    signOut,
     month,
     shiftMonth,
     resolvedTheme,
@@ -60,32 +106,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     openQuickAdd,
     closeQuickAdd,
     openCommandPalette,
-    activeProfileId,
-    setActiveProfile,
     isOnline,
     pendingOfflineCount,
     syncOfflineQueue,
   } = useFinance();
-
-  const { data: profileData } = useQuery({
-    queryKey: queryKeys.profiles,
-    queryFn: () =>
-      fetchJson<{
-        profiles: Array<{ id: number; name: string; color: string; icon: string }>;
-      }>('/api/profiles'),
-    staleTime: 60_000,
-  });
-
-  const profiles = profileData?.profiles ?? [];
-  const profileOptions = [
-    { value: '0', label: 'Combined Overview' },
-    ...profiles.map((p) => ({ value: String(p.id), label: p.name, color: p.color })),
-  ];
-
-  async function handleLockNow() {
-    await fetch('/api/auth/lock', { method: 'POST' });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.authStatus });
-  }
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -105,6 +129,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileNavOpen]);
 
+  if (isLoginRoute) {
+    return <>{children}</>;
+  }
+
   const formatMonthLabel = (ym: string) => {
     const [y, m] = ym.split('-').map(Number);
     if (!y || !m) return ym;
@@ -118,29 +146,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-[#090d16] dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-6 dark:border-slate-800 dark:bg-slate-900/90 lg:flex">
-        <div className="mb-4 flex items-center gap-2.5 px-2">
+        <div className="mb-6 flex items-center gap-2.5 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white shadow-sm">
             <Wallet className="h-5 w-5" />
           </div>
           <div>
             <div className="text-sm font-bold tracking-tight">FinSight</div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Private &amp; Local
+              Personal Finance
             </div>
           </div>
         </div>
-
-        {profiles.length > 0 && (
-          <div className="mb-5 px-1">
-            <RadixSelect
-              size="sm"
-              ariaLabel="Workspace profile"
-              value={String(activeProfileId)}
-              onValueChange={(v) => void setActiveProfile(parseInt(v, 10) || 0)}
-              options={profileOptions}
-            />
-          </div>
-        )}
 
         <nav className="flex-1 space-y-1">
           {NAV_ITEMS.map((item) => {
@@ -169,6 +185,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+
+        <UserAccountFooter user={user} onSignOut={() => void signOut()} />
       </aside>
 
       {/* Mobile Drawer */}
@@ -190,7 +208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               transition={{ type: 'spring', stiffness: 380, damping: 34 }}
               className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl dark:bg-slate-900"
             >
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-5 flex items-center justify-between">
                 <div className="flex items-center gap-2 font-bold">
                   <Wallet className="h-5 w-5 text-sky-600" />
                   <span>FinSight</span>
@@ -204,21 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              {profiles.length > 0 && (
-                <div className="mb-4">
-                  <RadixSelect
-                    size="sm"
-                    ariaLabel="Mobile workspace profile"
-                    value={String(activeProfileId)}
-                    onValueChange={(v) => {
-                      void setActiveProfile(parseInt(v, 10) || 0);
-                      setMobileNavOpen(false);
-                    }}
-                    options={profileOptions}
-                  />
-                </div>
-              )}
-              <nav className="space-y-1">
+              <nav className="flex-1 space-y-1">
                 {NAV_ITEMS.map((item) => {
                   const active = pathname === item.href;
                   const Icon = item.icon;
@@ -239,6 +243,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   );
                 })}
               </nav>
+
+              <UserAccountFooter user={user} onSignOut={() => void signOut()} />
             </motion.aside>
           </div>
         )}
@@ -257,7 +263,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-4 w-4" />
             </button>
 
-            {/* Global Month Selector */}
             <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
               <MotionButton
                 type="button"
@@ -335,17 +340,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>Add Transaction</span>
             </MotionButton>
 
-            {settings?.lockEnabled && (
-              <MotionButton
-                type="button"
-                onClick={handleLockNow}
-                aria-label="Lock app"
-                title="Lock app"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:h-10 sm:w-10"
-              >
-                <Lock className="h-4 w-4" />
-              </MotionButton>
-            )}
+            {user && <AlertsDrawer />}
 
             <MotionButton
               type="button"
@@ -363,16 +358,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-3.5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
-          <LockGate>
+          {authLoading || !user ? (
+            <div className="flex min-h-[50vh] items-center justify-center">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" />
+            </div>
+          ) : (
             <PageTransition routeKey={pathname}>{children}</PageTransition>
-          </LockGate>
+          )}
         </main>
       </div>
 
-      <MobileBottomBar />
-      <TransactionModal open={isQuickAddOpen} onClose={closeQuickAdd} />
-      <CommandPalette />
-      <OnboardingWizard />
+      {user && (
+        <>
+          <MobileBottomBar />
+          <TransactionModal open={isQuickAddOpen} onClose={closeQuickAdd} />
+          <CommandPalette />
+          <OnboardingWizard />
+        </>
+      )}
     </div>
   );
 }

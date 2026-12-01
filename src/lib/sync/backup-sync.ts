@@ -1,13 +1,17 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { encryptBackupJson } from '@/lib/security/crypto';
+import { decryptSecret, encryptBackupJson } from '@/lib/security/crypto';
 import { buildBackupSnapshotObject } from './backup-data';
+import {
+  parseGoogleDriveSecret,
+  uploadToGoogleDrive,
+  type GoogleDriveCredentials,
+} from './google-drive';
 
 export interface SyncTargetRecord {
   id: number;
+  userId: string;
   name: string;
-  targetType: string; // 'local_folder' | 'webdav' | 's3'
+  targetType: string; // 'webdav' | 's3' | 'google_drive'
   endpointUrl: string;
   bucketOrPath: string;
   username: string;
@@ -87,13 +91,28 @@ export async function runSyncToTarget(
   target: SyncTargetRecord,
   passphrase?: string
 ): Promise<{ location: string; bytes: number }> {
-  const snapshot = await buildBackupSnapshotObject();
+  if (target.targetType === 'local_folder') {
+    throw new Error(
+      'Local folder sync is disabled in multi-user mode. Use Google Drive, S3, or WebDAV.'
+    );
+  }
+
+  const snapshot = await buildBackupSnapshotObject(target.userId);
   const rawJson = JSON.stringify(snapshot, null, 2);
+  const plainSecret = target.secret ? decryptSecret(target.secret) : '';
+
+  let driveCreds: GoogleDriveCredentials | null = null;
+  if (target.targetType === 'google_drive') {
+    driveCreds = parseGoogleDriveSecret(plainSecret);
+  }
 
   let outputText = rawJson;
   let ext = 'json';
   if (target.encryptBackup) {
-    const keyPhrase = passphrase || target.secret;
+    const keyPhrase =
+      target.targetType === 'google_drive'
+        ? passphrase || driveCreds?.backupPassphrase
+        : passphrase || plainSecret;
     if (!keyPhrase || keyPhrase.length < 4) {
       throw new Error('Encryption passphrase (min 4 chars) is required for encrypted sync.');
     }
@@ -104,14 +123,6 @@ export async function runSyncToTarget(
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `finsight-backup-${stamp}.${ext}`;
 
-  if (target.targetType === 'local_folder') {
-    const dirPath = path.resolve(target.bucketOrPath || './data/sync');
-    await fs.mkdir(dirPath, { recursive: true });
-    const fullPath = path.join(dirPath, filename);
-    await fs.writeFile(fullPath, outputText, 'utf8');
-    return { location: fullPath, bytes: Buffer.byteLength(outputText, 'utf8') };
-  }
-
   if (target.targetType === 'webdav') {
     const base = target.endpointUrl.replace(/\/+$/, '');
     const subPath = target.bucketOrPath.replace(/^\/+|\/+$/g, '');
@@ -119,8 +130,8 @@ export async function runSyncToTarget(
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    if (target.username || target.secret) {
-      const auth = Buffer.from(`${target.username}:${target.secret}`).toString('base64');
+    if (target.username || plainSecret) {
+      const auth = Buffer.from(`${target.username}:${plainSecret}`).toString('base64');
       headers.Authorization = `Basic ${auth}`;
     }
     const res = await fetch(targetUrl, { method: 'PUT', headers, body: outputText });
@@ -136,11 +147,24 @@ export async function runSyncToTarget(
       bucket: target.bucketOrPath.replace(/^\/+|\/+$/g, ''),
       objectKey: filename,
       accessKey: target.username,
-      secretKey: target.secret,
+      secretKey: plainSecret,
       body: outputText,
     });
     return {
       location: `${target.endpointUrl}/${target.bucketOrPath}/${filename}`,
+      bytes: Buffer.byteLength(outputText, 'utf8'),
+    };
+  }
+
+  if (target.targetType === 'google_drive' && driveCreds) {
+    const result = await uploadToGoogleDrive({
+      creds: driveCreds,
+      folderId: target.bucketOrPath.trim() || undefined,
+      fileName: filename,
+      body: outputText,
+    });
+    return {
+      location: result.webViewLink || `gdrive://${result.fileId}/${filename}`,
       bytes: Buffer.byteLength(outputText, 'utf8'),
     };
   }

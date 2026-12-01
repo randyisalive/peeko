@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { loans, settings } from '@/db/schema';
-import { calculateAmortizationSchedule } from '@/lib/finance/loans';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
+import { calculateAmortizationSchedule } from '@/lib/finance/loans';
 
 const createLoanSchema = z.object({
   name: z.string().min(1).max(120),
@@ -24,9 +25,14 @@ const createLoanSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const rawProfile = req.nextUrl.searchParams.get('profileId');
-    let rows = await db.select().from(loans).orderBy(desc(loans.apr));
+    let rows = await db
+      .select()
+      .from(loans)
+      .where(eq(loans.userId, user.id))
+      .orderBy(desc(loans.apr));
 
     if (rawProfile !== 'all' && rawProfile !== '0') {
       let filterProfileId: number | null = null;
@@ -34,7 +40,7 @@ export async function GET(req: NextRequest) {
         const parsed = parseInt(rawProfile, 10);
         if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
       } else {
-        const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+        const [cfg] = await db.select().from(settings).where(eq(settings.userId, user.id));
         if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
       }
       if (filterProfileId !== null) {
@@ -60,8 +66,10 @@ export async function GET(req: NextRequest) {
                 100,
                 Math.max(
                   0,
-                  Math.round(((loan.originalPrincipal - loan.currentBalance) / loan.originalPrincipal) * 1000) /
-                    10
+                  Math.round(
+                    ((loan.originalPrincipal - loan.currentBalance) / loan.originalPrincipal) *
+                      1000
+                  ) / 10
                 )
               )
             : 100,
@@ -70,13 +78,13 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ loans: enriched });
   } catch (err) {
-    console.error('GET /api/loans error:', err);
-    return NextResponse.json({ error: 'Failed to load loans' }, { status: 500 });
+    return handleApiError(err, 'GET /api/loans', 'Failed to load loans');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createLoanSchema.safeParse(json);
@@ -88,13 +96,12 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
-    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
-    const effectiveProfileId =
-      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+    const effectiveProfileId = d.profileId ?? (await getUserActiveProfileId(user.id));
     const nowIso = new Date().toISOString();
     const [created] = await db
       .insert(loans)
       .values({
+        userId: user.id,
         name: d.name.trim(),
         lender: d.lender.trim(),
         loanType: d.loanType,
@@ -112,10 +119,9 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
-    await syncCurrentNetWorthSnapshot();
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ loan: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/loans error:', err);
-    return NextResponse.json({ error: 'Failed to create loan' }, { status: 500 });
+    return handleApiError(err, 'POST /api/loans', 'Failed to create loan');
   }
 }

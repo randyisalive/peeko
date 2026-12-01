@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  Archive,
   Download,
   FileSpreadsheet,
   Printer,
@@ -25,6 +26,7 @@ import {
   Sliders,
   TrendingUp,
 } from 'lucide-react';
+import { AnnualReviewSection } from '@/components/AnnualReviewSection';
 import { useFinance } from '@/components/FinanceContext';
 import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
 import {
@@ -99,8 +101,8 @@ function amountFromIncomePercent(monthlyIncomeMinor: number, incomePct: number):
 }
 
 export default function AnalyticsPage() {
-  const { month, format, currency, bumpDataVersion } = useFinance();
-  const [tab, setTab] = useState<'forecast' | 'scenario' | 'subscriptions' | 'tax'>('forecast');
+  const { month, format, currency, bumpDataVersion, activeProfileId } = useFinance();
+  const [tab, setTab] = useState<'forecast' | 'annual' | 'scenario' | 'subscriptions' | 'tax'>('forecast');
   const [horizon, setHorizon] = useState<3 | 6 | 12>(6);
   const [taxYear, setTaxYear] = useState<string>(() => String(new Date().getFullYear()));
   const [savingSnapshot, setSavingSnapshot] = useState(false);
@@ -221,17 +223,19 @@ export default function AnalyticsPage() {
         onChange={setTab}
         tabs={[
           { key: 'forecast', label: 'Future Cash Forecast' },
+          { key: 'annual', label: 'Year-in-Review' },
           { key: 'scenario', label: 'What-If Calculator' },
           { key: 'subscriptions', label: 'Subscriptions & Price Increases' },
           { key: 'tax', label: 'Tax & Reimbursement List' },
         ]}
       />
 
-      {isLoading && !data && (
+      {isLoading && !data && tab !== 'annual' && (
         <div className="h-64 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
       )}
 
       <AnimatedTabPanel panelKey={tab}>
+        {tab === 'annual' && <AnnualReviewSection />}
         {tab === 'forecast' && data && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
@@ -811,11 +815,18 @@ export default function AnalyticsPage() {
                   />
                 </div>
                 <a
-                  href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}`}
+                  href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&profileId=${activeProfileId}`}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download CSV
+                </a>
+                <a
+                  href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&format=zip&profileId=${activeProfileId}`}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  Year-End Tax ZIP
                 </a>
                 <button
                   type="button"

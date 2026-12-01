@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { loadSampleData, resetAllData } from '@/db/seed';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const seedSchema = z.object({
   action: z.enum(['load_sample', 'reset']),
@@ -8,6 +9,7 @@ const seedSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     const json = await req.json();
     const parsed = seedSchema.safeParse(json);
     if (!parsed.success) {
@@ -15,14 +17,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (parsed.data.action === 'load_sample') {
-      await loadSampleData();
+      await loadSampleData(user.id);
       return NextResponse.json({ ok: true, action: 'load_sample' });
     } else {
-      await resetAllData();
+      await resetAllData(user.id);
       return NextResponse.json({ ok: true, action: 'reset' });
     }
   } catch (err) {
-    console.error('POST /api/seed error:', err);
-    return NextResponse.json({ error: 'Failed to seed/reset data' }, { status: 500 });
+    return handleApiError(err, 'POST /api/seed', 'Failed to seed/reset data');
   }
 }

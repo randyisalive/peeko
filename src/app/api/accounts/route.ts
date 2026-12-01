@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { accounts, settings } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
 const createAccountSchema = z.object({
@@ -20,9 +21,10 @@ const createAccountSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const rawProfile = req.nextUrl.searchParams.get('profileId');
-    let rows = await db.select().from(accounts);
+    let rows = await db.select().from(accounts).where(eq(accounts.userId, user.id));
 
     if (rawProfile === 'all' || rawProfile === '0') {
       return NextResponse.json({ accounts: rows });
@@ -33,7 +35,7 @@ export async function GET(req: NextRequest) {
       const parsed = parseInt(rawProfile, 10);
       if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
     } else {
-      const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+      const [cfg] = await db.select().from(settings).where(eq(settings.userId, user.id));
       if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
     }
 
@@ -43,13 +45,13 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ accounts: rows });
   } catch (err) {
-    console.error('GET /api/accounts error:', err);
-    return NextResponse.json({ error: 'Failed to load accounts' }, { status: 500 });
+    return handleApiError(err, 'GET /api/accounts', 'Failed to load accounts');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createAccountSchema.safeParse(json);
@@ -57,9 +59,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid account payload' }, { status: 400 });
     }
     const d = parsed.data;
-    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
-    const effectiveProfileId =
-      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+    const effectiveProfileId = d.profileId ?? (await getUserActiveProfileId(user.id));
 
     const nowIso = new Date().toISOString();
     const defaultLiquid = d.type === 'cash' || d.type === 'checking' || d.type === 'savings';
@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
     const [created] = await db
       .insert(accounts)
       .values({
+        userId: user.id,
         name: d.name.trim(),
         type: d.type,
         balance: d.balance,
@@ -82,10 +83,9 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
-    await syncCurrentNetWorthSnapshot();
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ account: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/accounts error:', err);
-    return NextResponse.json({ error: 'Failed to create account' }, { status: 500 });
+    return handleApiError(err, 'POST /api/accounts', 'Failed to create account');
   }
 }

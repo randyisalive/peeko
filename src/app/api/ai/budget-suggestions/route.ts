@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories } from '@/db/schema';
@@ -8,6 +9,7 @@ import {
   type BudgetSuggestionCategory,
 } from '@/lib/ai/prompts';
 import { buildFinancialSummaryForMonth } from '@/lib/ai/summary-builder';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { fromMinor, getCurrencyConfig } from '@/lib/finance/currency';
 
 const requestSchema = z.object({
@@ -25,6 +27,7 @@ const responseSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const parsedRequest = requestSchema.safeParse(await req.json().catch(() => ({})));
     if (!parsedRequest.success) {
@@ -32,11 +35,13 @@ export async function POST(req: NextRequest) {
     }
 
     const [{ summary, previousCategorySpending }, categoryRows] = await Promise.all([
-      buildFinancialSummaryForMonth(parsedRequest.data.month),
-      db.select().from(categories),
+      buildFinancialSummaryForMonth(user.id, parsedRequest.data.month),
+      db.select().from(categories).where(eq(categories.userId, user.id)),
     ]);
     const expenseCategories = categoryRows.filter((category) => category.type === 'expense');
-    const spendingById = new Map(summary.spendingByCategory.map((category) => [category.categoryId, category]));
+    const spendingById = new Map(
+      summary.spendingByCategory.map((category) => [category.categoryId, category])
+    );
     const budgetCategories: BudgetSuggestionCategory[] = expenseCategories.map((category) => ({
       categoryId: category.id,
       categoryName: category.name,
@@ -59,6 +64,7 @@ export async function POST(req: NextRequest) {
 
     if (eligible.length > 0) {
       const aiRes = await callNineRouterChat({
+        userId: user.id,
         messages: buildMonthlyBudgetSuggestionMessages(summary, eligible),
         task: 'reasoning',
         usageTask: 'breakdown',
@@ -70,7 +76,10 @@ export async function POST(req: NextRequest) {
 
       const validated = responseSchema.safeParse(extractJsonFromLlmText(aiRes.content));
       if (!validated.success) {
-        return NextResponse.json({ error: 'AI returned invalid budget suggestions. Please try again.' }, { status: 502 });
+        return NextResponse.json(
+          { error: 'AI returned invalid budget suggestions. Please try again.' },
+          { status: 502 }
+        );
       }
 
       for (const suggestion of validated.data.suggestions) {
@@ -80,7 +89,10 @@ export async function POST(req: NextRequest) {
         validated.data.suggestions.length !== eligible.length ||
         eligible.some((category) => !amounts.has(category.categoryId))
       ) {
-        return NextResponse.json({ error: 'AI returned incomplete budget suggestions. Please try again.' }, { status: 502 });
+        return NextResponse.json(
+          { error: 'AI returned incomplete budget suggestions. Please try again.' },
+          { status: 502 }
+        );
       }
     }
 
@@ -115,7 +127,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ month: summary.period, currency: summary.currency, suggestions });
   } catch (err) {
-    console.error('POST /api/ai/budget-suggestions error:', err);
-    return NextResponse.json({ error: 'Failed to generate monthly budget suggestions' }, { status: 500 });
+    return handleApiError(
+      err,
+      'POST /api/ai/budget-suggestions',
+      'Failed to generate monthly budget suggestions'
+    );
   }
 }

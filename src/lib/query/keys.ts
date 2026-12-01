@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 export const queryKeys = {
+  authMe: ['auth', 'me'] as const,
   settings: ['settings'] as const,
   routerHealth: ['routerHealth'] as const,
   dashboard: (month: string) => ['dashboard', month] as const,
@@ -20,12 +21,22 @@ export const queryKeys = {
   aiPayloadPreview: (month: string, currency: string) => ['aiPayloadPreview', month, currency] as const,
   aiReports: ['aiReports'] as const,
   aiUsage: ['aiUsage'] as const,
-  authStatus: ['authStatus'] as const,
   syncTargets: ['syncTargets'] as const,
   rules: ['rules'] as const,
   snapshots: ['snapshots'] as const,
   profiles: ['profiles'] as const,
   ious: ['ious'] as const,
+  attachments: (scope: { profileId?: number; transactionId?: number; loanId?: number }) =>
+    ['attachments', scope] as const,
+  budgetOverrides: (profileId: number, month: string) =>
+    ['budgetOverrides', profileId, month] as const,
+  annualReview: (profileId: number, start: string, end: string, compareStart: string, compareEnd: string) =>
+    ['annualReview', profileId, start, end, compareStart, compareEnd] as const,
+  alerts: (profileId: number, month: string) => ['alerts', profileId, month] as const,
+  alertRules: (profileId: number) => ['alertRules', profileId] as const,
+  webhooks: ['webhooks'] as const,
+  trash: (profileId: number) => ['trash', profileId] as const,
+  dataHealth: (profileId: number) => ['dataHealth', profileId] as const,
 };
 
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -41,7 +52,7 @@ export async function invalidateAllFinanceQueries(queryClient: QueryClient): Pro
   await queryClient.invalidateQueries({
     predicate: (q) => {
       const root = q.queryKey[0];
-      return root !== 'routerHealth';
+      return root !== 'routerHealth' && root !== 'auth';
     },
   });
 }

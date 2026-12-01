@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { like, or } from 'drizzle-orm';
+import { and, eq, isNull, like, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
-import { categories, transactions, transactionSplits } from '@/db/schema';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
+import {
+  categories,
+  categoryBudgetOverrides,
+  transactions,
+  transactionSplits,
+} from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
+import {
+  resolveMonthlyCategoryBudgets,
+  shiftYearMonth,
+} from '@/lib/finance/budget-overrides';
 import { calculateBudgetRollovers } from '@/lib/finance/rollover';
 
 const createCategorySchema = z.object({
@@ -16,33 +26,54 @@ const createCategorySchema = z.object({
   icon: z.string().optional().default('tag'),
 });
 
-function shiftMonthStr(ym: string, delta: number): string {
-  const [yStr, mStr] = ym.split('-');
-  const y = parseInt(yStr, 10) || new Date().getFullYear();
-  const m = parseInt(mStr, 10) || new Date().getMonth() + 1;
-  const total = y * 12 + (m - 1) + delta;
-  const ny = Math.floor(total / 12);
-  const nm = (total % 12) + 1;
-  return `${ny}-${String(nm).padStart(2, '0')}`;
-}
-
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const month = req.nextUrl.searchParams.get('month');
-    const rows = await db.select().from(categories);
+    const profileParam = req.nextUrl.searchParams.get('profileId');
+    const rows = await db
+      .select()
+      .from(categories)
+      .where(eq(categories.userId, user.id));
 
     if (!month || !/^\d{4}-\d{2}$/.test(month)) {
       return NextResponse.json({ categories: rows });
     }
 
-    const prevMonth = shiftMonthStr(month, -1);
-    const [txRows, splitRows] = await Promise.all([
+    const defaultProfileId = await getUserActiveProfileId(user.id);
+    const parsedProfile = profileParam ? parseInt(profileParam, 10) : NaN;
+    const requestedProfile = Number.isFinite(parsedProfile)
+      ? parsedProfile
+      : defaultProfileId;
+    const overrideProfileId = requestedProfile > 0 ? requestedProfile : defaultProfileId;
+
+    const prevMonth = shiftYearMonth(month, -1);
+    const txConditions: Array<SQL<unknown> | undefined> = [
+      eq(transactions.userId, user.id),
+      isNull(transactions.deletedAt),
+      or(like(transactions.date, `${month}%`), like(transactions.date, `${prevMonth}%`)),
+    ];
+    if (requestedProfile > 0) {
+      txConditions.push(eq(transactions.profileId, requestedProfile));
+    }
+
+    const [txRows, splitRows, overrideRows] = await Promise.all([
+      db.select().from(transactions).where(and(...txConditions)),
+      db.select().from(transactionSplits).where(eq(transactionSplits.userId, user.id)),
       db
         .select()
-        .from(transactions)
-        .where(or(like(transactions.date, `${month}%`), like(transactions.date, `${prevMonth}%`))),
-      db.select().from(transactionSplits),
+        .from(categoryBudgetOverrides)
+        .where(
+          and(
+            eq(categoryBudgetOverrides.userId, user.id),
+            eq(categoryBudgetOverrides.profileId, overrideProfileId),
+            or(
+              eq(categoryBudgetOverrides.month, month),
+              eq(categoryBudgetOverrides.month, prevMonth)
+            )
+          )
+        ),
     ]);
 
     const splitsByTx = new Map<number, typeof splitRows>();
@@ -70,35 +101,68 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const rollovers = calculateBudgetRollovers(rows, prevSpend, currSpend);
+    const currOverrideMap = new Map<number, number>();
+    const prevOverrideMap = new Map<number, number>();
+    for (const ov of overrideRows) {
+      if (ov.month === month) currOverrideMap.set(ov.categoryId, ov.amount);
+      else if (ov.month === prevMonth) prevOverrideMap.set(ov.categoryId, ov.amount);
+    }
+
+    const resolvedCurr = resolveMonthlyCategoryBudgets(rows, currOverrideMap);
+    const resolvedPrev = resolveMonthlyCategoryBudgets(rows, prevOverrideMap);
+    const currBudgetsForRollover = new Map<number, number>();
+    const prevBudgetsForRollover = new Map<number, number>();
+    for (const cat of rows) {
+      currBudgetsForRollover.set(
+        cat.id,
+        resolvedCurr.get(cat.id)?.effectiveBaseBudgetMinor ?? cat.monthlyBudget
+      );
+      prevBudgetsForRollover.set(
+        cat.id,
+        resolvedPrev.get(cat.id)?.effectiveBaseBudgetMinor ?? cat.monthlyBudget
+      );
+    }
+
+    const rollovers = calculateBudgetRollovers(rows, prevSpend, currSpend, {
+      prevMonthBudgetsByCat: prevBudgetsForRollover,
+      currMonthBudgetsByCat: currBudgetsForRollover,
+    });
+
     return NextResponse.json({
       categories: rows.map((cat) => {
         const st = rollovers.get(cat.id);
+        const res = resolvedCurr.get(cat.id);
         return {
           ...cat,
+          baseBudgetMinor: res?.baseBudgetMinor ?? cat.monthlyBudget,
+          overrideBudgetMinor: res?.overrideBudgetMinor ?? null,
+          isOverridden: res?.isOverridden ?? false,
           carryOverMinor: st?.carryOverMinor ?? 0,
           effectiveBudgetMinor: st?.effectiveBudgetMinor ?? cat.monthlyBudget,
+          spentMinor: st?.currentSpentMinor ?? 0,
         };
       }),
     });
   } catch (err) {
-    console.error('GET /api/categories error:', err);
-    return NextResponse.json({ error: 'Failed to load categories' }, { status: 500 });
+    return handleApiError(err, 'GET /api/categories', 'Failed to load categories');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createCategorySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid category payload' }, { status: 400 });
     }
-    const [created] = await db.insert(categories).values(parsed.data).returning();
+    const [created] = await db
+      .insert(categories)
+      .values({ ...parsed.data, userId: user.id })
+      .returning();
     return NextResponse.json({ category: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/categories error:', err);
-    return NextResponse.json({ error: 'Failed to create category' }, { status: 500 });
+    return handleApiError(err, 'POST /api/categories', 'Failed to create category');
   }
 }

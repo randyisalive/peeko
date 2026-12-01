@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import {
@@ -11,6 +11,7 @@ import {
   settings,
   transactions,
 } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const patchProfileSchema = z.object({
   name: z.string().min(1).max(60).optional(),
@@ -23,6 +24,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const profileId = parseInt(id, 10);
@@ -44,7 +46,7 @@ export async function PATCH(
     const [updated] = await db
       .update(profiles)
       .set(updateData)
-      .where(eq(profiles.id, profileId))
+      .where(and(eq(profiles.id, profileId), eq(profiles.userId, user.id)))
       .returning();
 
     if (!updated) {
@@ -53,50 +55,78 @@ export async function PATCH(
 
     return NextResponse.json({ profile: updated });
   } catch (err) {
-    console.error('PATCH /api/profiles/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update workspace' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/profiles/[id]', 'Failed to update workspace');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const profileId = parseInt(id, 10);
     if (!Number.isFinite(profileId)) {
       return NextResponse.json({ error: 'Invalid workspace ID' }, { status: 400 });
     }
-    if (profileId === 1) {
+
+    const userProfiles = await db
+      .select()
+      .from(profiles)
+      .where(eq(profiles.userId, user.id))
+      .orderBy(asc(profiles.id));
+
+    const targetProfile = userProfiles.find((p) => p.id === profileId);
+    if (!targetProfile) {
+      return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
+    }
+
+    const defaultProfileId = userProfiles[0]?.id;
+    if (userProfiles.length <= 1 || defaultProfileId === profileId) {
       return NextResponse.json(
         { error: 'The default Personal workspace cannot be deleted.' },
         { status: 400 }
       );
     }
 
-    // Reassign records back to Personal workspace (id = 1) before deleting
     await Promise.all([
-      db.update(accounts).set({ profileId: 1 }).where(eq(accounts.profileId, profileId)),
-      db.update(transactions).set({ profileId: 1 }).where(eq(transactions.profileId, profileId)),
-      db.update(loans).set({ profileId: 1 }).where(eq(loans.profileId, profileId)),
-      db.update(savingsGoals).set({ profileId: 1 }).where(eq(savingsGoals.profileId, profileId)),
-      db.update(ious).set({ profileId: 1 }).where(eq(ious.profileId, profileId)),
+      db
+        .update(accounts)
+        .set({ profileId: defaultProfileId })
+        .where(and(eq(accounts.profileId, profileId), eq(accounts.userId, user.id))),
+      db
+        .update(transactions)
+        .set({ profileId: defaultProfileId })
+        .where(and(eq(transactions.profileId, profileId), eq(transactions.userId, user.id))),
+      db
+        .update(loans)
+        .set({ profileId: defaultProfileId })
+        .where(and(eq(loans.profileId, profileId), eq(loans.userId, user.id))),
+      db
+        .update(savingsGoals)
+        .set({ profileId: defaultProfileId })
+        .where(and(eq(savingsGoals.profileId, profileId), eq(savingsGoals.userId, user.id))),
+      db
+        .update(ious)
+        .set({ profileId: defaultProfileId })
+        .where(and(eq(ious.profileId, profileId), eq(ious.userId, user.id))),
     ]);
 
-    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+    const [cfg] = await db.select().from(settings).where(eq(settings.userId, user.id));
     if (cfg && cfg.activeProfileId === profileId) {
       await db
         .update(settings)
-        .set({ activeProfileId: 1, updatedAt: new Date().toISOString() })
-        .where(eq(settings.id, 1));
+        .set({ activeProfileId: defaultProfileId, updatedAt: new Date().toISOString() })
+        .where(eq(settings.userId, user.id));
     }
 
-    await db.delete(profiles).where(eq(profiles.id, profileId));
+    await db
+      .delete(profiles)
+      .where(and(eq(profiles.id, profileId), eq(profiles.userId, user.id)));
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/profiles/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete workspace' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/profiles/[id]', 'Failed to delete workspace');
   }
 }

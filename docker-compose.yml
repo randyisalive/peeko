@@ -1,14 +1,40 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: finsight-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finsight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finsight}
+      POSTGRES_DB: ${POSTGRES_DB:-finsight}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finsight} -d ${POSTGRES_DB:-finsight}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: finsight-local
+    container_name: finsight-web
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${PORT:-3000}:3000"
     environment:
-      DATABASE_URL: file:/app/data/finance.db
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://${POSTGRES_USER:-finsight}:${POSTGRES_PASSWORD:-finsight}@postgres:5432/${POSTGRES_DB:-finsight}}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production-auth-secret}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-change-me-in-production-encryption-key}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       NINEROUTER_BASE_URL: ${NINEROUTER_BASE_URL:-http://host.docker.internal:20128/v1}
       NINEROUTER_API_KEY: ${NINEROUTER_API_KEY:-}
       NINEROUTER_MODEL: ${NINEROUTER_MODEL:-}
@@ -16,8 +42,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - finance_data:/app/data
-      # Optional: bind-mount a local folder instead of a named volume:
-      # - ./data:/app/data
 
 volumes:
+  postgres_data:
   finance_data:

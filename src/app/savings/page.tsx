@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   CreditCard,
@@ -155,11 +155,11 @@ export default function SavingsPage() {
     queryFn: () => fetchJson<{ rates: FxRateRow[] }>('/api/fx-rates'),
   });
 
-  const goals = goalsData?.goals ?? [];
-  const accounts = accsData?.accounts ?? [];
-  const holdingsList = holdData?.holdings ?? [];
+  const goals = useMemo(() => goalsData?.goals ?? [], [goalsData?.goals]);
+  const accounts = useMemo(() => accsData?.accounts ?? [], [accsData?.accounts]);
+  const holdingsList = useMemo(() => holdData?.holdings ?? [], [holdData?.holdings]);
   const portfolioSummary = holdData?.summary ?? null;
-  const fxRates = fxData?.rates ?? [];
+  const fxRates = useMemo(() => fxData?.rates ?? [], [fxData?.rates]);
   const netWorth = dashData?.netWorth ?? {
     totalAssets: 0,
     totalLiabilities: 0,

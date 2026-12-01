@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { savingsGoals, settings } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { calculateGoalProgress } from '@/lib/finance/metrics';
 
 const createGoalSchema = z.object({
@@ -20,9 +21,14 @@ const createGoalSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const rawProfile = req.nextUrl.searchParams.get('profileId');
-    let rows = await db.select().from(savingsGoals).orderBy(asc(savingsGoals.priority));
+    let rows = await db
+      .select()
+      .from(savingsGoals)
+      .where(eq(savingsGoals.userId, user.id))
+      .orderBy(asc(savingsGoals.priority));
 
     if (rawProfile !== 'all' && rawProfile !== '0') {
       let filterProfileId: number | null = null;
@@ -30,7 +36,7 @@ export async function GET(req: NextRequest) {
         const parsed = parseInt(rawProfile, 10);
         if (Number.isFinite(parsed) && parsed > 0) filterProfileId = parsed;
       } else {
-        const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
+        const [cfg] = await db.select().from(settings).where(eq(settings.userId, user.id));
         if (cfg && cfg.activeProfileId > 0) filterProfileId = cfg.activeProfileId;
       }
       if (filterProfileId !== null) {
@@ -44,13 +50,13 @@ export async function GET(req: NextRequest) {
     }));
     return NextResponse.json({ goals: enriched });
   } catch (err) {
-    console.error('GET /api/goals error:', err);
-    return NextResponse.json({ error: 'Failed to load goals' }, { status: 500 });
+    return handleApiError(err, 'GET /api/goals', 'Failed to load goals');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createGoalSchema.safeParse(json);
@@ -58,14 +64,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid savings goal payload' }, { status: 400 });
     }
     const d = parsed.data;
-    const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
-    const effectiveProfileId =
-      d.profileId ?? (cfg?.activeProfileId && cfg.activeProfileId > 0 ? cfg.activeProfileId : 1);
+    const effectiveProfileId = d.profileId ?? (await getUserActiveProfileId(user.id));
 
     const nowIso = new Date().toISOString();
     const [created] = await db
       .insert(savingsGoals)
       .values({
+        userId: user.id,
         name: d.name.trim(),
         targetAmount: d.targetAmount,
         currentAmount: d.currentAmount,
@@ -79,9 +84,11 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
-    return NextResponse.json({ goal: { ...created, ...calculateGoalProgress(created) } }, { status: 201 });
+    return NextResponse.json(
+      { goal: { ...created, ...calculateGoalProgress(created) } },
+      { status: 201 }
+    );
   } catch (err) {
-    console.error('POST /api/goals error:', err);
-    return NextResponse.json({ error: 'Failed to create savings goal' }, { status: 500 });
+    return handleApiError(err, 'POST /api/goals', 'Failed to create savings goal');
   }
 }

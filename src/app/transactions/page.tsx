@@ -4,16 +4,21 @@ import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Download,
+  Paperclip,
   Pencil,
   Play,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { BudgetOverridesPanel } from '@/components/BudgetOverridesPanel';
 import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
+import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { StatementReview } from '@/components/StatementReview';
+import { TrashDrawer } from '@/components/TrashDrawer';
 import { useFinance } from '@/components/FinanceContext';
 import { EditableTransaction, TransactionModal } from '@/components/TransactionModal';
 import {
@@ -73,6 +78,7 @@ interface TxRow {
   splits: SplitItem[];
   categoryName: string;
   accountName: string;
+  attachmentCount?: number;
 }
 
 interface CategoryRow {
@@ -83,6 +89,9 @@ interface CategoryRow {
   isFixed: boolean;
   rolloverEnabled?: boolean;
   monthlyBudget: number;
+  baseBudgetMinor?: number;
+  overrideBudgetMinor?: number | null;
+  isOverridden?: boolean;
   carryOverMinor?: number;
   effectiveBudgetMinor?: number;
   color: string;
@@ -158,14 +167,22 @@ export default function TransactionsPage() {
   const [filterType, setFilterType] = useState('all');
   const [filterCat, setFilterCat] = useState('all');
   const [filterAcc, setFilterAcc] = useState('all');
+  const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt' | 'missing_tax_receipt'>('all');
   const [monthScope, setMonthScope] = useState<'month' | 'all'>('month');
 
-  // Modals
+  // Modals & Phase 8 Drawers
   const [editTx, setEditTx] = useState<EditableTransaction | null>(null);
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [recModalOpen, setRecModalOpen] = useState(false);
   const [catModalOpen, setCatModalOpen] = useState(false);
+  const [receiptVaultTx, setReceiptVaultTx] = useState<{ id: number; description: string } | null>(null);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [undoDeleteState, setUndoDeleteState] = useState<{
+    ids: number[];
+    label: string;
+    impactedStatementReviews?: Array<{ accountName: string; month: string }>;
+  } | null>(null);
 
   // Import state (CSV + OFX/QIF)
   const [importKind, setImportKind] = useState<'csv' | 'statement'>('csv');
@@ -234,6 +251,7 @@ export default function TransactionsPage() {
     type: filterType,
     categoryId: filterCat,
     accountId: filterAcc,
+    receiptFilter,
     profileId: String(activeProfileId),
   };
 
@@ -246,17 +264,26 @@ export default function TransactionsPage() {
       if (filterType !== 'all') params.set('type', filterType);
       if (filterCat !== 'all') params.set('categoryId', filterCat);
       if (filterAcc !== 'all') params.set('accountId', filterAcc);
+      if (receiptFilter !== 'all') params.set('receiptFilter', receiptFilter);
       params.set('profileId', activeProfileId > 0 ? String(activeProfileId) : 'all');
       return fetchJson<{ transactions: TxRow[] }>(`/api/transactions?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
   });
 
+  const { data: trashData } = useQuery({
+    queryKey: queryKeys.trash(activeProfileId),
+    queryFn: () =>
+      fetchJson<{ transactions: Array<{ id: number }> }>(
+        `/api/transactions/trash?profileId=${activeProfileId}`
+      ),
+  });
+
   const { data: catData } = useQuery({
-    queryKey: [...queryKeys.categories, month],
+    queryKey: [...queryKeys.categories, month, activeProfileId],
     queryFn: () =>
       fetchJson<{ categories: CategoryRow[] }>(
-        `/api/categories?month=${encodeURIComponent(month)}`
+        `/api/categories?month=${encodeURIComponent(month)}&profileId=${activeProfileId}`
       ),
   });
 
@@ -333,8 +360,32 @@ export default function TransactionsPage() {
   }, [catData, currency]);
 
   async function handleDeleteTx(id: number) {
-    await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
-    bumpDataVersion();
+    const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      const json = (await res.json().catch(() => ({}))) as {
+        softDeletedIds?: number[];
+        impactedStatementReviews?: Array<{ accountName: string; month: string }>;
+      };
+      setUndoDeleteState({
+        ids: json.softDeletedIds?.length ? json.softDeletedIds : [id],
+        label: 'Moved transaction to Trash.',
+        impactedStatementReviews: json.impactedStatementReviews,
+      });
+      bumpDataVersion();
+    }
+  }
+
+  async function handleUndoDelete() {
+    if (!undoDeleteState || undoDeleteState.ids.length === 0) return;
+    const res = await fetch('/api/transactions/trash/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: undoDeleteState.ids }),
+    });
+    if (res.ok) {
+      setUndoDeleteState(null);
+      bumpDataVersion();
+    }
   }
 
   async function handleSaveBudget(catId: number) {
@@ -458,6 +509,17 @@ export default function TransactionsPage() {
         }),
       });
       if (res.ok) {
+        const json = (await res.json().catch(() => ({}))) as {
+          softDeletedIds?: number[];
+          impactedStatementReviews?: Array<{ accountName: string; month: string }>;
+        };
+        if (action === 'delete' && json.softDeletedIds?.length) {
+          setUndoDeleteState({
+            ids: json.softDeletedIds,
+            label: `Moved ${json.softDeletedIds.length} transaction(s) to Trash.`,
+            impactedStatementReviews: json.impactedStatementReviews,
+          });
+        }
         setSelectedIds([]);
         setBulkTagInput('');
         bumpDataVersion();
@@ -833,8 +895,59 @@ export default function TransactionsPage() {
             <Sparkles className="h-3.5 w-3.5" />
             {categorizing ? 'Sorting...' : 'AI Auto-Sort'}
           </MotionButton>
+          <MotionButton
+            type="button"
+            onClick={() => setTrashOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Trash
+            {(trashData?.transactions.length ?? 0) > 0 && (
+              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-800 dark:bg-slate-700 dark:text-slate-100">
+                {trashData?.transactions.length}
+              </span>
+            )}
+          </MotionButton>
         </div>
       </div>
+
+      {undoDeleteState && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-100"
+        >
+          <div className="min-w-0">
+            <span>{undoDeleteState.label}</span>
+            {undoDeleteState.impactedStatementReviews &&
+              undoDeleteState.impactedStatementReviews.length > 0 && (
+                <span className="ml-2 text-amber-700 dark:text-amber-300">
+                  Impacted statement review:{' '}
+                  {undoDeleteState.impactedStatementReviews
+                    .map((r) => `${r.accountName} (${r.month})`)
+                    .join(', ')}
+                </span>
+              )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleUndoDelete()}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-500"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss undo notice"
+              onClick={() => setUndoDeleteState(null)}
+              className="rounded-lg p-1 hover:bg-amber-100 dark:hover:bg-amber-900/60"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {aiMessage && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
@@ -881,7 +994,7 @@ export default function TransactionsPage() {
         )}
         {tab === 'transactions' && (
           <div className="space-y-4">
-            <div className="grid items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 sm:p-4 lg:grid-cols-5">
+            <div className="grid items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 sm:p-4 lg:grid-cols-6">
               <SearchInput
                 placeholder="Search description, tag..."
                 value={search}
@@ -940,6 +1053,20 @@ export default function TransactionsPage() {
                     value: String(a.id),
                     label: a.name,
                   })),
+                ]}
+              />
+
+              <RadixSelect
+                size="sm"
+                ariaLabel="Filter by receipt"
+                value={receiptFilter}
+                onValueChange={(v) =>
+                  setReceiptFilter(v as 'all' | 'has_receipt' | 'missing_tax_receipt')
+                }
+                options={[
+                  { value: 'all', label: 'All Receipts' },
+                  { value: 'has_receipt', label: 'Has Receipt' },
+                  { value: 'missing_tax_receipt', label: 'Missing Receipt (Tax)' },
                 ]}
               />
             </div>
@@ -1109,6 +1236,22 @@ export default function TransactionsPage() {
                         <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
+                            aria-label="Receipts vault"
+                            onClick={() =>
+                              setReceiptVaultTx({ id: tx.id, description: tx.description })
+                            }
+                            className={`inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs ${
+                              (tx.attachmentCount ?? 0) > 0
+                                ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+                            }`}
+                            title="Receipts & Documents"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                            {(tx.attachmentCount ?? 0) > 0 && <span>{tx.attachmentCount}</span>}
+                          </button>
+                          <button
+                            type="button"
                             aria-label="Edit transaction"
                             onClick={() => {
                               setEditTx(tx);
@@ -1253,6 +1396,22 @@ export default function TransactionsPage() {
                             <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
+                                aria-label={`Receipts for ${tx.description}`}
+                                onClick={() =>
+                                  setReceiptVaultTx({ id: tx.id, description: tx.description })
+                                }
+                                className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] ${
+                                  (tx.attachmentCount ?? 0) > 0
+                                    ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                                }`}
+                                title="Receipts & Documents"
+                              >
+                                <Paperclip className="h-3.5 w-3.5" />
+                                {(tx.attachmentCount ?? 0) > 0 && <span>{tx.attachmentCount}</span>}
+                              </button>
+                              <button
+                                type="button"
                                 aria-label="Edit transaction"
                                 onClick={() => {
                                   setEditTx(tx);
@@ -1338,6 +1497,8 @@ export default function TransactionsPage() {
               </div>
             )}
 
+            <BudgetOverridesPanel month={month} categories={categories} />
+
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categories.map((cat) => {
                 const spent = categorySpend[cat.id] ?? 0;
@@ -1363,6 +1524,11 @@ export default function TransactionsPage() {
                           <CategoryIcon name={cat.name} icon={cat.icon} />
                           <h3 className="truncate text-sm font-semibold">{cat.name}</h3>
                           <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
+                          {cat.isOverridden && (
+                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                              Overridden
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 text-[11px] uppercase tracking-wider text-slate-400">
                           {cat.type === 'income' ? 'Income' : 'Expense'} · {formatBucketLabel(cat.bucket)} ·{' '}
@@ -2315,6 +2481,18 @@ export default function TransactionsPage() {
           </div>
         </form>
       </AnimatedModal>
+
+      <ReceiptVaultModal
+        open={Boolean(receiptVaultTx)}
+        onClose={() => setReceiptVaultTx(null)}
+        transactionId={receiptVaultTx?.id ?? null}
+        title={receiptVaultTx ? `Receipts: ${receiptVaultTx.description}` : undefined}
+      />
+
+      <TrashDrawer
+        open={trashOpen}
+        onClose={() => setTrashOpen(false)}
+      />
     </div>
   );
 }

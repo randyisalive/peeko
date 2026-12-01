@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, like, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, isNull, like, lte, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import {
   accounts,
+  attachments,
   categories,
   categorizationRules,
-  settings,
   transactions,
   transactionSplits,
 } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { insertTransactionWithEffects, parseTagsJson } from '@/lib/finance/ledger';
 import { matchCategorizationRule } from '@/lib/finance/rules';
 
@@ -38,6 +40,7 @@ const createTxSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const sp = req.nextUrl.searchParams;
     const month = sp.get('month');
@@ -49,8 +52,12 @@ export async function GET(req: NextRequest) {
     const from = sp.get('from');
     const to = sp.get('to');
     const taxOnly = sp.get('taxDeductible') === 'true';
+    const receiptFilter = sp.get('receiptFilter');
 
-    const conditions = [];
+    const conditions: Array<SQL<unknown> | undefined> = [
+      eq(transactions.userId, user.id),
+      isNull(transactions.deletedAt),
+    ];
     if (month && /^\d{4}-\d{2}$/.test(month)) {
       conditions.push(like(transactions.date, `${month}%`));
     }
@@ -81,34 +88,56 @@ export async function GET(req: NextRequest) {
     if (search) {
       conditions.push(
         or(
-          like(transactions.description, `%${search}%`),
-          like(transactions.notes, `%${search}%`),
-          like(transactions.tags, `%${search}%`)
+          ilike(transactions.description, `%${search}%`),
+          ilike(transactions.notes, `%${search}%`),
+          ilike(transactions.tags, `%${search}%`)
         )
       );
     }
 
-    const [rows, allCats, allAccs, allSplits] = await Promise.all([
+    const [rows, allCats, allAccs, allSplits, allAttachments] = await Promise.all([
       db
         .select()
         .from(transactions)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .where(and(...conditions))
         .orderBy(desc(transactions.date), desc(transactions.id)),
-      db.select().from(categories),
-      db.select().from(accounts),
-      db.select().from(transactionSplits),
+      db.select().from(categories).where(eq(categories.userId, user.id)),
+      db.select().from(accounts).where(eq(accounts.userId, user.id)),
+      db.select().from(transactionSplits).where(eq(transactionSplits.userId, user.id)),
+      db
+        .select({
+          id: attachments.id,
+          transactionId: attachments.transactionId,
+        })
+        .from(attachments)
+        .where(eq(attachments.userId, user.id)),
     ]);
+
+    const attachmentCountByTx = new Map<number, number>();
+    for (const att of allAttachments) {
+      if (att.transactionId) {
+        attachmentCountByTx.set(
+          att.transactionId,
+          (attachmentCountByTx.get(att.transactionId) ?? 0) + 1
+        );
+      }
+    }
 
     const catMap = new Map(allCats.map((c) => [c.id, c]));
     const accMap = new Map(allAccs.map((a) => [a.id, a]));
-    const splitsByTx = new Map<number, Array<{ id: number; categoryId: number | null; categoryName: string; amount: number; note: string }>>();
+    const splitsByTx = new Map<
+      number,
+      Array<{ id: number; categoryId: number | null; categoryName: string; amount: number; note: string }>
+    >();
 
     for (const spRow of allSplits) {
       const arr = splitsByTx.get(spRow.transactionId) ?? [];
       arr.push({
         id: spRow.id,
         categoryId: spRow.categoryId,
-        categoryName: spRow.categoryId ? catMap.get(spRow.categoryId)?.name ?? 'Uncategorized' : 'Uncategorized',
+        categoryName: spRow.categoryId
+          ? catMap.get(spRow.categoryId)?.name ?? 'Uncategorized'
+          : 'Uncategorized',
         amount: spRow.amount,
         note: spRow.note,
       });
@@ -118,7 +147,7 @@ export async function GET(req: NextRequest) {
     let filtered = rows;
     if (categoryId && categoryId !== 'all') {
       if (categoryId === 'uncategorized') {
-        filtered = rows.filter((r) => r.categoryId === null && !(splitsByTx.get(r.id)?.length));
+        filtered = rows.filter((r) => r.categoryId === null && !splitsByTx.get(r.id)?.length);
       } else {
         const cid = parseInt(categoryId, 10);
         if (Number.isFinite(cid)) {
@@ -131,12 +160,21 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    if (receiptFilter === 'has_receipt') {
+      filtered = filtered.filter((r) => (attachmentCountByTx.get(r.id) ?? 0) > 0);
+    } else if (receiptFilter === 'missing_tax_receipt') {
+      filtered = filtered.filter(
+        (r) => r.isTaxDeductible && (attachmentCountByTx.get(r.id) ?? 0) === 0
+      );
+    }
+
     const enriched = filtered.map((r) => {
       const txSplits = splitsByTx.get(r.id) ?? [];
       return {
         ...r,
         tags: parseTagsJson(r.tags),
         splits: txSplits,
+        attachmentCount: attachmentCountByTx.get(r.id) ?? 0,
         categoryName:
           txSplits.length > 0
             ? `Split (${txSplits.length})`
@@ -151,13 +189,13 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ transactions: enriched });
   } catch (err) {
-    console.error('GET /api/transactions error:', err);
-    return NextResponse.json({ error: 'Failed to load transactions' }, { status: 500 });
+    return handleApiError(err, 'GET /api/transactions', 'Failed to load transactions');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createTxSchema.safeParse(json);
@@ -187,7 +225,7 @@ export async function POST(req: NextRequest) {
       const activeRules = await db
         .select()
         .from(categorizationRules)
-        .where(eq(categorizationRules.isActive, true));
+        .where(and(eq(categorizationRules.userId, user.id), eq(categorizationRules.isActive, true)));
       const matched = matchCategorizationRule(
         { description: d.description, type: d.type },
         activeRules
@@ -203,13 +241,28 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    let effectiveProfileId = d.profileId;
-    if (!effectiveProfileId) {
-      const [cfg] = await db.select().from(settings).where(eq(settings.id, 1));
-      effectiveProfileId = cfg?.activeProfileId || 1;
+    const toAccountId = d.type === 'transfer' ? d.toAccountId ?? null : null;
+    const refError = await validateOwnedReferences(user.id, {
+      accountId: resolvedAccountId,
+      toAccountId,
+      categoryId: resolvedCategoryId,
+      loanId: d.loanId ?? null,
+      goalId: d.goalId ?? null,
+    });
+    if (refError) {
+      return NextResponse.json({ error: refError }, { status: 404 });
+    }
+    for (const sp of d.splits) {
+      if (sp.categoryId !== null) {
+        const spErr = await validateOwnedReferences(user.id, { categoryId: sp.categoryId });
+        if (spErr) return NextResponse.json({ error: spErr }, { status: 404 });
+      }
     }
 
+    const effectiveProfileId = d.profileId ?? (await getUserActiveProfileId(user.id));
+
     const created = await insertTransactionWithEffects({
+      userId: user.id,
       date: d.date,
       amount: d.amount,
       type: d.type,
@@ -219,7 +272,7 @@ export async function POST(req: NextRequest) {
       isTaxDeductible: d.isTaxDeductible,
       categoryId: resolvedCategoryId,
       accountId: resolvedAccountId,
-      toAccountId: d.type === 'transfer' ? d.toAccountId ?? null : null,
+      toAccountId,
       loanId: d.loanId ?? null,
       goalId: d.goalId ?? null,
       recurringId: null,
@@ -230,6 +283,7 @@ export async function POST(req: NextRequest) {
     if (d.splits.length > 0) {
       await db.insert(transactionSplits).values(
         d.splits.map((sp) => ({
+          userId: user.id,
           transactionId: created.id,
           categoryId: sp.categoryId,
           amount: sp.amount,
@@ -240,7 +294,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ transaction: created }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/transactions error:', err);
-    return NextResponse.json({ error: 'Failed to create transaction' }, { status: 500 });
+    return handleApiError(err, 'POST /api/transactions', 'Failed to create transaction');
   }
 }

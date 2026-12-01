@@ -1,5 +1,5 @@
-import { and, eq, like, lte, sql } from 'drizzle-orm';
-import { db } from '@/db';
+import { and, eq, isNull, like, lte, sql } from 'drizzle-orm';
+import { db, getUserActiveProfileId } from '@/db';
 import {
   accounts,
   fxRates,
@@ -30,21 +30,28 @@ function getLocalCurrentYearMonth(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export async function getFxRatesMap(): Promise<Map<string, number>> {
-  const rows = await db.select().from(fxRates);
+export async function getFxRatesMap(userId: string): Promise<Map<string, number>> {
+  const rows = await db.select().from(fxRates).where(eq(fxRates.userId, userId));
   return new Map(rows.map((r) => [r.currency.toUpperCase(), r.rateToBase]));
 }
 
 /**
  * Applies (+1) or reverses (-1) the balance effects of a transaction on linked
- * accounts, loans, and savings goals.
+ * accounts, loans, and savings goals owned by the given user.
  */
-export async function applyTransactionEffects(tx: TransactionEffect, direction: 1 | -1): Promise<void> {
+export async function applyTransactionEffects(
+  userId: string,
+  tx: TransactionEffect,
+  direction: 1 | -1
+): Promise<void> {
   const delta = tx.amount * direction;
   const nowIso = new Date().toISOString();
 
   if (tx.accountId) {
-    const [acc] = await db.select().from(accounts).where(eq(accounts.id, tx.accountId));
+    const [acc] = await db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.id, tx.accountId), eq(accounts.userId, userId)));
     if (acc) {
       let balanceChange = 0;
       if (acc.type === 'credit_card') {
@@ -55,23 +62,29 @@ export async function applyTransactionEffects(tx: TransactionEffect, direction: 
       await db
         .update(accounts)
         .set({ balance: acc.balance + balanceChange, updatedAt: nowIso })
-        .where(eq(accounts.id, acc.id));
+        .where(and(eq(accounts.id, acc.id), eq(accounts.userId, userId)));
     }
   }
 
   if (tx.type === 'transfer' && tx.toAccountId) {
-    const [toAcc] = await db.select().from(accounts).where(eq(accounts.id, tx.toAccountId));
+    const [toAcc] = await db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.id, tx.toAccountId), eq(accounts.userId, userId)));
     if (toAcc) {
       const toChange = toAcc.type === 'credit_card' ? -delta : delta;
       await db
         .update(accounts)
         .set({ balance: toAcc.balance + toChange, updatedAt: nowIso })
-        .where(eq(accounts.id, toAcc.id));
+        .where(and(eq(accounts.id, toAcc.id), eq(accounts.userId, userId)));
     }
   }
 
   if (tx.loanId) {
-    const [loan] = await db.select().from(loans).where(eq(loans.id, tx.loanId));
+    const [loan] = await db
+      .select()
+      .from(loans)
+      .where(and(eq(loans.id, tx.loanId), eq(loans.userId, userId)));
     if (loan) {
       const nextBalance = Math.max(0, loan.currentBalance - delta);
       await db
@@ -81,34 +94,49 @@ export async function applyTransactionEffects(tx: TransactionEffect, direction: 
           isActive: nextBalance > 0,
           updatedAt: nowIso,
         })
-        .where(eq(loans.id, loan.id));
+        .where(and(eq(loans.id, loan.id), eq(loans.userId, userId)));
     }
   }
 
   if (tx.goalId) {
-    const [goal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, tx.goalId));
+    const [goal] = await db
+      .select()
+      .from(savingsGoals)
+      .where(and(eq(savingsGoals.id, tx.goalId), eq(savingsGoals.userId, userId)));
     if (goal) {
       const nextAmount = Math.max(0, goal.currentAmount + delta);
       await db
         .update(savingsGoals)
         .set({ currentAmount: nextAmount, updatedAt: nowIso })
-        .where(eq(savingsGoals.id, goal.id));
+        .where(and(eq(savingsGoals.id, goal.id), eq(savingsGoals.userId, userId)));
     }
   }
 }
 
-export async function syncCurrentNetWorthSnapshot(targetMonth?: string): Promise<void> {
+export async function syncCurrentNetWorthSnapshot(
+  userId: string,
+  targetMonth?: string
+): Promise<void> {
   const month =
     targetMonth && /^\d{4}-\d{2}$/.test(targetMonth)
       ? targetMonth
       : getLocalCurrentYearMonth();
 
   const [[cfg], allAccounts, activeLoans, fxMap, monthTxs] = await Promise.all([
-    db.select().from(settings).where(eq(settings.id, 1)),
-    db.select().from(accounts),
-    db.select().from(loans).where(eq(loans.isActive, true)),
-    getFxRatesMap(),
-    db.select().from(transactions).where(like(transactions.date, `${month}%`)),
+    db.select().from(settings).where(eq(settings.userId, userId)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(loans).where(and(eq(loans.userId, userId), eq(loans.isActive, true))),
+    getFxRatesMap(userId),
+    db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          isNull(transactions.deletedAt),
+          like(transactions.date, `${month}%`)
+        )
+      ),
   ]);
 
   let monthlyIncome = 0;
@@ -125,6 +153,7 @@ export async function syncCurrentNetWorthSnapshot(targetMonth?: string): Promise
   await db
     .insert(netWorthSnapshots)
     .values({
+      userId,
       month,
       totalAssets: nw.totalAssets,
       totalLiabilities: nw.totalLiabilities,
@@ -135,7 +164,7 @@ export async function syncCurrentNetWorthSnapshot(targetMonth?: string): Promise
       createdAt: nowIso,
     })
     .onConflictDoUpdate({
-      target: netWorthSnapshots.month,
+      target: [netWorthSnapshots.userId, netWorthSnapshots.month],
       set: {
         totalAssets: nw.totalAssets,
         totalLiabilities: nw.totalLiabilities,
@@ -152,6 +181,7 @@ export async function insertTransactionWithEffects(
 ) {
   const [created] = await db.insert(transactions).values(values).returning();
   await applyTransactionEffects(
+    created.userId,
     {
       amount: created.amount,
       type: created.type,
@@ -162,7 +192,7 @@ export async function insertTransactionWithEffects(
     },
     1
   );
-  await syncCurrentNetWorthSnapshot();
+  await syncCurrentNetWorthSnapshot(created.userId);
   return created;
 }
 
@@ -176,21 +206,25 @@ export function advanceDueDate(
 }
 
 /**
- * Automatically posts due recurring transactions whose `autoPost` flag is true
+ * Automatically posts due recurring transactions for a user whose `autoPost` flag is true
  * and `nextDueDate <= today` (capped at 12 catch-up occurrences per rule).
  */
-export async function processAutoPostRecurring(): Promise<{ postedCount: number }> {
+export async function processAutoPostRecurring(userId: string): Promise<{ postedCount: number }> {
   const todayStr = new Date().toISOString().slice(0, 10);
-  const dueRules = await db
-    .select()
-    .from(recurringTransactions)
-    .where(
-      and(
-        eq(recurringTransactions.isActive, true),
-        eq(recurringTransactions.autoPost, true),
-        lte(recurringTransactions.nextDueDate, todayStr)
-      )
-    );
+  const [dueRules, activeProfileId] = await Promise.all([
+    db
+      .select()
+      .from(recurringTransactions)
+      .where(
+        and(
+          eq(recurringTransactions.userId, userId),
+          eq(recurringTransactions.isActive, true),
+          eq(recurringTransactions.autoPost, true),
+          lte(recurringTransactions.nextDueDate, todayStr)
+        )
+      ),
+    getUserActiveProfileId(userId),
+  ]);
 
   let postedCount = 0;
 
@@ -199,6 +233,8 @@ export async function processAutoPostRecurring(): Promise<{ postedCount: number 
     let guard = 0;
     while (nextDue <= todayStr && guard < 12) {
       await insertTransactionWithEffects({
+        userId,
+        profileId: activeProfileId,
         date: nextDue,
         amount: rule.amount,
         type: rule.type,
@@ -228,7 +264,12 @@ export async function processAutoPostRecurring(): Promise<{ postedCount: number 
       await db
         .update(recurringTransactions)
         .set({ nextDueDate: nextDue })
-        .where(eq(recurringTransactions.id, rule.id));
+        .where(
+          and(
+            eq(recurringTransactions.id, rule.id),
+            eq(recurringTransactions.userId, userId)
+          )
+        );
     }
   }
 

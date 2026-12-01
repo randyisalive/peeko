@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { accounts } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
 const patchAccountSchema = z.object({
@@ -22,6 +23,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const accId = parseInt(id, 10);
@@ -43,36 +45,41 @@ export async function PATCH(
     const [updated] = await db
       .update(accounts)
       .set({ ...payload, updatedAt: new Date().toISOString() })
-      .where(eq(accounts.id, accId))
+      .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
       .returning();
 
     if (!updated) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
-    await syncCurrentNetWorthSnapshot();
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ account: updated });
   } catch (err) {
-    console.error('PATCH /api/accounts/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update account' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/accounts/[id]', 'Failed to update account');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const accId = parseInt(id, 10);
     if (!Number.isFinite(accId)) {
       return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
     }
-    await db.delete(accounts).where(eq(accounts.id, accId));
-    await syncCurrentNetWorthSnapshot();
+    const deleted = await db
+      .delete(accounts)
+      .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
+      .returning({ id: accounts.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Account not found' }, { status: 404 });
+    }
+    await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/accounts/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/accounts/[id]', 'Failed to delete account');
   }
 }

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categories, transactions } from '@/db/schema';
 import { callNineRouterChat, extractJsonFromLlmText } from '@/lib/ai/nine-router';
 import { buildCategorizeMessages } from '@/lib/ai/prompts';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { fromMinor } from '@/lib/finance/currency';
 
 const categorizeSchema = z.object({
-  // Either pass candidate rows (e.g. from CSV import) or leave empty to categorize existing uncategorized DB transactions
   rows: z
     .array(
       z.object({
@@ -24,6 +24,7 @@ const categorizeSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json().catch(() => ({}));
     const parsed = categorizeSchema.safeParse(json);
@@ -31,13 +32,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid categorize payload' }, { status: 400 });
     }
 
-    const allCats = await db.select().from(categories);
+    const allCats = await db
+      .select()
+      .from(categories)
+      .where(eq(categories.userId, user.id));
     const catList = allCats.map((c) => ({ id: c.id, name: c.name, type: c.type }));
     const validCatIds = new Set(allCats.map((c) => c.id));
 
     if (parsed.data.rows && parsed.data.rows.length > 0) {
       const messages = buildCategorizeMessages(parsed.data.rows.slice(0, 60), catList);
       const aiRes = await callNineRouterChat({
+        userId: user.id,
         messages,
         task: 'fast',
         usageTask: 'categorize',
@@ -55,11 +60,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ mappings });
     }
 
-    // Categorize uncategorized transactions in SQLite
     const uncategorized = await db
       .select()
       .from(transactions)
-      .where(isNull(transactions.categoryId))
+      .where(
+        and(
+          eq(transactions.userId, user.id),
+          isNull(transactions.categoryId),
+          isNull(transactions.deletedAt)
+        )
+      )
       .limit(50);
 
     if (uncategorized.length === 0) {
@@ -75,6 +85,7 @@ export async function POST(req: NextRequest) {
 
     const messages = buildCategorizeMessages(promptRows, catList);
     const aiRes = await callNineRouterChat({
+      userId: user.id,
       messages,
       task: 'fast',
       usageTask: 'categorize',
@@ -98,14 +109,13 @@ export async function POST(req: NextRequest) {
         await db
           .update(transactions)
           .set({ categoryId: m.categoryId })
-          .where(eq(transactions.id, tx.id));
+          .where(and(eq(transactions.id, tx.id), eq(transactions.userId, user.id)));
         updatedCount++;
       }
     }
 
     return NextResponse.json({ updatedCount, mappings });
   } catch (err) {
-    console.error('POST /api/ai/categorize error:', err);
-    return NextResponse.json({ error: 'Failed to categorize transactions' }, { status: 500 });
+    return handleApiError(err, 'POST /api/ai/categorize', 'Failed to categorize transactions');
   }
 }

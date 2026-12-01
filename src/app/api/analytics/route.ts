@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { categories, recurringTransactions, settings, transactions } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { getMonthlyDashboardData } from '@/lib/finance/dashboard-service';
 import { forecastCashFlow } from '@/lib/finance/forecast';
 import { detectSubscriptionAnomalies } from '@/lib/finance/subscriptions';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const sp = req.nextUrl.searchParams;
     const months = Math.min(24, Math.max(1, parseInt(sp.get('months') || '6', 10) || 6));
@@ -15,16 +17,19 @@ export async function GET(req: NextRequest) {
     const monthParam = sp.get('month') ?? undefined;
 
     const [dash, [cfg], allRecurring, allTx, allCats] = await Promise.all([
-      getMonthlyDashboardData(monthParam),
-      db.select().from(settings).where(eq(settings.id, 1)),
-      db.select().from(recurringTransactions),
-      db.select().from(transactions).orderBy(desc(transactions.date)),
-      db.select().from(categories),
+      getMonthlyDashboardData(user.id, monthParam),
+      db.select().from(settings).where(eq(settings.userId, user.id)),
+      db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, user.id)),
+      db
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.userId, user.id), isNull(transactions.deletedAt)))
+        .orderBy(desc(transactions.date)),
+      db.select().from(categories).where(eq(categories.userId, user.id)),
     ]);
 
     const catMap = new Map(allCats.map((c) => [c.id, c.name]));
 
-    // Estimate average monthly discretionary spend from last 3 months (non-fixed, non-loan)
     const recentDiscretionary = dash.discretionarySpentActual;
     const plannedGoalContributions = dash.goals.reduce((s, g) => s + g.monthlyContribution, 0);
 
@@ -40,7 +45,6 @@ export async function GET(req: NextRequest) {
 
     const anomalies = detectSubscriptionAnomalies(allTx, allRecurring);
 
-    // Annual tax-deductible summary for `year`
     const taxTxs = allTx.filter((t) => t.isTaxDeductible && t.date.startsWith(year));
     const taxByCategoryMap = new Map<string, { category: string; total: number; count: number }>();
     let totalTaxDeductible = 0;
@@ -99,7 +103,6 @@ export async function GET(req: NextRequest) {
       scenarioBaseline,
     });
   } catch (err) {
-    console.error('GET /api/analytics error:', err);
-    return NextResponse.json({ error: 'Failed to compute analytics' }, { status: 500 });
+    return handleApiError(err, 'GET /api/analytics', 'Failed to compute analytics');
   }
 }

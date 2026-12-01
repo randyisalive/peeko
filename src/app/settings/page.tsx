@@ -10,19 +10,19 @@ import {
   CloudUpload,
   Database,
   Download,
-  Lock,
+  LogOut,
   Plus,
   RefreshCw,
   Save,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
-  Users,
+  UserCheck,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { useFinance } from '@/components/FinanceContext';
+import { DataHealthPanel } from '@/components/DataHealthPanel';
 import { MotionButton } from '@/components/MotionPrimitives';
 import {
   FileDropzone,
@@ -39,7 +39,7 @@ import { fetchJson, queryKeys } from '@/lib/query/keys';
 interface SyncTargetItem {
   id: number;
   name: string;
-  targetType: 'local_folder' | 'webdav' | 's3';
+  targetType: 'webdav' | 's3' | 'google_drive';
   endpointUrl: string;
   bucketOrPath: string;
   username: string;
@@ -54,14 +54,14 @@ interface SyncTargetItem {
 export default function SettingsPage() {
   const queryClient = useQueryClient();
   const {
+    user,
+    signOut,
     settings,
     refreshSettings,
     refreshRouterHealth,
     setThemePreference,
     bumpDataVersion,
     openOnboarding,
-    activeProfileId,
-    setActiveProfile,
   } = useFinance();
 
   const [currency, setCurrency] = useState('USD');
@@ -87,12 +87,8 @@ export default function SettingsPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [includeAttachments, setIncludeAttachments] = useState(false);
   const [selectedBackupFile, setSelectedBackupFile] = useState<string | null>(null);
-
-  // PIN Lock state
-  const [currentPin, setCurrentPin] = useState('');
-  const [newPin, setNewPin] = useState('');
-  const [pinBusy, setPinBusy] = useState(false);
 
   // Sync Target state
   const { data: syncData } = useQuery({
@@ -102,28 +98,43 @@ export default function SettingsPage() {
   const syncTargets = syncData?.targets ?? [];
 
   const [syncName, setSyncName] = useState('');
-  const [syncType, setSyncType] = useState<'local_folder' | 'webdav' | 's3'>('local_folder');
+  const [syncType, setSyncType] = useState<'webdav' | 's3' | 'google_drive'>('google_drive');
   const [syncEndpoint, setSyncEndpoint] = useState('');
-  const [syncPath, setSyncPath] = useState('./data/sync');
+  const [syncPath, setSyncPath] = useState('');
   const [syncUser, setSyncUser] = useState('');
   const [syncSecret, setSyncSecret] = useState('');
   const [syncEncrypt, setSyncEncrypt] = useState(true);
   const [syncSchedule, setSyncSchedule] = useState<'manual' | 'daily' | 'weekly'>('manual');
+  const [gdriveMode, setGdriveMode] = useState<'oauth' | 'service_account'>('oauth');
+  const [gdrivePassphrase, setGdrivePassphrase] = useState('');
+  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [runningSyncId, setRunningSyncId] = useState<number | null>(null);
   const [checkingDueSync, setCheckingDueSync] = useState(false);
   const [showAdvancedAi, setShowAdvancedAi] = useState(false);
 
-  // Profiles / Workspaces state
-  const { data: profileData } = useQuery({
-    queryKey: queryKeys.profiles,
+  const { data: gdriveStatus } = useQuery({
+    queryKey: ['gdriveStatus'] as const,
     queryFn: () =>
-      fetchJson<{
-        profiles: Array<{ id: number; name: string; color: string; icon: string }>;
-      }>('/api/profiles'),
+      fetchJson<{ oauthConfigured: boolean; redirectUri: string }>(
+        '/api/sync/google-drive/status'
+      ),
+    enabled: syncType === 'google_drive',
   });
-  const profiles = profileData?.profiles ?? [];
-  const [newProfileName, setNewProfileName] = useState('');
-  const [profileBusy, setProfileBusy] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const gdrive = sp.get('gdrive');
+    const gdriveErr = sp.get('gdrive_error');
+    if (gdrive === 'connected') {
+      setSyncMsg({ ok: true, text: 'Google Drive connected and added as a backup destination.' });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+      window.history.replaceState({}, '', '/settings');
+    } else if (gdriveErr) {
+      setSyncMsg({ ok: false, text: gdriveErr });
+      window.history.replaceState({}, '', '/settings');
+    }
+  }, [queryClient]);
 
   useEffect(() => {
     if (!settings) return;
@@ -204,38 +215,10 @@ export default function SettingsPage() {
         await refreshSettings();
         await refreshRouterHealth();
         bumpDataVersion();
-        setSavedMsg('Settings saved on this device.');
+        setSavedMsg('Settings saved.');
       }
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleSetupLock(enable: boolean) {
-    setPinBusy(true);
-    setSavedMsg(null);
-    try {
-      const res = await fetch('/api/auth/setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          enable,
-          pin: enable ? newPin : undefined,
-          currentPin: settings?.lockEnabled ? currentPin : undefined,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setSavedMsg(json.error || 'Failed to update PIN lock.');
-        return;
-      }
-      setCurrentPin('');
-      setNewPin('');
-      await refreshSettings();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.authStatus });
-      setSavedMsg(enable ? 'App lock turned on.' : 'App lock turned off.');
-    } finally {
-      setPinBusy(false);
     }
   }
 
@@ -267,7 +250,10 @@ export default function SettingsPage() {
     const res = await fetch('/api/backup/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ passphrase: backupPassphrase.trim() }),
+      body: JSON.stringify({
+        passphrase: backupPassphrase.trim(),
+        includeAttachments,
+      }),
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: string };
@@ -318,7 +304,10 @@ export default function SettingsPage() {
 
   async function handleAddSyncTarget(e: React.FormEvent) {
     e.preventDefault();
-    if (!syncName.trim() || !syncPath.trim()) return;
+    setSyncMsg(null);
+    if (!syncName.trim()) return;
+    if (syncType !== 'google_drive' && !syncPath.trim()) return;
+
     const res = await fetch('/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -329,6 +318,7 @@ export default function SettingsPage() {
         bucketOrPath: syncPath.trim(),
         username: syncUser.trim(),
         secret: syncSecret.trim(),
+        backupPassphrase: syncType === 'google_drive' ? gdrivePassphrase.trim() : '',
         encryptBackup: syncEncrypt,
         schedule: syncSchedule,
       }),
@@ -338,9 +328,33 @@ export default function SettingsPage() {
       setSyncEndpoint('');
       setSyncUser('');
       setSyncSecret('');
+      setGdrivePassphrase('');
       setSyncSchedule('manual');
+      setSyncMsg({ ok: true, text: 'Backup destination added.' });
       await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      setSyncMsg({ ok: false, text: err.error || 'Failed to add backup destination.' });
     }
+  }
+
+  function handleConnectGoogleDriveOAuth() {
+    setSyncMsg(null);
+    if (syncEncrypt && gdrivePassphrase.trim().length < 4) {
+      setSyncMsg({
+        ok: false,
+        text: 'Enter a backup password (min 4 characters) or turn off backup lock first.',
+      });
+      return;
+    }
+    const qs = new URLSearchParams({
+      name: syncName.trim() || 'Google Drive',
+      folderId: syncPath.trim(),
+      encryptBackup: syncEncrypt ? '1' : '0',
+      schedule: syncSchedule,
+      passphrase: gdrivePassphrase.trim(),
+    });
+    window.location.href = `/api/sync/google-drive/auth?${qs.toString()}`;
   }
 
   async function handleChangeSyncSchedule(
@@ -376,32 +390,6 @@ export default function SettingsPage() {
     } finally {
       setCheckingDueSync(false);
     }
-  }
-
-  async function handleCreateProfile(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newProfileName.trim()) return;
-    setProfileBusy(true);
-    try {
-      const res = await fetch('/api/profiles', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newProfileName.trim() }),
-      });
-      if (res.ok) {
-        setNewProfileName('');
-        await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
-      }
-    } finally {
-      setProfileBusy(false);
-    }
-  }
-
-  async function handleDeleteProfile(id: number) {
-    await fetch(`/api/profiles/${id}`, { method: 'DELETE' });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
-    await refreshSettings();
-    bumpDataVersion();
   }
 
   async function handleRunSync(id: number) {
@@ -661,69 +649,58 @@ export default function SettingsPage() {
         </div>
       </form>
 
-      {/* App Lock (PIN or Password) */}
+      {/* Account & Session */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-sky-500" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <UserCheck className="h-5 w-5 shrink-0 text-sky-500" />
             <div>
-              <h2 className="text-base font-semibold">App Lock (PIN or Password)</h2>
+              <h2 className="text-base font-semibold">Account &amp; Session</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Require a PIN or password before anyone on this device or network can view your finances.
+                Your financial ledger is private and tied to your Google account.
               </p>
             </div>
           </div>
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-              settings?.lockEnabled
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            {settings?.lockEnabled ? 'On' : 'Off'}
+          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            Signed in with Google
           </span>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end">
-          {settings?.lockEnabled && (
-            <FormField label="Current PIN or password">
-              <PasswordInput
-                placeholder="Enter current PIN"
-                value={currentPin}
-                onChange={setCurrentPin}
-              />
-            </FormField>
-          )}
-          <FormField label="New PIN or password">
-            <PasswordInput
-              placeholder="At least 4 characters"
-              value={newPin}
-              onChange={setNewPin}
-            />
-          </FormField>
-        </div>
+        {user && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex min-w-0 items-center gap-3">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-10 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-sm font-bold text-white">
+                  {(user.name || user.email).charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {user.name}
+                </div>
+                <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {user.email}
+                </div>
+              </div>
+            </div>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          <MotionButton
-            type="button"
-            disabled={pinBusy || newPin.length < 4}
-            onClick={() => handleSetupLock(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-          >
-            <Lock className="h-3.5 w-3.5" />
-            {settings?.lockEnabled ? 'Change PIN' : 'Turn On Lock'}
-          </MotionButton>
-          {settings?.lockEnabled && (
             <MotionButton
               type="button"
-              disabled={pinBusy || !currentPin}
-              onClick={() => handleSetupLock(false)}
-              className="min-h-10 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+              onClick={() => void signOut()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
             >
-              Turn Off Lock
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
             </MotionButton>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Backups & Sample Data */}
@@ -742,6 +719,16 @@ export default function SettingsPage() {
             onChange={setBackupPassphrase}
           />
         </FormField>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40">
+          <RadixSwitch
+            accent="sky"
+            checked={includeAttachments}
+            onCheckedChange={setIncludeAttachments}
+            label="Include receipt attachments in backup"
+            description="Embeds local receipt photos and PDFs inside the backup file (increases file size)"
+          />
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <MotionButton
@@ -806,15 +793,15 @@ export default function SettingsPage() {
         </FormField>
       </div>
 
-      {/* Multi-Profile Workspaces & First-Run Wizard */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      {/* Guided Setup */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 shrink-0 text-sky-500" />
+            <Sparkles className="h-5 w-5 shrink-0 text-sky-500" />
             <div>
-              <h2 className="text-base font-semibold">Workspaces &amp; Guided Setup</h2>
+              <h2 className="text-base font-semibold">Guided Setup</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Keep separate money spaces (like Personal, Household, or Freelance), or view all of them together.
+                Re-run the 3-step setup wizard to adjust your starter accounts or budget template.
               </p>
             </div>
           </div>
@@ -827,66 +814,6 @@ export default function SettingsPage() {
             Run 1-Minute Setup Wizard
           </MotionButton>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void setActiveProfile(0)}
-            className={`min-h-9 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              activeProfileId === 0
-                ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-            }`}
-          >
-            Combined Overview
-          </button>
-          {profiles.map((p) => (
-            <div
-              key={p.id}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border pl-3 pr-1.5 text-xs font-semibold transition ${
-                activeProfileId === p.id
-                  ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                  : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => void setActiveProfile(p.id)}
-                className="py-1.5 pr-1"
-              >
-                {p.name}
-              </button>
-              {p.id !== 1 && (
-                <button
-                  type="button"
-                  aria-label={`Delete workspace ${p.name}`}
-                  onClick={() => void handleDeleteProfile(p.id)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <form onSubmit={handleCreateProfile} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            placeholder="New workspace name (e.g., Household, Side Business)"
-            value={newProfileName}
-            onChange={(e) => setNewProfileName(e.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
-          />
-          <MotionButton
-            type="submit"
-            disabled={profileBusy || !newProfileName.trim()}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-            Add Workspace
-          </MotionButton>
-        </form>
       </div>
 
       {/* Auto-Backup Folders & Cloud Sync */}
@@ -915,11 +842,11 @@ export default function SettingsPage() {
         </div>
 
         <form onSubmit={handleAddSyncTarget} className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-end">
-          <FormField label="Backup Name" required>
+          <FormField label="Backup Name" required={syncType !== 'google_drive' || gdriveMode === 'service_account'}>
             <input
               type="text"
-              required
-              placeholder="e.g., Syncthing Folder"
+              required={syncType !== 'google_drive' || gdriveMode === 'service_account'}
+              placeholder={syncType === 'google_drive' ? 'e.g., My Google Drive' : 'e.g., Cloud Backup'}
               value={syncName}
               onChange={(e) => setSyncName(e.target.value)}
               className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
@@ -928,114 +855,241 @@ export default function SettingsPage() {
           <FormField label="Storage Type">
             <RadixSelect
               value={syncType}
-              onValueChange={(v) => setSyncType(v as 'local_folder' | 'webdav' | 's3')}
+              onValueChange={(v) => {
+                const next = v as 'webdav' | 's3' | 'google_drive';
+                setSyncType(next);
+                setSyncMsg(null);
+              }}
               options={[
-                { value: 'local_folder', label: 'Folder on This Computer / Syncthing' },
+                { value: 'google_drive', label: 'Google Drive (Cloud Auto-Backup)' },
                 { value: 'webdav', label: 'WebDAV (Nextcloud / OwnCloud)' },
                 { value: 's3', label: 'S3 Cloud Storage (MinIO / R2)' },
               ]}
             />
           </FormField>
 
-          {syncType !== 'local_folder' && (
-            <FormField label="Server Address" required className="sm:col-span-2">
-              <input
-                type="url"
-                required
-                placeholder="e.g., https://nas.local/remote.php/dav/files/user"
-                value={syncEndpoint}
-                onChange={(e) => setSyncEndpoint(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
-              />
-            </FormField>
+          {syncType === 'google_drive' ? (
+            <>
+              <div className="sm:col-span-2">
+                <RadixSegmentedControl
+                  layoutId="gdrive-auth-mode"
+                  size="sm"
+                  ariaLabel="Google Drive authentication method"
+                  value={gdriveMode}
+                  onValueChange={(v) => setGdriveMode(v as 'oauth' | 'service_account')}
+                  options={[
+                    { value: 'oauth', label: 'OAuth Sign-In' },
+                    { value: 'service_account', label: 'Service Account JSON' },
+                  ]}
+                />
+              </div>
+
+              {gdriveMode === 'oauth' && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 sm:col-span-2">
+                  {gdriveStatus?.oauthConfigured ? (
+                    <p>
+                      Google OAuth is ready. Clicking <strong>Connect Google Drive</strong> grants
+                      access only to backup files created by FinSight (<code>drive.file</code> scope).
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-700 dark:text-amber-300">
+                        Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to your <code>.env</code> to enable browser sign-in (or switch to Service Account JSON).
+                      </p>
+                      {gdriveStatus?.redirectUri && (
+                        <p className="break-all text-[11px] text-slate-500 dark:text-slate-400">
+                          Authorized redirect URI: <code>{gdriveStatus.redirectUri}</code>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <FormField
+                label="Google Drive Folder ID (optional)"
+                hint={
+                  gdriveMode === 'service_account'
+                    ? 'Required for Service Accounts: share a Drive folder with the service account email as Editor and paste its ID.'
+                    : 'Leave blank to save in Drive root, or paste the folder ID from its URL.'
+                }
+                className="sm:col-span-2"
+              >
+                <input
+                  type="text"
+                  placeholder="e.g., 1AbCdefGhIjKlMnOpQrStUvWxYz"
+                  value={syncPath}
+                  onChange={(e) => setSyncPath(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                />
+              </FormField>
+
+              {gdriveMode === 'service_account' && (
+                <FormField
+                  label="Service Account JSON Key"
+                  required
+                  className="sm:col-span-2"
+                >
+                  <textarea
+                    required
+                    rows={4}
+                    placeholder='{"type":"service_account","client_email":"...","private_key":"..."}'
+                    value={syncSecret}
+                    onChange={(e) => setSyncSecret(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                  />
+                </FormField>
+              )}
+
+              <FormField label="Backup Password (if locked)">
+                <PasswordInput
+                  placeholder="Min 4 chars to encrypt backups"
+                  value={gdrivePassphrase}
+                  onChange={setGdrivePassphrase}
+                />
+              </FormField>
+
+              <div className="flex items-end">
+                <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+                  <RadixSwitch
+                    accent="indigo"
+                    checked={syncEncrypt}
+                    onCheckedChange={setSyncEncrypt}
+                    label="Lock backup with password"
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <FormField label="Auto-Backup Schedule" className="sm:col-span-2">
+                <RadixSelect
+                  value={syncSchedule}
+                  onValueChange={(v) => setSyncSchedule(v as 'manual' | 'daily' | 'weekly')}
+                  options={[
+                    { value: 'manual', label: 'Manual only' },
+                    { value: 'daily', label: 'Automatic — Daily (runs in background)' },
+                    { value: 'weekly', label: 'Automatic — Weekly (runs in background)' },
+                  ]}
+                />
+              </FormField>
+
+              <div className="sm:col-span-2">
+                {gdriveMode === 'oauth' ? (
+                  <MotionButton
+                    type="button"
+                    disabled={!gdriveStatus?.oauthConfigured}
+                    onClick={handleConnectGoogleDriveOAuth}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" />
+                    Connect Google Drive
+                  </MotionButton>
+                ) : (
+                  <MotionButton
+                    type="submit"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Google Drive Destination
+                  </MotionButton>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <FormField label="Server Address" required className="sm:col-span-2">
+                <input
+                  type="url"
+                  required
+                  placeholder="e.g., https://nas.local/remote.php/dav/files/user"
+                  value={syncEndpoint}
+                  onChange={(e) => setSyncEndpoint(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                />
+              </FormField>
+
+              <FormField
+                label={syncType === 's3' ? 'Bucket Name' : 'Remote Folder (optional)'}
+                required={syncType === 's3'}
+              >
+                <input
+                  type="text"
+                  required={syncType === 's3'}
+                  placeholder={syncType === 's3' ? 'Bucket name' : 'Remote folder'}
+                  value={syncPath}
+                  onChange={(e) => setSyncPath(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                />
+              </FormField>
+
+              <FormField label={syncType === 's3' ? 'Access Key ID' : 'Username (optional)'}>
+                <input
+                  type="text"
+                  placeholder={syncType === 's3' ? 'Access Key ID' : 'Username'}
+                  value={syncUser}
+                  onChange={(e) => setSyncUser(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
+                />
+              </FormField>
+
+              <FormField
+                label={syncType === 's3' ? 'Secret Access Key' : 'Password'}
+              >
+                <PasswordInput
+                  placeholder="Optional secret or password"
+                  value={syncSecret}
+                  onChange={setSyncSecret}
+                />
+              </FormField>
+
+              <div className="flex items-end">
+                <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
+                  <RadixSwitch
+                    accent="indigo"
+                    checked={syncEncrypt}
+                    onCheckedChange={setSyncEncrypt}
+                    label="Lock backup with password"
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <FormField label="Auto-Backup Schedule" className="sm:col-span-2">
+                <RadixSelect
+                  value={syncSchedule}
+                  onValueChange={(v) => setSyncSchedule(v as 'manual' | 'daily' | 'weekly')}
+                  options={[
+                    { value: 'manual', label: 'Manual only' },
+                    { value: 'daily', label: 'Automatic — Daily (runs in background)' },
+                    { value: 'weekly', label: 'Automatic — Weekly (runs in background)' },
+                  ]}
+                />
+              </FormField>
+
+              <div className="sm:col-span-2">
+                <MotionButton
+                  type="submit"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Backup Destination
+                </MotionButton>
+              </div>
+            </>
           )}
-
-          <FormField
-            label={
-              syncType === 'local_folder'
-                ? 'Folder Path'
-                : syncType === 's3'
-                  ? 'Bucket Name'
-                  : 'Remote Folder (optional)'
-            }
-            required
-          >
-            <input
-              type="text"
-              required
-              placeholder={
-                syncType === 'local_folder'
-                  ? 'e.g., ./data/sync'
-                  : syncType === 's3'
-                    ? 'Bucket name'
-                    : 'Remote folder'
-              }
-              value={syncPath}
-              onChange={(e) => setSyncPath(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
-            />
-          </FormField>
-
-          <FormField label={syncType === 's3' ? 'Access Key ID' : 'Username (optional)'}>
-            <input
-              type="text"
-              placeholder={syncType === 's3' ? 'Access Key ID' : 'Username'}
-              value={syncUser}
-              onChange={(e) => setSyncUser(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:text-xs"
-            />
-          </FormField>
-
-          <FormField
-            label={
-              syncType === 'local_folder'
-                ? 'Backup Password (if locked)'
-                : syncType === 's3'
-                  ? 'Secret Access Key'
-                  : 'Password'
-            }
-          >
-            <PasswordInput
-              placeholder="Optional secret or password"
-              value={syncSecret}
-              onChange={setSyncSecret}
-            />
-          </FormField>
-
-          <div className="flex items-end">
-            <div className="flex min-h-11 w-full items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1 dark:border-slate-800 dark:bg-slate-800/40">
-              <RadixSwitch
-                accent="indigo"
-                checked={syncEncrypt}
-                onCheckedChange={setSyncEncrypt}
-                label="Lock backup with password"
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          <FormField label="Auto-Backup Schedule" className="sm:col-span-2">
-            <RadixSelect
-              value={syncSchedule}
-              onValueChange={(v) => setSyncSchedule(v as 'manual' | 'daily' | 'weekly')}
-              options={[
-                { value: 'manual', label: 'Manual only' },
-                { value: 'daily', label: 'Automatic — Daily (runs in background)' },
-                { value: 'weekly', label: 'Automatic — Weekly (runs in background)' },
-              ]}
-            />
-          </FormField>
-
-          <div className="sm:col-span-2">
-            <MotionButton
-              type="submit"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Backup Destination
-            </MotionButton>
-          </div>
         </form>
+
+        {syncMsg && (
+          <div
+            className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${
+              syncMsg.ok
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+            }`}
+          >
+            {syncMsg.text}
+          </div>
+        )}
 
         {syncTargets.length > 0 && (
           <div className="mt-4 space-y-2">
@@ -1104,6 +1158,8 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      <DataHealthPanel />
     </div>
   );
 }

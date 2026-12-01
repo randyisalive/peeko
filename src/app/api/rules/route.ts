@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { categorizationRules } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { parseRuleTags } from '@/lib/finance/rules';
 
 const createRuleSchema = z.object({
@@ -16,12 +18,14 @@ const createRuleSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const rows = await db
       .select()
       .from(categorizationRules)
+      .where(eq(categorizationRules.userId, user.id))
       .orderBy(asc(categorizationRules.priority), asc(categorizationRules.id));
 
     return NextResponse.json({
@@ -31,13 +35,13 @@ export async function GET() {
       })),
     });
   } catch (err) {
-    console.error('GET /api/rules error:', err);
-    return NextResponse.json({ error: 'Failed to load categorization rules' }, { status: 500 });
+    return handleApiError(err, 'GET /api/rules', 'Failed to load categorization rules');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const json = await req.json();
     const parsed = createRuleSchema.safeParse(json);
@@ -49,9 +53,18 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const refErr = await validateOwnedReferences(user.id, {
+      categoryId: d.categoryId ?? null,
+      accountId: d.accountId ?? null,
+    });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const [created] = await db
       .insert(categorizationRules)
       .values({
+        userId: user.id,
         pattern: d.pattern.trim(),
         matchType: d.matchType,
         txType: d.txType,
@@ -69,7 +82,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error('POST /api/rules error:', err);
-    return NextResponse.json({ error: 'Failed to create rule' }, { status: 500 });
+    return handleApiError(err, 'POST /api/rules', 'Failed to create rule');
   }
 }

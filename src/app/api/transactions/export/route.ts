@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, like } from 'drizzle-orm';
+import { and, desc, eq, isNull, like } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { accounts, categories, transactions } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { fromMinor } from '@/lib/finance/currency';
 import { generateTransactionsCsv } from '@/lib/finance/csv';
 import { parseTagsJson } from '@/lib/finance/ledger';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const month = req.nextUrl.searchParams.get('month');
 
@@ -15,10 +17,18 @@ export async function GET(req: NextRequest) {
       db
         .select()
         .from(transactions)
-        .where(month && /^\d{4}-\d{2}$/.test(month) ? like(transactions.date, `${month}%`) : undefined)
+        .where(
+          month && /^\d{4}-\d{2}$/.test(month)
+            ? and(
+                eq(transactions.userId, user.id),
+                isNull(transactions.deletedAt),
+                like(transactions.date, `${month}%`)
+              )
+            : and(eq(transactions.userId, user.id), isNull(transactions.deletedAt))
+        )
         .orderBy(desc(transactions.date), desc(transactions.id)),
-      db.select().from(categories),
-      db.select().from(accounts),
+      db.select().from(categories).where(eq(categories.userId, user.id)),
+      db.select().from(accounts).where(eq(accounts.userId, user.id)),
     ]);
 
     const catMap = new Map(allCats.map((c) => [c.id, c.name]));
@@ -46,7 +56,6 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('GET /api/transactions/export error:', err);
-    return NextResponse.json({ error: 'Failed to export CSV' }, { status: 500 });
+    return handleApiError(err, 'GET /api/transactions/export', 'Failed to export CSV');
   }
 }

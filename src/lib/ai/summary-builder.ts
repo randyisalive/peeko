@@ -104,7 +104,7 @@ function getPreviousMonthYm(ym: string): string {
  * Builds a privacy-sanitized, compact JSON financial summary for 9Router,
  * including month-over-month variance deltas.
  */
-export async function buildFinancialSummaryForMonth(month?: string): Promise<{
+export async function buildFinancialSummaryForMonth(userId: string, month?: string): Promise<{
   summary: SanitizedFinancialSummary;
   estimatedTokens: number;
   previousCategorySpending: ReadonlyMap<number, number>;
@@ -113,8 +113,8 @@ export async function buildFinancialSummaryForMonth(month?: string): Promise<{
   const prevMonth = getPreviousMonthYm(targetMonth);
 
   const [data, prevData] = await Promise.all([
-    getMonthlyDashboardData(targetMonth),
-    getMonthlyDashboardData(prevMonth),
+    getMonthlyDashboardData(userId, targetMonth),
+    getMonthlyDashboardData(userId, prevMonth),
   ]);
 
   const curr = getCurrencyConfig(data.currency);

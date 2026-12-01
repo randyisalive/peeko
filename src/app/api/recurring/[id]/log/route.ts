@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db, ensureDbReady } from '@/db';
+import { and, eq } from 'drizzle-orm';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { recurringTransactions } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { advanceDueDate, insertTransactionWithEffects } from '@/lib/finance/ledger';
 import type { RecurringDateRule } from '@/lib/finance/recurring-dates';
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const recId = parseInt(id, 10);
@@ -20,14 +22,17 @@ export async function POST(
     const [rec] = await db
       .select()
       .from(recurringTransactions)
-      .where(eq(recurringTransactions.id, recId));
+      .where(and(eq(recurringTransactions.id, recId), eq(recurringTransactions.userId, user.id)));
 
     if (!rec) {
       return NextResponse.json({ error: 'Recurring item not found' }, { status: 404 });
     }
 
+    const activeProfileId = await getUserActiveProfileId(user.id);
     const todayStr = new Date().toISOString().slice(0, 10);
     const tx = await insertTransactionWithEffects({
+      userId: user.id,
+      profileId: activeProfileId,
       date: todayStr,
       amount: rec.amount,
       type: rec.type,
@@ -52,12 +57,15 @@ export async function POST(
     const [updatedRec] = await db
       .update(recurringTransactions)
       .set({ nextDueDate: nextDue })
-      .where(eq(recurringTransactions.id, rec.id))
+      .where(and(eq(recurringTransactions.id, rec.id), eq(recurringTransactions.userId, user.id)))
       .returning();
 
     return NextResponse.json({ transaction: tx, recurring: updatedRec }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/recurring/[id]/log error:', err);
-    return NextResponse.json({ error: 'Failed to log recurring transaction' }, { status: 500 });
+    return handleApiError(
+      err,
+      'POST /api/recurring/[id]/log',
+      'Failed to log recurring transaction'
+    );
   }
 }

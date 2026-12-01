@@ -1,10 +1,18 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney } from '@/lib/finance/currency';
 import { fetchJson, invalidateAllFinanceQueries, queryKeys } from '@/lib/query/keys';
 import { flushOfflineQueue, getOfflineQueueCount } from '@/lib/offline/queue';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+}
 
 export interface AppSettings {
   id: number;
@@ -19,7 +27,6 @@ export interface AppSettings {
   nineRouterFastModel: string;
   nineRouterReasoningModel: string;
   nineRouterVisionModel: string;
-  lockEnabled: boolean;
   onboardingCompleted?: boolean;
   activeProfileId?: number;
   hasApiKey: boolean;
@@ -34,6 +41,9 @@ export interface RouterHealth {
 }
 
 interface FinanceContextValue {
+  user: AuthUser | null;
+  authLoading: boolean;
+  signOut: () => Promise<void>;
   settings: AppSettings | null;
   month: string;
   setMonth: (m: string) => void;
@@ -58,7 +68,6 @@ interface FinanceContextValue {
   openOnboarding: () => void;
   closeOnboarding: () => void;
   activeProfileId: number;
-  setActiveProfile: (profileId: number) => Promise<void>;
   isOnline: boolean;
   pendingOfflineCount: number;
   refreshOfflineCount: () => Promise<void>;
@@ -73,6 +82,8 @@ function getDefaultMonth(): string {
 }
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isLoginRoute = pathname === '/login';
   const queryClient = useQueryClient();
   const [month, setMonth] = useState<string>(getDefaultMonth);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
@@ -93,9 +104,27 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.style.colorScheme = actual;
   }, []);
 
+  const authMeQuery = useQuery({
+    queryKey: queryKeys.authMe,
+    queryFn: () => fetchJson<{ user: AuthUser }>('/api/auth/me'),
+    enabled: !isLoginRoute,
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const user = authMeQuery.data?.user ?? null;
+  const authLoading = !isLoginRoute && authMeQuery.isLoading;
+
+  useEffect(() => {
+    if (!isLoginRoute && authMeQuery.isError) {
+      window.location.href = '/login';
+    }
+  }, [isLoginRoute, authMeQuery.isError]);
+
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
     queryFn: () => fetchJson<{ settings: AppSettings }>('/api/settings'),
+    enabled: !isLoginRoute && Boolean(user),
     staleTime: 60_000,
   });
 
@@ -120,6 +149,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
+    enabled: !isLoginRoute && Boolean(user),
     staleTime: 60_000,
     retry: 0,
   });
@@ -137,13 +167,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   const syncOfflineQueue = useCallback(async () => {
+    if (!user) return 0;
     const { syncedCount, remainingCount } = await flushOfflineQueue();
     setPendingOfflineCount(remainingCount);
     if (syncedCount > 0) {
       bumpDataVersion();
     }
     return syncedCount;
-  }, [bumpDataVersion]);
+  }, [bumpDataVersion, user]);
 
   useEffect(() => {
     const isDarkNow = document.documentElement.classList.contains('dark');
@@ -158,7 +189,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     media.addEventListener('change', onSystemChange);
 
     setIsOnline(navigator.onLine);
-    void syncOfflineQueue();
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
@@ -182,6 +212,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [applyThemeClass, syncOfflineQueue]);
 
   useEffect(() => {
+    if (user) {
+      void syncOfflineQueue();
+    }
+  }, [user, syncOfflineQueue]);
+
+  useEffect(() => {
     if (!settings) return;
     const localPref = localStorage.getItem('finance_theme') as 'light' | 'dark' | 'system' | null;
     const effectivePref = localPref || settings.theme || 'system';
@@ -199,10 +235,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     await queryClient.invalidateQueries({ queryKey: queryKeys.routerHealth });
   }, [queryClient]);
 
+  const signOut = useCallback(async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    queryClient.clear();
+    window.location.href = '/login';
+  }, [queryClient]);
+
   const setThemePreference = useCallback(
     async (pref: 'light' | 'dark' | 'system') => {
       localStorage.setItem('finance_theme', pref);
       applyThemeClass(pref);
+      if (!user) return;
       try {
         const res = await fetch('/api/settings', {
           method: 'PATCH',
@@ -217,23 +260,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         // local preference still persisted
       }
     },
-    [applyThemeClass, queryClient]
-  );
-
-  const setActiveProfile = useCallback(
-    async (profileId: number) => {
-      const res = await fetch('/api/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ activeProfileId: profileId }),
-      });
-      if (res.ok) {
-        const json = (await res.json()) as { settings: AppSettings };
-        queryClient.setQueryData(queryKeys.settings, json);
-        bumpDataVersion();
-      }
-    },
-    [queryClient, bumpDataVersion]
+    [applyThemeClass, queryClient, user]
   );
 
   const toggleTheme = useCallback(() => {
@@ -255,7 +282,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const currency = settings?.currency || 'USD';
-  const activeProfileId = settings?.activeProfileId ?? 1;
+  const activeProfileId =
+    settings?.activeProfileId && settings.activeProfileId > 0 ? settings.activeProfileId : 1;
 
   const format = useCallback(
     (minor: number, opts?: { compact?: boolean; signed?: boolean }) =>
@@ -272,6 +300,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   return (
     <FinanceContext.Provider
       value={{
+        user,
+        authLoading,
+        signOut,
         settings,
         month,
         setMonth,
@@ -296,7 +327,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         openOnboarding: () => setIsOnboardingOpen(true),
         closeOnboarding: () => setIsOnboardingOpen(false),
         activeProfileId,
-        setActiveProfile,
         isOnline,
         pendingOfflineCount,
         refreshOfflineCount,

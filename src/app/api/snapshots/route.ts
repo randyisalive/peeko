@@ -1,36 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { netWorthSnapshots } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
-    await syncCurrentNetWorthSnapshot();
+    await syncCurrentNetWorthSnapshot(user.id);
     const snapshots = await db
       .select()
       .from(netWorthSnapshots)
+      .where(eq(netWorthSnapshots.userId, user.id))
       .orderBy(asc(netWorthSnapshots.month));
     return NextResponse.json({ snapshots });
   } catch (err) {
-    console.error('GET /api/snapshots error:', err);
-    return NextResponse.json({ error: 'Failed to load snapshots' }, { status: 500 });
+    return handleApiError(err, 'GET /api/snapshots', 'Failed to load snapshots');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const body = (await req.json().catch(() => ({}))) as { month?: string };
-    await syncCurrentNetWorthSnapshot(body.month);
+    await syncCurrentNetWorthSnapshot(user.id, body.month);
     const snapshots = await db
       .select()
       .from(netWorthSnapshots)
+      .where(eq(netWorthSnapshots.userId, user.id))
       .orderBy(asc(netWorthSnapshots.month));
     return NextResponse.json({ ok: true, snapshots }, { status: 201 });
   } catch (err) {
-    console.error('POST /api/snapshots error:', err);
-    return NextResponse.json({ error: 'Failed to record snapshot' }, { status: 500 });
+    return handleApiError(err, 'POST /api/snapshots', 'Failed to record snapshot');
   }
 }

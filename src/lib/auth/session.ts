@@ -1,0 +1,156 @@
+import crypto from 'node:crypto';
+import { cookies } from 'next/headers';
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq, gt } from 'drizzle-orm';
+import { db, ensureDbReady } from '@/db';
+import { sessions, users } from '@/db/schema';
+import { SESSION_COOKIE_NAME } from '@/lib/security/crypto';
+
+export { SESSION_COOKIE_NAME };
+
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const LAST_SEEN_TOUCH_MS = 15 * 60 * 1000;
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+}
+
+export class UnauthorizedError extends Error {
+  readonly status = 401;
+  constructor(message = 'Authentication required') {
+    super(message);
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export function isUnauthorizedError(err: unknown): err is UnauthorizedError {
+  return err instanceof UnauthorizedError || (err instanceof Error && err.name === 'UnauthorizedError');
+}
+
+export function unauthorizedResponse(message = 'Authentication required'): NextResponse {
+  return NextResponse.json({ error: message }, { status: 401 });
+}
+
+export function handleApiError(err: unknown, contextLabel: string, fallbackMessage: string): NextResponse {
+  if (isUnauthorizedError(err)) {
+    return unauthorizedResponse(err.message);
+  }
+  console.error(`${contextLabel} error:`, err);
+  return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+}
+
+export function hashSessionToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+export function isHttpsRequest(req: NextRequest): boolean {
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  if (forwardedProto) return forwardedProto === 'https';
+  return req.nextUrl.protocol === 'https:';
+}
+
+export function setSessionCookie(res: NextResponse, rawToken: string, req: NextRequest): void {
+  res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/',
+    maxAge: SESSION_TTL_SECONDS,
+  });
+}
+
+export function clearSessionCookie(res: NextResponse): void {
+  res.cookies.delete(SESSION_COOKIE_NAME);
+}
+
+export async function createSession(userId: string, userAgent = ''): Promise<string> {
+  await ensureDbReady();
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashSessionToken(rawToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
+
+  await db.insert(sessions).values({
+    id: crypto.randomUUID(),
+    userId,
+    tokenHash,
+    userAgent: userAgent.slice(0, 300),
+    expiresAt,
+    lastSeenAt: now,
+    createdAt: now,
+  });
+
+  return rawToken;
+}
+
+export async function revokeSession(rawToken: string | undefined): Promise<void> {
+  if (!rawToken) return;
+  await ensureDbReady();
+  const tokenHash = hashSessionToken(rawToken);
+  await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await ensureDbReady();
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+async function readSessionCookieToken(req?: NextRequest): Promise<string | undefined> {
+  if (req) {
+    return req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  }
+  const cookieStore = await cookies();
+  return cookieStore.get(SESSION_COOKIE_NAME)?.value;
+}
+
+export async function getSessionUser(req?: NextRequest): Promise<AuthUser | null> {
+  const rawToken = await readSessionCookieToken(req);
+  if (!rawToken) return null;
+
+  await ensureDbReady();
+  const tokenHash = hashSessionToken(rawToken);
+  const now = new Date();
+
+  const rows = await db
+    .select({
+      sessionId: sessions.id,
+      lastSeenAt: sessions.lastSeenAt,
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+
+  const match = rows[0];
+  if (!match) return null;
+
+  if (now.getTime() - match.lastSeenAt.getTime() > LAST_SEEN_TOUCH_MS) {
+    const extendedExpiry = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
+    await db
+      .update(sessions)
+      .set({ lastSeenAt: now, expiresAt: extendedExpiry })
+      .where(eq(sessions.id, match.sessionId))
+      .catch(() => {});
+  }
+
+  return {
+    id: match.id,
+    email: match.email,
+    name: match.name,
+    avatarUrl: match.avatarUrl,
+  };
+}
+
+export async function requireUser(req?: NextRequest): Promise<AuthUser> {
+  const user = await getSessionUser(req);
+  if (!user) {
+    throw new UnauthorizedError();
+  }
+  return user;
+}

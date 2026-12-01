@@ -1,24 +1,33 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { createClient } from '@libsql/client';
-import { drizzle } from 'drizzle-orm/libsql';
 import { count, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
 import * as schema from './schema';
 import { runVersionedMigrations } from './migrate';
 
-const dbUrl = process.env.DATABASE_URL || 'file:./data/finance.db';
+const dbUrl =
+  process.env.DATABASE_URL || 'postgresql://finsight:finsight@localhost:5432/finsight';
 
-if (dbUrl.startsWith('file:')) {
-  const filePath = dbUrl.slice('file:'.length);
-  if (filePath && filePath !== ':memory:') {
-    const resolvedDir = path.dirname(path.resolve(process.cwd(), filePath));
-    fs.mkdirSync(resolvedDir, { recursive: true });
-  }
+declare global {
+  var __finsightPgPool: Pool | undefined;
+  var __finsightPgPoolUrl: string | undefined;
+  var __finsightDbReadyPromise: Promise<void> | undefined;
+  var __finsightDbReadyUrl: string | undefined;
 }
 
-export const client = createClient({ url: dbUrl });
-export const db = drizzle(client, { schema });
+function getOrCreatePool(): Pool {
+  if (!globalThis.__finsightPgPool || globalThis.__finsightPgPoolUrl !== dbUrl) {
+    globalThis.__finsightPgPool = new Pool({
+      connectionString: dbUrl,
+      max: Number(process.env.PG_POOL_MAX || 20),
+    });
+    globalThis.__finsightPgPoolUrl = dbUrl;
+    globalThis.__finsightDbReadyPromise = undefined;
+  }
+  return globalThis.__finsightPgPool;
+}
+
+export const pool = getOrCreatePool();
+export const db = drizzle(pool, { schema });
 
 export const DEFAULT_CATEGORIES = [
   { name: 'Salary & Income', type: 'income', bucket: 'income', isFixed: true, monthlyBudget: 0, color: '#10b981', icon: 'wallet' },
@@ -47,77 +56,120 @@ export const DEFAULT_FX_RATES: Array<{ currency: string; rateToBase: number }> =
   { currency: 'IDR', rateToBase: 0.000063 },
 ];
 
-let readyPromise: Promise<void> | null = null;
-
-async function initSchemaAndDefaults() {
-  await runVersionedMigrations(client);
-
-  const nowIso = new Date().toISOString();
-  const [{ total: settingsCount }] = await db.select({ total: count() }).from(schema.settings);
-  if (settingsCount === 0) {
-    await db.insert(schema.settings).values({
-      id: 1,
-      currency: 'USD',
-      theme: 'system',
-      emergencyFundTargetMonths: 6,
-      needsTargetPct: 50,
-      wantsTargetPct: 30,
-      savingsTargetPct: 20,
-      nineRouterBaseUrl: process.env.NINEROUTER_BASE_URL || 'http://localhost:20128/v1',
-      nineRouterApiKey: process.env.NINEROUTER_API_KEY || '',
-      nineRouterModel: process.env.NINEROUTER_MODEL || '',
-      nineRouterFastModel: '',
-      nineRouterReasoningModel: '',
-      nineRouterVisionModel: '',
-      lockEnabled: false,
-      lockHash: '',
-      lockSecret: crypto.randomBytes(32).toString('hex'),
-      updatedAt: nowIso,
-    });
-  } else {
-    const [row] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
-    if (row && !row.lockSecret) {
-      await db
-        .update(schema.settings)
-        .set({ lockSecret: crypto.randomBytes(32).toString('hex') })
-        .where(eq(schema.settings.id, 1));
-    }
-  }
-
-  const [{ total: catCount }] = await db.select({ total: count() }).from(schema.categories);
-  if (catCount === 0) {
-    await db.insert(schema.categories).values([...DEFAULT_CATEGORIES]);
-  }
-
-  const [{ total: fxCount }] = await db.select({ total: count() }).from(schema.fxRates);
-  if (fxCount === 0) {
-    await db.insert(schema.fxRates).values(
-      DEFAULT_FX_RATES.map((r) => ({
-        currency: r.currency,
-        rateToBase: r.rateToBase,
-        updatedAt: nowIso,
-      }))
+export async function ensureDbReady(): Promise<void> {
+  if (!globalThis.__finsightDbReadyPromise || globalThis.__finsightDbReadyUrl !== dbUrl) {
+    globalThis.__finsightDbReadyUrl = dbUrl;
+    globalThis.__finsightDbReadyPromise = runVersionedMigrations(pool).then(
+      () => undefined,
+      (err) => {
+        globalThis.__finsightDbReadyPromise = undefined;
+        throw err;
+      }
     );
   }
-
-  const [{ total: profileCount }] = await db.select({ total: count() }).from(schema.profiles);
-  if (profileCount === 0) {
-    await db.insert(schema.profiles).values({
-      id: 1,
-      name: 'Personal',
-      color: '#0ea5e9',
-      icon: 'user',
-      createdAt: nowIso,
-    });
-  }
+  await globalThis.__finsightDbReadyPromise;
 }
 
-export async function ensureDbReady(): Promise<void> {
-  if (!readyPromise) {
-    readyPromise = initSchemaAndDefaults().catch((err) => {
-      readyPromise = null;
-      throw err;
-    });
-  }
-  await readyPromise;
+/**
+ * Idempotently provisions default workspace rows (profile, settings, categories, FX rates)
+ * for a newly created user inside a single transaction.
+ */
+export async function provisionNewUser(userId: string): Promise<{ activeProfileId: number }> {
+  await ensureDbReady();
+  const nowIso = new Date().toISOString();
+
+  return db.transaction(async (tx) => {
+    const existingProfiles = await tx
+      .select()
+      .from(schema.profiles)
+      .where(eq(schema.profiles.userId, userId));
+
+    let activeProfileId = existingProfiles[0]?.id;
+    if (!activeProfileId) {
+      const [createdProfile] = await tx
+        .insert(schema.profiles)
+        .values({
+          userId,
+          name: 'Personal',
+          color: '#0ea5e9',
+          icon: 'user',
+          createdAt: nowIso,
+        })
+        .returning({ id: schema.profiles.id });
+      activeProfileId = createdProfile.id;
+    }
+
+    const [existingSettings] = await tx
+      .select()
+      .from(schema.settings)
+      .where(eq(schema.settings.userId, userId));
+
+    if (!existingSettings) {
+      await tx
+        .insert(schema.settings)
+        .values({
+          userId,
+          currency: 'USD',
+          theme: 'system',
+          emergencyFundTargetMonths: 6,
+          needsTargetPct: 50,
+          wantsTargetPct: 30,
+          savingsTargetPct: 20,
+          nineRouterBaseUrl: process.env.NINEROUTER_BASE_URL || 'http://localhost:20128/v1',
+          nineRouterApiKey: '',
+          nineRouterModel: process.env.NINEROUTER_MODEL || '',
+          nineRouterFastModel: '',
+          nineRouterReasoningModel: '',
+          nineRouterVisionModel: '',
+          onboardingCompleted: false,
+          activeProfileId,
+          updatedAt: nowIso,
+        })
+        .onConflictDoNothing();
+    } else if (existingSettings.activeProfileId) {
+      activeProfileId = existingSettings.activeProfileId;
+    }
+
+    const [{ total: catCount }] = await tx
+      .select({ total: count() })
+      .from(schema.categories)
+      .where(eq(schema.categories.userId, userId));
+
+    if (Number(catCount) === 0) {
+      await tx.insert(schema.categories).values(
+        DEFAULT_CATEGORIES.map((c) => ({
+          ...c,
+          userId,
+        }))
+      );
+    }
+
+    await tx
+      .insert(schema.fxRates)
+      .values(
+        DEFAULT_FX_RATES.map((r) => ({
+          userId,
+          currency: r.currency,
+          rateToBase: r.rateToBase,
+          updatedAt: nowIso,
+        }))
+      )
+      .onConflictDoNothing();
+
+    return { activeProfileId };
+  });
+}
+
+/**
+ * Resolves the user's active profileId (provisioning defaults if needed).
+ */
+export async function getUserActiveProfileId(userId: string): Promise<number> {
+  const [cfg] = await db
+    .select({ activeProfileId: schema.settings.activeProfileId })
+    .from(schema.settings)
+    .where(eq(schema.settings.userId, userId));
+
+  if (cfg?.activeProfileId) return cfg.activeProfileId;
+  const { activeProfileId } = await provisionNewUser(userId);
+  return activeProfileId;
 }

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady } from '@/db';
 import { holdings } from '@/db/schema';
+import { validateOwnedReferences } from '@/lib/auth/ownership';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 
 const patchHoldingSchema = z.object({
   accountId: z.number().int().positive().nullable().optional(),
@@ -21,6 +23,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const hId = parseInt(id, 10);
@@ -32,6 +35,11 @@ export async function PATCH(
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid holding update' }, { status: 400 });
     }
+    const refErr = await validateOwnedReferences(user.id, { accountId: parsed.data.accountId });
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 404 });
+    }
+
     const payload = { ...parsed.data, updatedAt: new Date().toISOString() };
     if (payload.symbol) payload.symbol = payload.symbol.trim().toUpperCase();
     if (payload.currency !== undefined) payload.currency = payload.currency.trim().toUpperCase();
@@ -39,7 +47,7 @@ export async function PATCH(
     const [updated] = await db
       .update(holdings)
       .set(payload)
-      .where(eq(holdings.id, hId))
+      .where(and(eq(holdings.id, hId), eq(holdings.userId, user.id)))
       .returning();
 
     if (!updated) {
@@ -47,26 +55,31 @@ export async function PATCH(
     }
     return NextResponse.json({ holding: updated });
   } catch (err) {
-    console.error('PATCH /api/holdings/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to update holding' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/holdings/[id]', 'Failed to update holding');
   }
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
     const { id } = await context.params;
     const hId = parseInt(id, 10);
     if (!Number.isFinite(hId)) {
       return NextResponse.json({ error: 'Invalid holding ID' }, { status: 400 });
     }
-    await db.delete(holdings).where(eq(holdings.id, hId));
+    const deleted = await db
+      .delete(holdings)
+      .where(and(eq(holdings.id, hId), eq(holdings.userId, user.id)))
+      .returning({ id: holdings.id });
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: 'Holding not found' }, { status: 404 });
+    }
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error('DELETE /api/holdings/[id] error:', err);
-    return NextResponse.json({ error: 'Failed to delete holding' }, { status: 500 });
+    return handleApiError(err, 'DELETE /api/holdings/[id]', 'Failed to delete holding');
   }
 }

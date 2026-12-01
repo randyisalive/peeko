@@ -2,6 +2,9 @@ import crypto from 'node:crypto';
 
 export const SESSION_COOKIE_NAME = 'finsight_session';
 
+const SECRET_PREFIX = 'enc:v1:';
+const FALLBACK_DEV_KEY = 'finsight-local-dev-encryption-key-change-in-prod';
+
 export interface EncryptedBackupEnvelope {
   encrypted: true;
   algorithm: 'aes-256-gcm';
@@ -13,49 +16,87 @@ export interface EncryptedBackupEnvelope {
   exportedAt: string;
 }
 
-export function hashPin(pin: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(pin, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+function getMasterSecretKey(): Buffer {
+  const raw =
+    process.env.APP_ENCRYPTION_KEY?.trim() ||
+    process.env.AUTH_SECRET?.trim() ||
+    FALLBACK_DEV_KEY;
+  return crypto.scryptSync(raw, 'finsight-secret-v1', 32);
 }
 
-export function verifyPin(pin: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, expectedHex] = parts;
-  if (!salt || !expectedHex) return false;
-
-  const derived = crypto.scryptSync(pin, salt, 64);
-  const expected = Buffer.from(expectedHex, 'hex');
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
+export function getAuthSecret(): string {
+  return (
+    process.env.AUTH_SECRET?.trim() ||
+    process.env.APP_ENCRYPTION_KEY?.trim() ||
+    process.env.GOOGLE_CLIENT_SECRET?.trim() ||
+    FALLBACK_DEV_KEY
+  );
 }
 
-export function signSessionToken(secret: string, ttlSeconds = 7 * 86400): string {
-  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  const payload = Buffer.from(JSON.stringify({ exp, nonce: crypto.randomBytes(8).toString('hex') })).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  return `${payload}.${sig}`;
+/**
+ * Encrypts sensitive strings stored in PostgreSQL using AES-256-GCM.
+ */
+export function encryptSecret(plaintext: string): string {
+  if (!plaintext) return '';
+  if (plaintext.startsWith(SECRET_PREFIX)) return plaintext;
+
+  const key = getMasterSecretKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${SECRET_PREFIX}${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('base64')}`;
 }
 
-export function verifySessionToken(token: string | undefined, secret: string): boolean {
-  if (!token || !secret) return false;
+/**
+ * Decrypts AES-256-GCM encrypted secrets; returns legacy plaintext values unchanged if unprefixed.
+ */
+export function decryptSecret(stored: string): string {
+  if (!stored) return '';
+  if (!stored.startsWith(SECRET_PREFIX)) return stored;
+
+  const body = stored.slice(SECRET_PREFIX.length);
+  const parts = body.split(':');
+  if (parts.length !== 3) {
+    throw new Error('Malformed encrypted secret.');
+  }
+  const [ivHex, tagHex, cipherB64] = parts;
+  const key = getMasterSecretKey();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(cipherB64, 'base64')),
+    decipher.final(),
+  ]);
+  return decrypted.toString('utf8');
+}
+
+export function signHmacToken<T extends object>(payload: T, secret = getAuthSecret()): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyHmacToken<T extends object>(
+  token: string | undefined,
+  secret = getAuthSecret()
+): T | null {
+  if (!token || !secret) return null;
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
-  const [payload, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
 
   const sigBuf = Buffer.from(sig);
   const expBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return false;
+    return null;
   }
 
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: number };
-    return typeof parsed.exp === 'number' && parsed.exp > Math.floor(Date.now() / 1000);
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as T;
   } catch {
-    return false;
+    return null;
   }
 }
 

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
-import { settings } from '@/db/schema';
-import { CURRENCIES } from '@/lib/finance/currency';
+import { db, ensureDbReady, provisionNewUser } from '@/db';
+import { profiles, settings } from '@/db/schema';
+import { handleApiError, requireUser } from '@/lib/auth/session';
 import { normalizeBaseUrl } from '@/lib/ai/nine-router';
+import { CURRENCIES } from '@/lib/finance/currency';
+import { decryptSecret, encryptSecret } from '@/lib/security/crypto';
 
 function maskApiKey(key: string): string {
   if (!key) return '';
@@ -26,10 +28,11 @@ const patchSettingsSchema = z.object({
   nineRouterReasoningModel: z.string().max(200).optional(),
   nineRouterVisionModel: z.string().max(200).optional(),
   onboardingCompleted: z.boolean().optional(),
-  activeProfileId: z.number().int().min(0).optional(),
+  activeProfileId: z.number().int().min(1).optional(),
 });
 
 function formatSettingsResponse(row: typeof settings.$inferSelect) {
+  const plainKey = row.nineRouterApiKey ? decryptSecret(row.nineRouterApiKey) : '';
   return {
     id: row.id,
     currency: row.currency,
@@ -43,29 +46,35 @@ function formatSettingsResponse(row: typeof settings.$inferSelect) {
     nineRouterFastModel: row.nineRouterFastModel,
     nineRouterReasoningModel: row.nineRouterReasoningModel,
     nineRouterVisionModel: row.nineRouterVisionModel,
-    lockEnabled: row.lockEnabled,
     onboardingCompleted: row.onboardingCompleted,
     activeProfileId: row.activeProfileId,
-    hasApiKey: row.nineRouterApiKey.length > 0,
-    maskedApiKey: maskApiKey(row.nineRouterApiKey),
+    hasApiKey: plainKey.length > 0,
+    maskedApiKey: maskApiKey(plainKey),
     updatedAt: row.updatedAt,
   };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
-    const [row] = await db.select().from(settings).where(eq(settings.id, 1));
+    let [row] = await db.select().from(settings).where(eq(settings.userId, user.id));
+    if (!row) {
+      await provisionNewUser(user.id);
+      [row] = await db.select().from(settings).where(eq(settings.userId, user.id));
+    }
     return NextResponse.json({ settings: formatSettingsResponse(row) });
   } catch (err) {
-    console.error('GET /api/settings error:', err);
-    return NextResponse.json({ error: 'Failed to load settings' }, { status: 500 });
+    return handleApiError(err, 'GET /api/settings', 'Failed to load settings');
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
+    const user = await requireUser(req);
     await ensureDbReady();
+    await provisionNewUser(user.id);
+
     const json = await req.json();
     const parsed = patchSettingsSchema.safeParse(json);
     if (!parsed.success) {
@@ -76,6 +85,16 @@ export async function PATCH(req: NextRequest) {
     }
 
     const d = parsed.data;
+    if (d.activeProfileId !== undefined) {
+      const [ownedProfile] = await db
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(and(eq(profiles.id, d.activeProfileId), eq(profiles.userId, user.id)));
+      if (!ownedProfile) {
+        return NextResponse.json({ error: 'Workspace profile not found' }, { status: 404 });
+      }
+    }
+
     const updateData: Record<string, unknown> = {
       updatedAt: new Date().toISOString(),
     };
@@ -92,7 +111,8 @@ export async function PATCH(req: NextRequest) {
       updateData.nineRouterBaseUrl = normalizeBaseUrl(d.nineRouterBaseUrl);
     }
     if (d.nineRouterApiKey !== undefined && !d.nineRouterApiKey.includes('••••')) {
-      updateData.nineRouterApiKey = d.nineRouterApiKey.trim();
+      const cleaned = d.nineRouterApiKey.trim();
+      updateData.nineRouterApiKey = cleaned ? encryptSecret(cleaned) : '';
     }
     if (d.nineRouterModel !== undefined) updateData.nineRouterModel = d.nineRouterModel.trim();
     if (d.nineRouterFastModel !== undefined) {
@@ -114,12 +134,11 @@ export async function PATCH(req: NextRequest) {
     const [updated] = await db
       .update(settings)
       .set(updateData)
-      .where(eq(settings.id, 1))
+      .where(eq(settings.userId, user.id))
       .returning();
 
     return NextResponse.json({ settings: formatSettingsResponse(updated) });
   } catch (err) {
-    console.error('PATCH /api/settings error:', err);
-    return NextResponse.json({ error: 'Failed to update settings' }, { status: 500 });
+    return handleApiError(err, 'PATCH /api/settings', 'Failed to update settings');
   }
 }
