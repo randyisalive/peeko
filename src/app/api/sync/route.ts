@@ -6,6 +6,7 @@ import { syncTargets } from '@/db/schema';
 import { handleApiError, requireUser } from '@/lib/auth/session';
 import { encryptSecret } from '@/lib/security/crypto';
 import {
+  normalizeGoogleDriveFolderId,
   parseGoogleDriveSecret,
   serializeGoogleDriveSecret,
 } from '@/lib/sync/google-drive';
@@ -73,7 +74,11 @@ export async function POST(req: NextRequest) {
 
     let storedSecret = d.secret.trim();
     let storedUsername = d.username.trim();
+    let storedEndpointUrl = d.endpointUrl.trim();
+    let storedBucketOrPath = d.bucketOrPath.trim();
     if (d.targetType === 'google_drive') {
+      storedEndpointUrl = storedEndpointUrl || 'https://www.googleapis.com/drive/v3';
+      storedBucketOrPath = normalizeGoogleDriveFolderId(storedBucketOrPath);
       try {
         const creds = parseGoogleDriveSecret(d.secret, d.backupPassphrase);
         storedSecret = serializeGoogleDriveSecret(creds);
@@ -102,8 +107,8 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         name: d.name.trim(),
         targetType: d.targetType,
-        endpointUrl: d.endpointUrl.trim(),
-        bucketOrPath: d.bucketOrPath.trim(),
+        endpointUrl: storedEndpointUrl,
+        bucketOrPath: storedBucketOrPath,
         username: storedUsername,
         secret: storedSecret ? encryptSecret(storedSecret) : '',
         encryptBackup: d.encryptBackup,

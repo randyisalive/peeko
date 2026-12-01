@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -117,7 +117,10 @@ export default function SettingsPage() {
   const [syncSchedule, setSyncSchedule] = useState<'manual' | 'daily' | 'weekly'>('manual');
   const [gdriveMode, setGdriveMode] = useState<'oauth' | 'service_account'>('oauth');
   const [gdrivePassphrase, setGdrivePassphrase] = useState('');
+  const [connectingGdrive, setConnectingGdrive] = useState(false);
+  const [copiedGdriveRedirect, setCopiedGdriveRedirect] = useState(false);
   const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const syncSectionRef = useRef<HTMLElement | null>(null);
   const [runningSyncId, setRunningSyncId] = useState<number | null>(null);
   const [checkingDueSync, setCheckingDueSync] = useState(false);
   const [showAdvancedAi, setShowAdvancedAi] = useState(false);
@@ -134,7 +137,21 @@ export default function SettingsPage() {
     }
   }
 
-  const { data: gdriveStatus } = useQuery({
+  async function handleCopyGdriveRedirect(uri: string) {
+    try {
+      await navigator.clipboard.writeText(uri);
+      setCopiedGdriveRedirect(true);
+      setTimeout(() => setCopiedGdriveRedirect(false), 2000);
+    } catch {
+      // Fallback ignored if clipboard permissions unavailable
+    }
+  }
+
+  const {
+    data: gdriveStatus,
+    isLoading: gdriveStatusLoading,
+    isError: gdriveStatusError,
+  } = useQuery({
     queryKey: ['gdriveStatus'] as const,
     queryFn: () =>
       fetchJson<{ oauthConfigured: boolean; redirectUri: string }>(
@@ -152,9 +169,11 @@ export default function SettingsPage() {
       setSyncMsg({ ok: true, text: 'Google Drive connected and added as a backup destination.' });
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
       window.history.replaceState({}, '', '/settings');
+      syncSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (gdriveErr) {
       setSyncMsg({ ok: false, text: gdriveErr });
       window.history.replaceState({}, '', '/settings');
+      syncSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [queryClient]);
 
@@ -323,6 +342,10 @@ export default function SettingsPage() {
   async function handleAddSyncTarget(e: React.FormEvent) {
     e.preventDefault();
     setSyncMsg(null);
+    if (syncType === 'google_drive' && gdriveMode === 'oauth') {
+      await handleConnectGoogleDriveOAuth();
+      return;
+    }
     if (!syncName.trim()) return;
     if (syncType !== 'google_drive' && !syncPath.trim()) return;
 
@@ -356,7 +379,7 @@ export default function SettingsPage() {
     }
   }
 
-  function handleConnectGoogleDriveOAuth() {
+  async function handleConnectGoogleDriveOAuth() {
     setSyncMsg(null);
     if (syncEncrypt && gdrivePassphrase.trim().length < 4) {
       setSyncMsg({
@@ -365,14 +388,44 @@ export default function SettingsPage() {
       });
       return;
     }
-    const qs = new URLSearchParams({
-      name: syncName.trim() || 'Google Drive',
-      folderId: syncPath.trim(),
-      encryptBackup: syncEncrypt ? '1' : '0',
-      schedule: syncSchedule,
-      passphrase: gdrivePassphrase.trim(),
-    });
-    window.location.href = `/api/sync/google-drive/auth?${qs.toString()}`;
+    setConnectingGdrive(true);
+    let navigating = false;
+    try {
+      const res = await fetch('/api/sync/google-drive/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: syncName.trim() || 'Google Drive',
+          folderId: syncPath.trim(),
+          encryptBackup: syncEncrypt,
+          schedule: syncSchedule,
+          passphrase: gdrivePassphrase.trim(),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        authUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.authUrl) {
+        setSyncMsg({
+          ok: false,
+          text: json.error || 'Could not start Google Drive connection. Please try again.',
+        });
+        return;
+      }
+      navigating = true;
+      window.location.assign(json.authUrl);
+    } catch {
+      setSyncMsg({
+        ok: false,
+        text: 'Network error while starting Google Drive connection.',
+      });
+    } finally {
+      if (!navigating) {
+        setConnectingGdrive(false);
+      }
+    }
   }
 
   async function handleChangeSyncSchedule(
@@ -825,7 +878,10 @@ export default function SettingsPage() {
       </div>
 
       {/* Auto-Backup Folders & Cloud Sync */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <section
+        ref={syncSectionRef}
+        className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CloudUpload className="h-5 w-5 shrink-0 text-indigo-500" />
@@ -893,22 +949,44 @@ export default function SettingsPage() {
               </div>
 
               {gdriveMode === 'oauth' && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 sm:col-span-2">
-                  {gdriveStatus?.oauthConfigured ? (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 sm:col-span-2">
+                  {gdriveStatusLoading ? (
+                    <p className="text-slate-500 dark:text-slate-400">
+                      Checking Google Drive OAuth configuration...
+                    </p>
+                  ) : gdriveStatusError ? (
+                    <p className="font-semibold text-rose-600 dark:text-rose-400">
+                      Could not check Google Drive OAuth status. Refresh the page or use Service Account JSON.
+                    </p>
+                  ) : gdriveStatus?.oauthConfigured ? (
                     <p>
                       Google OAuth is ready. Clicking <strong>Connect Google Drive</strong> grants
                       access only to backup files created by FinSight (<code>drive.file</code> scope).
                     </p>
                   ) : (
-                    <div className="space-y-1">
-                      <p className="font-semibold text-amber-700 dark:text-amber-300">
-                        Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to your <code>.env</code> to enable browser sign-in (or switch to Service Account JSON).
-                      </p>
-                      {gdriveStatus?.redirectUri && (
-                        <p className="break-all text-[11px] text-slate-500 dark:text-slate-400">
-                          Authorized redirect URI: <code>{gdriveStatus.redirectUri}</code>
-                        </p>
-                      )}
+                    <p className="font-semibold text-amber-700 dark:text-amber-300">
+                      Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to your <code>.env</code> to enable browser sign-in (or switch to Service Account JSON).
+                    </p>
+                  )}
+
+                  {gdriveStatus?.redirectUri && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-2.5 py-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-900/60">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-medium text-slate-500 dark:text-slate-400">
+                          Authorized redirect URI:{' '}
+                        </span>
+                        <code className="break-all text-slate-800 dark:text-slate-200">
+                          {gdriveStatus.redirectUri}
+                        </code>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyGdriveRedirect(gdriveStatus.redirectUri)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {copiedGdriveRedirect ? 'Copied' : 'Copy URI'}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -984,13 +1062,14 @@ export default function SettingsPage() {
               <div className="sm:col-span-2">
                 {gdriveMode === 'oauth' ? (
                   <MotionButton
-                    type="button"
-                    disabled={!gdriveStatus?.oauthConfigured}
-                    onClick={handleConnectGoogleDriveOAuth}
+                    type="submit"
+                    disabled={
+                      connectingGdrive || gdriveStatusLoading || !gdriveStatus?.oauthConfigured
+                    }
                     className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
                   >
                     <CloudUpload className="h-3.5 w-3.5" />
-                    Connect Google Drive
+                    {connectingGdrive ? 'Connecting...' : 'Connect Google Drive'}
                   </MotionButton>
                 ) : (
                   <MotionButton
@@ -1165,7 +1244,7 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       <DataHealthPanel />
 

@@ -3,7 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Camera, Paperclip, Plus, Trash2, X } from 'lucide-react';
-import { formatMoney, fromMinor, toMinor } from '@/lib/finance/currency';
+import {
+  calculateTransferCreditMinor,
+  formatMoney,
+  fromMinor,
+  resolveTransactionCurrency,
+  toMinor,
+} from '@/lib/finance/currency';
 import { enqueueOfflineTransaction } from '@/lib/offline/queue';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
@@ -25,6 +31,7 @@ export interface TxOptionItem {
   type?: string;
   color?: string;
   icon?: string;
+  currency?: string;
 }
 
 export interface EditableSplit {
@@ -67,8 +74,6 @@ interface SplitDraftRow {
 
 export function TransactionModal({ open, onClose, initialTx, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
   const { bumpDataVersion, currency: workspaceCurrency, refreshOfflineCount } = useFinance();
-  const currency = entryCurrency ?? workspaceCurrency;
-  const format = (amount: number) => formatMoney(amount, currency);
 
   const { data: catData } = useQuery({
     queryKey: queryKeys.categories,
@@ -116,6 +121,30 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   const [pendingReceiptFile, setPendingReceiptFile] = useState<File | null>(null);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const { data: fxData } = useQuery({
+    queryKey: queryKeys.fxRates,
+    queryFn: () =>
+      fetchJson<{ rates: Array<{ currency: string; rateToBase: number }> }>('/api/fx-rates'),
+    enabled: open && type === 'transfer',
+  });
+
+  const selectedFromAccount = accounts.find((a) => String(a.id) === accountId);
+  const selectedToAccount = accounts.find((a) => String(a.id) === toAccountId);
+  const fromCurrency = resolveTransactionCurrency({
+    accountCurrency: selectedFromAccount?.currency,
+    entryCurrency,
+    workspaceCurrency,
+  });
+  const toCurrency = resolveTransactionCurrency({
+    accountCurrency: selectedToAccount?.currency,
+    workspaceCurrency,
+  });
+  const currency = fromCurrency;
+  const format = (amount: number) => formatMoney(amount, currency);
+  const fxRatesMap = Object.fromEntries(
+    (fxData?.rates ?? []).map((r) => [r.currency.toUpperCase(), r.rateToBase])
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -174,6 +203,20 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   const splitSumMinor = splitRows.reduce((s, r) => s + Math.max(0, toMinor(r.amount)), 0);
   const remainingMinor = totalMinor - splitSumMinor;
 
+  const isCrossCurrencyTransfer =
+    type === 'transfer' &&
+    Boolean(selectedFromAccount) &&
+    Boolean(selectedToAccount) &&
+    fromCurrency !== toCurrency;
+  const transferPreview = isCrossCurrencyTransfer
+    ? calculateTransferCreditMinor({
+        amountMinor: totalMinor,
+        fromCurrency,
+        toCurrency,
+        fxRates: fxRatesMap,
+      })
+    : null;
+
   function enableSplitMode(checked: boolean) {
     setSplitEnabled(checked);
     if (checked && splitRows.length === 0) {
@@ -195,6 +238,10 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
     }
     if (!description.trim()) {
       setError('Description is required.');
+      return;
+    }
+    if (type === 'transfer' && accountId && toAccountId && accountId === toAccountId) {
+      setError('From Account and To Account must be different.');
       return;
     }
 
@@ -464,6 +511,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                 ...accounts.map((a) => ({
                   value: String(a.id),
                   label: a.name,
+                  badge: (a.currency || workspaceCurrency).toUpperCase(),
                 })),
               ]}
             />
@@ -571,20 +619,46 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
         )}
 
         {type === 'transfer' && (
-          <FormField label="To Account">
-            <RadixSelect
-              value={toAccountId}
-              onValueChange={setToAccountId}
-              placeholder="Select destination account"
-              options={[
-                { value: '', label: 'Select destination account' },
-                ...accounts.map((a) => ({
-                  value: String(a.id),
-                  label: a.name,
-                })),
-              ]}
-            />
-          </FormField>
+          <div className="space-y-2">
+            <FormField label="To Account">
+              <RadixSelect
+                value={toAccountId}
+                onValueChange={setToAccountId}
+                placeholder="Select destination account"
+                options={[
+                  { value: '', label: 'Select destination account' },
+                  ...accounts.map((a) => ({
+                    value: String(a.id),
+                    label: a.name,
+                    badge: (a.currency || workspaceCurrency).toUpperCase(),
+                  })),
+                ]}
+              />
+            </FormField>
+            {isCrossCurrencyTransfer && transferPreview && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+                {transferPreview.rateMissing ? (
+                  <span>
+                    No FX rate configured for <strong>{fromCurrency}</strong> →{' '}
+                    <strong>{toCurrency}</strong>. Configure FX rates in Accounts/Settings to
+                    auto-convert destination balance.
+                  </span>
+                ) : totalMinor > 0 ? (
+                  <span>
+                    Transfers <strong>{formatMoney(totalMinor, fromCurrency)}</strong> (
+                    {fromCurrency}) →{' '}
+                    <strong>{formatMoney(transferPreview.convertedMinor, toCurrency)}</strong> (
+                    {toCurrency}) using saved FX rates.
+                  </span>
+                ) : (
+                  <span>
+                    Amount is entered in <strong>{fromCurrency}</strong> and will convert to{' '}
+                    <strong>{toCurrency}</strong> on save.
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">

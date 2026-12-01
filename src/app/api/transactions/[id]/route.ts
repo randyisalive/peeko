@@ -128,6 +128,18 @@ export async function PATCH(
     const nextLoanId = d.loanId !== undefined ? d.loanId : existing.loanId;
     const nextGoalId = d.goalId !== undefined ? d.goalId : existing.goalId;
 
+    if (
+      nextType === 'transfer' &&
+      nextAccountId &&
+      nextToAccountId &&
+      nextAccountId === nextToAccountId
+    ) {
+      return NextResponse.json(
+        { error: 'Source and destination accounts must be different.' },
+        { status: 400 }
+      );
+    }
+
     const refError = await validateOwnedReferences(user.id, {
       categoryId: nextCategoryId,
       accountId: nextAccountId,

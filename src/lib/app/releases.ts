@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 export const DEFAULT_SUPPORT_EMAIL = 'support@finsight.app';
 
 export function getSupportEmail(): string {
@@ -15,6 +15,18 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.6.1',
+    date: '2026-12-01',
+    title: 'Bug Fixes: Google Drive Connect, Shell Stability & Multi-Currency Transfers',
+    summary:
+      'Fixes Google Drive OAuth backup setup in Settings, prevents navbar and sidebar position shifts when opening modals or dropdowns, and aligns transfer currency and FX balance updates with the selected From account.',
+    highlights: [
+      'Google Drive backup connection now normalizes folder URLs, resolves Drive redirect URIs reliably, and surfaces inline OAuth errors without losing form inputs',
+      'Fixed navbar and sidebar jumping when opening modals or Radix dropdowns by stabilizing root overflow propagation and reference-counted scroll locking',
+      'Transfer transactions now follow the selected From account currency, display cross-currency FX previews, and convert destination account credits accurately',
+    ],
+  },
   {
     version: '1.6.0',
     date: '2026-12-01',

@@ -39,7 +39,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       // About FinSight & Support in /settings
       await userPage.goto('/settings');
       await expect(userPage.getByText('About FinSight & Support')).toBeVisible();
-      await expect(userPage.getByText('Version v1.6.0')).toBeVisible();
+      await expect(userPage.getByText('Version v1.6.1')).toBeVisible();
       const mailtoLink = userPage.locator('a[href^="mailto:"]');
       await expect(mailtoLink).toBeVisible();
       await expect(mailtoLink).toHaveAttribute('href', /^mailto:.+@.+/);

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spending</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.a{width:100%;min-height:760px;display:flex;background:#FFF8F0;color:#1F1B3A;font:500 14px 'Plus Jakarta Sans',sans-serif}
+.sb{width:210px;flex:none;background:#1F1B3A;color:#CFCBE6;padding:24px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px}
+.lg{display:flex;align-items:center;gap:10px;color:#FFF8F0;font:600 19px Fredoka,sans-serif;margin:0 6px 22px}
+.n{padding:11px 14px;border-radius:14px}
+.on{background:#FF5C7A;color:#1F1B3A;font-weight:700}
+.m{flex:1;min-width:0;padding:28px 32px;box-sizing:border-box}
+.h{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+h1{font:600 30px Fredoka,sans-serif;margin:0}
+.s{color:#55516B;font-size:13px;margin-top:4px}
+.c{background:#fff;border:1px solid #EFE4D6;border-radius:22px;padding:18px;box-sizing:border-box}
+.k{font-size:12px;color:#55516B}
+.v{font:600 24px Fredoka,sans-serif;margin-top:4px}
+.g{display:grid;gap:14px;margin-bottom:14px}
+.p{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#F3E9DC}
+.mint{background:#D9F7EE;color:#0F6B53}.pk{background:#FFE3E9;color:#B3243F}
+.bar{height:10px;border-radius:9px;background:#F3E9DC;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;border-radius:9px}
+.btn{background:#FF5C7A;color:#1F1B3A;font-weight:700;padding:11px 18px;border-radius:99px;white-space:nowrap}
+.ob{background:#fff;border:1.5px solid #1F1B3A;font-weight:700;padding:9px 16px;border-radius:99px;white-space:nowrap}
+.t{padding:8px 16px;border-radius:99px;background:#fff;border:1px solid #EFE4D6;font-weight:700;color:#55516B}
+.ton{background:#1F1B3A;color:#FFF8F0;border-color:#1F1B3A}
+.r{display:grid;gap:10px;padding:12px 0;border-top:1px solid #F3E9DC;align-items:center}
+.f{border:1.5px solid #E6DAC9;border-radius:14px;padding:11px 14px;background:#fff;margin-top:6px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+a{color:inherit;text-decoration:none}
+.a{position:relative}
+.btn{border:0;display:inline-block}.ob,.t{font:inherit}
+.btn,.ob,.t,.n,.ck{transition:transform .2s cubic-bezier(.34,1.8,.5,1),box-shadow .2s,background .25s,color .25s,border-color .25s}
+.btn:hover,.ob:hover,.t:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(255,92,122,.3)}
+.btn:active,.ob:active,.t:active,.ck:active{transform:scale(.9);box-shadow:none}
+.n{display:block}.n:hover{background:#2D2852;color:#fff;transform:translateX(4px)}.on:hover{background:#FF5C7A;color:#1F1B3A}.n:active{transform:scale(.95)}
+.c{animation:rise .6s cubic-bezier(.2,.9,.3,1.15) backwards}
+.g>:nth-child(2){animation-delay:.08s}.g>:nth-child(3){animation-delay:.16s}.g>:nth-child(4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97)}}
+.bar i{animation:grow 1.1s cubic-bezier(.2,.9,.3,1) .2s backwards;transition:width .7s cubic-bezier(.34,1.3,.5,1)}
+@keyframes grow{from{width:0}}
+.lift{transition:transform .25s cubic-bezier(.34,1.6,.5,1),box-shadow .25s}.lift:hover{transform:translateY(-5px);box-shadow:0 16px 32px rgba(31,27,58,.12)}
+.pu{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+.pt{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;pointer-events:none;z-index:9}
+.pA{animation:pA .8s cubic-bezier(.15,.8,.3,1) forwards}.pB{animation:pB .8s cubic-bezier(.15,.8,.3,1) forwards}
+@keyframes pA{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+@keyframes pB{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.sp{display:inline-block;width:14px;height:14px;border:3px solid #FFB4C2;border-top-color:#1F1B3A;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ck{width:30px;height:30px;border-radius:50%;border:2px solid #E6DAC9;display:grid;place-items:center;background:#fff}
+.ck svg{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .4s .1s}
+.ck.d{background:#6FE3C1;border-color:#6FE3C1}.ck.d svg{stroke-dashoffset:0}
+.rb{width:100%;transition:background .2s,transform .2s cubic-bezier(.34,1.8,.5,1)}.rb:hover{background:#FFF8F0}.rb:active{transform:scale(.99)}.rb.sel{background:#FFE3E9}
+.sg{display:block;transition:transform .25s cubic-bezier(.34,1.8,.5,1);transform-origin:bottom;border-radius:8px}.sg:hover{transform:scaleY(1.7)}
+.shk{animation:shkA .5s}.shk2{animation:shkB .5s}
+@keyframes shkA{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+@keyframes shkB{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.lA{stroke-dasharray:1400;animation:dA 1s ease-out}.lB{stroke-dasharray:1400;animation:dB 1s ease-out}
+@keyframes dA{from{stroke-dashoffset:1400}}@keyframes dB{from{stroke-dashoffset:1400}}
+.look{animation:look 1s ease-in-out infinite alternate}
+@keyframes look{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
+.pop{animation:rise .5s cubic-bezier(.2,.9,.3,1.3) backwards}
+.sgm{height:100%;transition:width .5s cubic-bezier(.34,1.4,.5,1)}
+.kn{position:absolute;top:-6px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #FF5C7A;transition:left .6s cubic-bezier(.34,1.5,.5,1)}
+</style>
+</helmet>
+<div class="a"><div class="sb"><div class="lg"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#FF5C7A"></rect><circle cx="50" cy="50" r="36" fill="#FFF8F0"></circle><circle class="pu" cx="57" cy="59" r="15" fill="#1F1B3A"></circle></svg>NabungYuk</div><a class="n" href="Main.dc.html">Overview</a><a class="n on" href="Spending.dc.html">Spending</a><a class="n" href="Loans.dc.html">Loans &amp; Debt</a><a class="n" href="Savings.dc.html">Savings</a><a class="n" href="Forecast.dc.html">Forecast</a><a class="n" href="Coach.dc.html">AI Coach</a><a class="n" href="Settings.dc.html">Settings</a></div><div class="m"><div class="h"><div><h1>Spending &amp; Budgets</h1><div class="s">Track spending, set budgets, manage bills, and import bank files.</div></div><div style="display:flex;gap:10px;align-items:center"><button class="ob" onClick="{{ tap }}">Import</button><button class="ob" style="background:#FFE3E9" onClick="{{ sortGo }}"><sc-if value="{{ so1 }}" hint-placeholder-val="{{ false }}"><span class="sp"></span>Sorting…</sc-if><sc-if value="{{ so0 }}" hint-placeholder-val="{{ true }}">AI Auto-Sort</sc-if><sc-if value="{{ so2 }}" hint-placeholder-val="{{ false }}">All sorted</sc-if></button><button class="btn" onClick="{{ tap }}">+ Add transaction</button></div></div><div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap"><sc-for list="{{ tabs }}" as="x" hint-placeholder-count="4"><button class="{{ x.cls }}" onClick="{{ x.pick }}">{{ x.t }}</button></sc-for></div><div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap"><span class="t" style="flex:1;min-width:200px">Search description…</span><span class="t">December 2026</span><span class="t">All categories</span><span class="t">All accounts</span></div>
+<sc-if value="{{ any }}" hint-placeholder-val="{{ false }}"><div class="c pop" style="background:#1F1B3A;color:#FFF8F0;padding:12px 18px;margin-bottom:14px;display:flex;justify-content:space-between"><b>{{ cnt }} selected</b><b>Net {{ tot }}</b></div></sc-if>
+<div class="c" style="padding:6px 18px"><div class="r k" style="grid-template-columns:70px 1fr 140px 140px 130px;border:0"><span>Date</span><span>Description</span><span>Category</span><span>Account</span><span style="text-align:right">Amount</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="7"><button class="{{ r.cls }}" onClick="{{ r.pick }}" style="grid-template-columns:70px 1fr 140px 140px 130px"><span class="k">{{ r.d }}</span><b>{{ r.t }}</b><span><span class="p">{{ r.c }}</span></span><span class="k">{{ r.a }}</span><b style="text-align:right;{{ r.mc }}">{{ r.m }}</b></button></sc-for></div></div><sc-for list="{{ parts }}" as="q" hint-placeholder-count="0"><i class="{{ q.cls }}" style="{{ q.st }}"></i></sc-for></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":760}}'>
+class Component extends DCLogic {
+S(){return this.state||{};}
+idr(n){return 'Rp '+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+tween(k,to,ms,f0){const s=this.S(),from=s[k]!==undefined?s[k]:(f0||0),t0=performance.now();const f=(t)=>{const p=Math.min(1,(t-t0)/(ms||800)),e=1-Math.pow(1-p,3);this.setState({[k]:from+(to-from)*e});if(p<1)requestAnimationFrame(f);};requestAnimationFrame(f);}
+tap(e){const el=e.currentTarget,r=el.closest('.a')||el,b=r.getBoundingClientRect(),k=b.width/(r.offsetWidth||1)||1;let cx=e.clientX,cy=e.clientY;if(!cx&&!cy){const q=el.getBoundingClientRect();cx=q.left+q.width/2;cy=q.top+q.height/2;}const x=(cx-b.left)/k,y=(cy-b.top)/k,cols=['#FF5C7A','#6FE3C1','#FFB4C2','#1F1B3A','#8E88B8'],f=!this.S().flip,parts=[];for(let i=0;i<14;i++){const a=Math.PI*2*i/14+Math.random()*.4,d=50+Math.random()*60;parts.push({cls:f?'pt pB':'pt pA',st:'left:'+x+'px;top:'+y+'px;background:'+cols[i%5]+';--dx:'+Math.cos(a)*d+'px;--dy:'+Math.sin(a)*d+'px'});}this.setState({parts:parts,flip:f});}
+look(e){const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-(r.left+r.width/2))/r.width,dy=(e.clientY-(r.top+r.height/2))/r.height;this.setState({px:Math.max(-1,Math.min(1,dx*2))*9,py:Math.max(-1,Math.min(1,dy*2))*9});}
+sh(){const s=this.S();return {parts:s.parts||[],tap:(e)=>this.tap(e),look:(e)=>this.look(e),px:s.px||0,py:s.py||0};}
+
+renderVals(){const s=this.S(),sel=s.sel||{},so=s.sort||0,R=[['12-27','Credit Card Carryover Payment','Loan payment','Main Checking','−Rp 240.000',-240000],['12-24','Federal Student Loan Payment','Loan payment','Main Checking','−Rp 520.000',-520000],['12-21','Steakhouse Team Dinner','Dining','Rewards Card','−Rp 208.000',-208000],['12-20','Target Superstore Split Run','Split (2)','Rewards Card','−Rp 456.000',-456000],['12-18','Honda Civic Auto Loan','Loan payment','Main Checking','−Rp 760.000',-760000],['12-14','UI Consulting Side Project','Freelance','Main Checking','+Rp 1.300.000',1300000],['12-01','Monthly Salary','Salary','Main Checking','+Rp 11.600.000',11600000]];let n=0,t=0;R.forEach((r,i)=>{if(sel[i]){n++;t+=r[5];}});
+return {...this.sh(),tabs:["Transactions", "Budgets", "Bills", "Auto-Sort Rules", "Statement Review"].map((t,i)=>({t:t,cls:(s.tab||0)===i?'t ton':'t',pick:()=>this.setState({tab:i})})),any:n>0,cnt:n,tot:(t<0?'−':'+')+this.idr(Math.abs(t)),so0:so===0,so1:so===1,so2:so===2,sortGo:(e)=>{this.tap(e);this.setState({sort:1});setTimeout(()=>this.setState({sort:2}),1100);setTimeout(()=>this.setState({sort:0}),2700);},rows:R.map((r,i)=>({d:r[0],t:r[1],c:r[2],a:r[3],m:r[4],mc:r[5]>0?'color:#0F6B53':'',cls:sel[i]?'r rb sel':'r rb',pick:()=>this.setState({sel:{...(this.S().sel||{}),[i]:!(this.S().sel||{})[i]}})}))};}
+}
+</script>
+</body>
+</html>

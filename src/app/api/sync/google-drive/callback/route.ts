@@ -2,20 +2,29 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, ensureDbReady } from '@/db';
 import { syncTargets } from '@/db/schema';
 import { getRequestOrigin } from '@/lib/auth/google';
-import { requireUser } from '@/lib/auth/session';
+import { isUnauthorizedError, requireUser } from '@/lib/auth/session';
 import { encryptSecret, getAuthSecret } from '@/lib/security/crypto';
 import {
   GDRIVE_OAUTH_COOKIE,
   isGoogleOAuthConfigured,
+  resolveGoogleDriveRedirectUri,
   serializeGoogleDriveSecret,
   verifyOAuthStateToken,
 } from '@/lib/sync/google-drive';
+
+function clearOAuthCookie(res: NextResponse): void {
+  res.cookies.delete(GDRIVE_OAUTH_COOKIE);
+  res.cookies.set(GDRIVE_OAUTH_COOKIE, '', {
+    path: '/api/sync/google-drive',
+    maxAge: 0,
+  });
+}
 
 function redirectWithError(origin: string, message: string): NextResponse {
   const url = new URL('/settings', origin);
   url.searchParams.set('gdrive_error', message);
   const res = NextResponse.redirect(url);
-  res.cookies.delete(GDRIVE_OAUTH_COOKIE);
+  clearOAuthCookie(res);
   return res;
 }
 
@@ -54,8 +63,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const redirectUri =
-      process.env.GOOGLE_REDIRECT_URI?.trim() || `${origin}/api/sync/google-drive/callback`;
+    const redirectUri = resolveGoogleDriveRedirectUri(origin);
 
     const tokenBody = new URLSearchParams({
       code,
@@ -94,6 +102,7 @@ export async function GET(req: NextRequest) {
     const serializedSecret = serializeGoogleDriveSecret({
       mode: 'oauth',
       refreshToken: tokenJson.refresh_token,
+      accountEmail: user.email,
       ...(pending.backupPassphrase ? { backupPassphrase: pending.backupPassphrase } : {}),
     });
 
@@ -116,9 +125,16 @@ export async function GET(req: NextRequest) {
     const successUrl = new URL('/settings', origin);
     successUrl.searchParams.set('gdrive', 'connected');
     const res = NextResponse.redirect(successUrl);
-    res.cookies.delete(GDRIVE_OAUTH_COOKIE);
+    clearOAuthCookie(res);
     return res;
-  } catch {
-    return NextResponse.redirect(new URL('/login?error=session_expired', origin));
+  } catch (err) {
+    if (isUnauthorizedError(err)) {
+      return NextResponse.redirect(new URL('/login?error=session_expired&next=%2Fsettings', origin));
+    }
+    console.error('GET /api/sync/google-drive/callback error:', err);
+    return redirectWithError(
+      origin,
+      err instanceof Error ? err.message : 'Failed to connect Google Drive. Please try again.'
+    );
   }
 }

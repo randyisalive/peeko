@@ -38,12 +38,13 @@ body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-feature-settings: "tnum" on, "lnum" on;
-  overflow-x: clip;
 }
 
 html body[data-scroll-locked] {
   margin-right: 0 !important;
   padding-right: 0 !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
 }
 
 .no-scrollbar {

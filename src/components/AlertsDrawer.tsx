@@ -20,6 +20,7 @@ import {
 import { formatMoney, toMinor } from '@/lib/finance/currency';
 import type { EvaluatedAlert } from '@/lib/finance/alerts';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
+import { acquireScrollLock } from '@/lib/ui/scroll-lock';
 import { useFinance } from './FinanceContext';
 import { CurrencyInput, FormField, RadixSelect } from './form';
 import { MotionButton } from './MotionPrimitives';
@@ -45,14 +46,13 @@ export function AlertsDrawer() {
 
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseLock = acquireScrollLock();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);

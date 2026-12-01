@@ -91,6 +91,32 @@ export function formatMoney(
 }
 
 /**
+ * Convert an integer minor-unit amount from `fromCurrency` into `toCurrency`
+ * using `fxRates` where each entry maps currencyCode -> rateToUsdBase (1 unit of currency = rate units of anchor).
+ */
+export function convertMinorCurrency(
+  amountMinor: number,
+  fromCurrency: string | null | undefined,
+  toCurrency: string | null | undefined,
+  fxRates?: Map<string, number> | Record<string, number>
+): number {
+  const target = (toCurrency || 'USD').trim().toUpperCase() || 'USD';
+  const from = (fromCurrency || target).trim().toUpperCase() || target;
+  if (from === target || !fxRates) return Math.round(amountMinor);
+
+  const getRate = (code: string): number | undefined =>
+    fxRates instanceof Map ? fxRates.get(code) : fxRates[code];
+
+  const fromRate = getRate(from);
+  const toRate = getRate(target);
+  if (!fromRate || !toRate || fromRate <= 0 || toRate <= 0) {
+    return Math.round(amountMinor);
+  }
+
+  return Math.round(amountMinor * (fromRate / toRate));
+}
+
+/**
  * Convert an integer minor-unit amount from `fromCurrency` into `baseCurrency`
  * using `fxRates` where each entry maps currencyCode -> rateToUsdBase (1 unit of currency = rate units of anchor).
  */
@@ -100,18 +126,56 @@ export function convertToBaseMinor(
   baseCurrency: string,
   fxRates?: Map<string, number> | Record<string, number>
 ): number {
-  const from = (fromCurrency || baseCurrency || 'USD').toUpperCase();
-  const base = (baseCurrency || 'USD').toUpperCase();
-  if (from === base || !fxRates) return Math.round(amountMinor);
+  return convertMinorCurrency(amountMinor, fromCurrency, baseCurrency, fxRates);
+}
 
-  const getRate = (code: string): number | undefined =>
-    fxRates instanceof Map ? fxRates.get(code) : fxRates[code];
+/**
+ * Resolves the effective currency code for a transaction form or row:
+ * selected account currency -> explicit entry currency -> workspace default currency.
+ */
+export function resolveTransactionCurrency(params: {
+  accountCurrency?: string | null;
+  entryCurrency?: string | null;
+  workspaceCurrency?: string | null;
+}): string {
+  const acc = params.accountCurrency?.trim().toUpperCase();
+  if (acc) return acc;
+  const entry = params.entryCurrency?.trim().toUpperCase();
+  if (entry) return entry;
+  const ws = params.workspaceCurrency?.trim().toUpperCase();
+  return ws || 'USD';
+}
 
-  const fromRate = getRate(from);
-  const baseRate = getRate(base);
-  if (!fromRate || !baseRate || fromRate <= 0 || baseRate <= 0) {
-    return Math.round(amountMinor);
+/**
+ * Converts a transfer's source minor-unit amount into the destination account's currency
+ * and reports whether an FX rate was applied or missing.
+ */
+export function calculateTransferCreditMinor(params: {
+  amountMinor: number;
+  fromCurrency?: string | null;
+  toCurrency?: string | null;
+  fxRates?: Map<string, number> | Record<string, number>;
+}): { convertedMinor: number; usedFxRate: boolean; rateMissing: boolean } {
+  const from = (params.fromCurrency || 'USD').trim().toUpperCase() || 'USD';
+  const to = (params.toCurrency || 'USD').trim().toUpperCase() || 'USD';
+  const rounded = Math.round(params.amountMinor);
+
+  if (from === to) {
+    return { convertedMinor: rounded, usedFxRate: false, rateMissing: false };
   }
 
-  return Math.round(amountMinor * (fromRate / baseRate));
+  const getRate = (code: string): number | undefined =>
+    params.fxRates instanceof Map ? params.fxRates.get(code) : params.fxRates?.[code];
+
+  const fromRate = getRate(from);
+  const toRate = getRate(to);
+  if (!fromRate || !toRate || fromRate <= 0 || toRate <= 0) {
+    return { convertedMinor: rounded, usedFxRate: false, rateMissing: true };
+  }
+
+  return {
+    convertedMinor: Math.round(params.amountMinor * (fromRate / toRate)),
+    usedFxRate: true,
+    rateMissing: false,
+  };
 }

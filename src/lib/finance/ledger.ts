@@ -10,6 +10,7 @@ import {
   settings,
   transactions,
 } from '@/db/schema';
+import { calculateTransferCreditMinor } from './currency';
 import { calculateNetWorth, calculateSavingsRate } from './metrics';
 import {
   advanceRecurringDueDate,
@@ -47,23 +48,24 @@ export async function applyTransactionEffects(
   const delta = tx.amount * direction;
   const nowIso = new Date().toISOString();
 
-  if (tx.accountId) {
-    const [acc] = await db
-      .select()
-      .from(accounts)
-      .where(and(eq(accounts.id, tx.accountId), eq(accounts.userId, userId)));
-    if (acc) {
-      let balanceChange = 0;
-      if (acc.type === 'credit_card') {
-        balanceChange = tx.type === 'expense' ? delta : -delta;
-      } else {
-        balanceChange = tx.type === 'income' ? delta : -delta;
-      }
-      await db
-        .update(accounts)
-        .set({ balance: acc.balance + balanceChange, updatedAt: nowIso })
-        .where(and(eq(accounts.id, acc.id), eq(accounts.userId, userId)));
+  const [fromAcc] = tx.accountId
+    ? await db
+        .select()
+        .from(accounts)
+        .where(and(eq(accounts.id, tx.accountId), eq(accounts.userId, userId)))
+    : [undefined];
+
+  if (fromAcc) {
+    let balanceChange = 0;
+    if (fromAcc.type === 'credit_card') {
+      balanceChange = tx.type === 'expense' ? delta : -delta;
+    } else {
+      balanceChange = tx.type === 'income' ? delta : -delta;
     }
+    await db
+      .update(accounts)
+      .set({ balance: fromAcc.balance + balanceChange, updatedAt: nowIso })
+      .where(and(eq(accounts.id, fromAcc.id), eq(accounts.userId, userId)));
   }
 
   if (tx.type === 'transfer' && tx.toAccountId) {
@@ -72,7 +74,28 @@ export async function applyTransactionEffects(
       .from(accounts)
       .where(and(eq(accounts.id, tx.toAccountId), eq(accounts.userId, userId)));
     if (toAcc) {
-      const toChange = toAcc.type === 'credit_card' ? -delta : delta;
+      let creditMinor = tx.amount;
+      if (
+        fromAcc &&
+        (fromAcc.currency || '').trim().toUpperCase() !==
+          (toAcc.currency || '').trim().toUpperCase()
+      ) {
+        const [[cfg], fxMap] = await Promise.all([
+          db.select().from(settings).where(eq(settings.userId, userId)),
+          getFxRatesMap(userId),
+        ]);
+        const baseCurrency = (cfg?.currency || 'USD').toUpperCase();
+        const fromCurrency = (fromAcc.currency || baseCurrency).toUpperCase();
+        const toCurrency = (toAcc.currency || baseCurrency).toUpperCase();
+        creditMinor = calculateTransferCreditMinor({
+          amountMinor: tx.amount,
+          fromCurrency,
+          toCurrency,
+          fxRates: fxMap,
+        }).convertedMinor;
+      }
+      const toDelta = creditMinor * direction;
+      const toChange = toAcc.type === 'credit_card' ? -toDelta : toDelta;
       await db
         .update(accounts)
         .set({ balance: toAcc.balance + toChange, updatedAt: nowIso })

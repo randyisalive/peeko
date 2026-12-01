@@ -39,6 +39,79 @@ export function isGoogleOAuthConfigured(): boolean {
 }
 
 /**
+ * Extracts a Google Drive folder ID from either a raw folder ID or a full Drive folder URL.
+ */
+export function normalizeGoogleDriveFolderId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  const candidateUrl = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : trimmed.startsWith('drive.google.com/')
+      ? `https://${trimmed}`
+      : null;
+
+  if (candidateUrl || trimmed.includes('drive.google.com')) {
+    try {
+      const parsed = new URL(candidateUrl ?? `https://${trimmed.replace(/^\/+/, '')}`);
+      if (parsed.hostname.endsWith('drive.google.com')) {
+        const folderMatch = parsed.pathname.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+        if (folderMatch?.[1]) {
+          return folderMatch[1].slice(0, 300);
+        }
+        const idParam = parsed.searchParams.get('id')?.trim();
+        if (idParam) {
+          return idParam.slice(0, 300);
+        }
+      }
+    } catch {
+      // Fall back to trimmed value if URL parsing fails
+    }
+  }
+
+  return trimmed.slice(0, 300);
+}
+
+/**
+ * Resolves the Google Drive OAuth callback URI without letting a login-only
+ * GOOGLE_REDIRECT_URI override the Drive sync callback path.
+ */
+export function resolveGoogleDriveRedirectUri(origin: string): string {
+  const explicitDriveUri = process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim();
+  if (explicitDriveUri) {
+    return explicitDriveUri;
+  }
+
+  const sharedUri = process.env.GOOGLE_REDIRECT_URI?.trim();
+  if (sharedUri && sharedUri.includes('/api/sync/google-drive/callback')) {
+    return sharedUri;
+  }
+
+  return `${origin.replace(/\/+$/, '')}/api/sync/google-drive/callback`;
+}
+
+export function buildGoogleDriveAuthUrl(params: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  loginHint?: string;
+}): string {
+  const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  authUrl.searchParams.set('client_id', params.clientId);
+  authUrl.searchParams.set('redirect_uri', params.redirectUri);
+  authUrl.searchParams.set('response_type', 'code');
+  authUrl.searchParams.set('scope', DRIVE_SCOPE);
+  authUrl.searchParams.set('access_type', 'offline');
+  authUrl.searchParams.set('prompt', 'consent select_account');
+  authUrl.searchParams.set('include_granted_scopes', 'true');
+  authUrl.searchParams.set('state', params.state);
+  if (params.loginHint?.trim()) {
+    authUrl.searchParams.set('login_hint', params.loginHint.trim());
+  }
+  return authUrl.toString();
+}
+
+/**
  * Parses either a normalized GoogleDriveCredentials JSON string or a raw
  * Google Cloud Service Account JSON key file into typed credentials.
  */

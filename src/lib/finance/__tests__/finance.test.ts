@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { convertToBaseMinor, formatMoney, fromMinor, toMinor } from '../currency';
+import {
+  calculateTransferCreditMinor,
+  convertMinorCurrency,
+  convertToBaseMinor,
+  formatMoney,
+  fromMinor,
+  resolveTransactionCurrency,
+  toMinor,
+} from '../currency';
 import { calculateSafeToSpend } from '../safe-to-spend';
 import {
   calculateAmortizationSchedule,
@@ -38,6 +46,89 @@ describe('currency helpers', () => {
     expect(formatMoney(5000, 'USD', { signed: true })).toBe('+$50.00');
     const idr = formatMoney(150000000, 'IDR');
     expect(idr).toContain('1.500.000');
+  });
+
+  it('resolves transaction currency from account -> entry -> workspace fallback', () => {
+    expect(
+      resolveTransactionCurrency({
+        accountCurrency: 'usd',
+        entryCurrency: 'EUR',
+        workspaceCurrency: 'IDR',
+      })
+    ).toBe('USD');
+    expect(
+      resolveTransactionCurrency({
+        accountCurrency: '',
+        entryCurrency: 'eur',
+        workspaceCurrency: 'IDR',
+      })
+    ).toBe('EUR');
+    expect(
+      resolveTransactionCurrency({
+        accountCurrency: null,
+        entryCurrency: undefined,
+        workspaceCurrency: 'idr',
+      })
+    ).toBe('IDR');
+  });
+
+  it('converts cross-currency transfer amounts accurately in integer minor units', () => {
+    const fxRates = { USD: 1, IDR: 0.0000625 };
+
+    expect(convertMinorCurrency(toMinor(100), 'USD', 'IDR', fxRates)).toBe(160000000);
+    expect(convertMinorCurrency(160000000, 'IDR', 'USD', fxRates)).toBe(10000);
+
+    expect(
+      calculateTransferCreditMinor({
+        amountMinor: toMinor(100),
+        fromCurrency: 'USD',
+        toCurrency: 'USD',
+        fxRates,
+      })
+    ).toEqual({
+      convertedMinor: 10000,
+      usedFxRate: false,
+      rateMissing: false,
+    });
+
+    expect(
+      calculateTransferCreditMinor({
+        amountMinor: toMinor(100),
+        fromCurrency: 'USD',
+        toCurrency: 'IDR',
+        fxRates,
+      })
+    ).toEqual({
+      convertedMinor: 160000000,
+      usedFxRate: true,
+      rateMissing: false,
+    });
+
+    expect(
+      calculateTransferCreditMinor({
+        amountMinor: 160000000,
+        fromCurrency: 'IDR',
+        toCurrency: 'USD',
+        fxRates,
+      })
+    ).toEqual({
+      convertedMinor: 10000,
+      usedFxRate: true,
+      rateMissing: false,
+    });
+
+    expect(
+      calculateTransferCreditMinor({
+        amountMinor: toMinor(100),
+        fromCurrency: 'USD',
+        toCurrency: 'EUR',
+        fxRates: { USD: 1 },
+      })
+    ).toEqual({
+      convertedMinor: 10000,
+      usedFxRate: false,
+      rateMissing: true,
+    });
   });
 });
 

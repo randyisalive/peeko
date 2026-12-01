@@ -183,7 +183,9 @@ export async function GET(req: NextRequest) {
               : 'Uncategorized',
         categoryColor: r.categoryId ? catMap.get(r.categoryId)?.color ?? '#64748b' : '#64748b',
         accountName: r.accountId ? accMap.get(r.accountId)?.name ?? '—' : '—',
+        accountCurrency: r.accountId ? accMap.get(r.accountId)?.currency || '' : '',
         toAccountName: r.toAccountId ? accMap.get(r.toAccountId)?.name ?? null : null,
+        toAccountCurrency: r.toAccountId ? accMap.get(r.toAccountId)?.currency || '' : '',
       };
     });
 
@@ -242,6 +244,17 @@ export async function POST(req: NextRequest) {
     }
 
     const toAccountId = d.type === 'transfer' ? d.toAccountId ?? null : null;
+    if (
+      d.type === 'transfer' &&
+      resolvedAccountId &&
+      toAccountId &&
+      resolvedAccountId === toAccountId
+    ) {
+      return NextResponse.json(
+        { error: 'Source and destination accounts must be different.' },
+        { status: 400 }
+      );
+    }
     const refError = await validateOwnedReferences(user.id, {
       accountId: resolvedAccountId,
       toAccountId,

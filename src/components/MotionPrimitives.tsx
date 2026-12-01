@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { acquireScrollLock } from '@/lib/ui/scroll-lock';
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -150,14 +151,13 @@ export function AnimatedModal({
 }) {
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseLock = acquireScrollLock();
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose]);

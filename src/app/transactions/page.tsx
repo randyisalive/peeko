@@ -40,7 +40,7 @@ import {
   SearchInput,
   TagInput,
 } from '@/components/form';
-import { fromMinor, toMinor } from '@/lib/finance/currency';
+import { formatMoney, fromMinor, toMinor } from '@/lib/finance/currency';
 import type { MonthlyBudgetSuggestion, MonthlyBudgetSuggestionResponse } from '@/lib/ai/prompts';
 import { parseCsv } from '@/lib/finance/csv';
 import {
@@ -78,6 +78,9 @@ interface TxRow {
   splits: SplitItem[];
   categoryName: string;
   accountName: string;
+  accountCurrency?: string;
+  toAccountName?: string | null;
+  toAccountCurrency?: string;
   attachmentCount?: number;
 }
 
@@ -154,6 +157,8 @@ function formatBucketLabel(bucket: string): string {
 
 export default function TransactionsPage() {
   const { month, format, bumpDataVersion, currency, activeProfileId } = useFinance();
+  const formatTxAmount = (amount: number, txCurrency?: string) =>
+    formatMoney(amount, txCurrency || currency);
   const [tab, setTab] = useState<'transactions' | 'budgets' | 'recurring' | 'rules' | 'review'>('transactions');
 
   // Bulk select & actions
@@ -1190,7 +1195,14 @@ export default function TransactionsPage() {
                               <span className="truncate">{tx.categoryName}</span>
                             </span>
                             <span>{tx.date}</span>
-                            {tx.accountName && <span>· {tx.accountName}</span>}
+                            {tx.accountName && (
+                              <span>
+                                ·{' '}
+                                {tx.type === 'transfer' && tx.toAccountName
+                                  ? `${tx.accountName} → ${tx.toAccountName}`
+                                  : tx.accountName}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1204,7 +1216,7 @@ export default function TransactionsPage() {
                           }`}
                         >
                           {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ '}
-                          {format(tx.amount)}
+                          {formatTxAmount(tx.amount, tx.accountCurrency)}
                         </div>
                       </div>
 
@@ -1214,7 +1226,7 @@ export default function TransactionsPage() {
                             <div key={sp.id} className="flex items-start gap-1.5">
                               <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
                               <span className="min-w-0 [overflow-wrap:anywhere]">
-                                {sp.categoryName}: {format(sp.amount)}
+                                {sp.categoryName}: {formatTxAmount(sp.amount, tx.accountCurrency)}
                                 {sp.note ? ` (${sp.note})` : ''}
                               </span>
                             </div>
@@ -1347,7 +1359,7 @@ export default function TransactionsPage() {
                                   <div key={sp.id} className="flex items-start gap-1.5">
                                     <CategoryIcon name={sp.categoryName} icon={categoriesById.get(sp.categoryId)?.icon} />
                                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                                      {sp.categoryName}: {format(sp.amount)}
+                                      {sp.categoryName}: {formatTxAmount(sp.amount, tx.accountCurrency)}
                                       {sp.note ? ` (${sp.note})` : ''}
                                     </span>
                                   </div>
@@ -1378,7 +1390,9 @@ export default function TransactionsPage() {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                            {tx.accountName}
+                            {tx.type === 'transfer' && tx.toAccountName
+                              ? `${tx.accountName} → ${tx.toAccountName}`
+                              : tx.accountName}
                           </td>
                           <td
                             className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${
@@ -1390,7 +1404,7 @@ export default function TransactionsPage() {
                             }`}
                           >
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ '}
-                            {format(tx.amount)}
+                            {formatTxAmount(tx.amount, tx.accountCurrency)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
                             <div className="inline-flex items-center gap-1">

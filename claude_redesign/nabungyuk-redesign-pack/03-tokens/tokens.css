@@ -1,0 +1,19 @@
+/* NabungYuk design tokens. Map these into the repo's theme (Tailwind v4 @theme, v3 theme.extend, or CSS vars). */
+:root{
+  --ny-guava:#FF5C7A; --ny-ink:#1F1B3A; --ny-milk:#FFF8F0; --ny-mint:#6FE3C1;
+  --ny-bg:#FFF8F0; --ny-card:#FFFFFF; --ny-text:#1F1B3A; --ny-muted:#55516B; --ny-line:#EFE4D6; --ny-field:#E6DAC9;
+  --ny-sidebar:#1F1B3A; --ny-sidebar-text:#CFCBE6; --ny-sidebar-hover:#2D2852;
+  --ny-pink-soft:#FFE3E9; --ny-pink-text:#B3243F; --ny-mint-soft:#D9F7EE; --ny-mint-text:#0F6B53; --ny-track:#F3E9DC;
+  --ny-lilac:#8E88B8; --ny-blush:#FFB4C2;
+  --ny-radius-card:22px; --ny-radius-field:14px; --ny-radius-pill:999px;
+  --ny-font-display:'Fredoka',system-ui,sans-serif; --ny-font-ui:'Plus Jakarta Sans',system-ui,sans-serif;
+  --ny-shadow-card:0 18px 50px rgba(31,27,58,.08); --ny-shadow-lift:0 16px 32px rgba(31,27,58,.12); --ny-shadow-press:0 8px 18px rgba(255,92,122,.3);
+}
+/* PROPOSED dark theme (NOT designed in the mock; needs visual QA) */
+.dark{
+  --ny-bg:#14112A; --ny-card:#1F1B3A; --ny-text:#FFF8F0; --ny-muted:#B7B2D6; --ny-line:#2D2852; --ny-field:#3A3560;
+  --ny-sidebar:#0F0C20; --ny-sidebar-hover:#1F1B3A; --ny-track:#2D2852;
+  --ny-pink-soft:#3A1F33; --ny-pink-text:#FF8FA6; --ny-mint-soft:#143A33; --ny-mint-text:#6FE3C1;
+}
+/* Contrast: ink text on guava (5:1). Never white text on guava. Guava is not for small text on light backgrounds. */
+/* Type: display/numbers Fredoka 600 (h1 30px, card titles 18-20px, stat values 24px, hero 40px). UI Plus Jakarta Sans 500/700 (14px body, 12px labels). */

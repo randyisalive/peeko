@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_VERSION } from '@/lib/app/releases';
+import { acquireScrollLock } from '@/lib/ui/scroll-lock';
 import { useFinance, type AuthUser } from './FinanceContext';
 import { TransactionModal } from './TransactionModal';
 import { CommandPalette } from './CommandPalette';
@@ -169,14 +170,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!mobileNavOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseLock = acquireScrollLock();
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileNavOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileNavOpen]);
