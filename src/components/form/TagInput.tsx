@@ -46,11 +46,11 @@ export function TagInput({
 
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <div className={`flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 ${fieldSize}`}>
+      <div className={`flex flex-wrap items-center gap-1.5 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 transition focus-within:border-ny-guava ${fieldSize}`}>
         {tags.map((tag, idx) => (
           <span
             key={`${tag}-${idx}`}
-            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/70 dark:text-sky-200"
+            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-ny-pink-soft px-2.5 py-0.5 text-xs font-bold text-ny-pink-text"
           >
             <Hash className="h-3 w-3 shrink-0 opacity-70" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{tag}</span>
@@ -58,7 +58,7 @@ export function TagInput({
               type="button"
               aria-label={`Remove ${tag}`}
               onClick={() => removeTag(idx)}
-              className="shrink-0 rounded p-0.5 text-sky-600 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-sky-900"
+              className="shrink-0 cursor-pointer rounded-full p-0.5 text-ny-pink-text hover:bg-ny-guava hover:text-ny-ink"
             >
               <X className="h-3 w-3" />
             </button>
@@ -92,7 +92,7 @@ export function TagInput({
               removeTag(tags.length - 1);
             }
           }}
-          className={`min-w-[110px] flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400 dark:text-white ${inputSize}`}
+          className={`min-w-[110px] flex-1 bg-transparent text-base text-ny-text outline-none placeholder:text-ny-muted/70 ${inputSize}`}
         />
       </div>
 
@@ -103,7 +103,7 @@ export function TagInput({
               key={s}
               type="button"
               onClick={() => addTag(s)}
-              className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-ny-line bg-ny-track px-2.5 py-0.5 text-[11px] font-bold text-ny-muted hover:text-ny-text"
             >
               <Plus className="h-3 w-3" />
               {s}

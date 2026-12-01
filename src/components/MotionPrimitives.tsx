@@ -44,7 +44,7 @@ export function StaggerContainer({
           },
         },
       }}
-      className={className}
+      className={`ny-stagger ${className}`}
     >
       {children}
     </motion.div>
@@ -87,7 +87,10 @@ export function AnimatedTabs<T extends string>({
   layoutId?: string;
 }) {
   return (
-    <div className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800 sm:gap-2">
+    <div
+      data-tab-group={layoutId}
+      className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap"
+    >
       {tabs.map((t) => {
         const isActive = activeTab === t.key;
         return (
@@ -95,20 +98,13 @@ export function AnimatedTabs<T extends string>({
             key={t.key}
             type="button"
             onClick={() => onChange(t.key)}
-            className={`relative min-h-[44px] shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
+            className={`ny-press relative min-h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold sm:text-sm ${
               isActive
-                ? 'text-sky-600 dark:text-sky-400'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
+                : 'border-ny-line bg-ny-card text-ny-muted hover:text-ny-text'
             }`}
           >
             {t.label}
-            {isActive && (
-              <motion.div
-                layoutId={layoutId}
-                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-sky-600 dark:bg-sky-400"
-              />
-            )}
           </button>
         );
       })}
@@ -173,14 +169,14 @@ export function AnimatedModal({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose?.();
           }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ny-ink/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:rounded-2xl sm:p-6`}
+            className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-[22px] border border-ny-line bg-ny-card p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ny-text shadow-(--ny-shadow-card) sm:rounded-[22px] sm:p-6`}
           >
             {children}
           </motion.div>
@@ -192,22 +188,17 @@ export function AnimatedModal({
 
 export function AnimatedProgressBar({
   pct,
-  colorClass,
-  heightClass = 'h-2',
+  colorClass = 'bg-ny-mint',
+  heightClass = 'h-2.5',
 }: {
   pct: number;
-  colorClass: string;
+  colorClass?: string;
   heightClass?: string;
 }) {
   const clamped = Math.min(100, Math.max(0, pct));
   return (
-    <div className={`${heightClass} w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800`}>
-      <motion.div
-        initial={{ width: 0 }}
-        animate={{ width: `${clamped}%` }}
-        transition={{ duration: 0.45, ease: EASE_OUT }}
-        className={`h-full rounded-full ${colorClass}`}
-      />
+    <div className={`ny-bar ${heightClass} w-full overflow-hidden rounded-[9px] bg-ny-track`}>
+      <i className={colorClass} style={{ width: `${clamped}%` }} />
     </div>
   );
 }
@@ -219,9 +210,9 @@ export function MotionButton({
 }: React.ComponentPropsWithoutRef<typeof motion.button>) {
   return (
     <motion.button
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.96 }}
       transition={{ duration: 0.1 }}
-      className={className}
+      className={`ny-press cursor-pointer ${className}`}
       {...props}
     >
       {children}

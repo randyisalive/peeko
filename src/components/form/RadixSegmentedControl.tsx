@@ -44,7 +44,7 @@ export function RadixSegmentedControl<T extends string>({
       value={value}
       disabled={disabled}
       onValueChange={(next) => onValueChange(next as T)}
-      className={`flex flex-wrap gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 ${rootSizeClass} ${
+      className={`flex flex-wrap gap-1 rounded-full border border-ny-line bg-ny-track ${rootSizeClass} ${
         fullWidth ? 'w-full' : 'inline-flex'
       } ${className}`}
     >
@@ -55,19 +55,19 @@ export function RadixSegmentedControl<T extends string>({
             key={opt.value}
             value={opt.value}
             disabled={opt.disabled}
-            className={`relative flex cursor-pointer items-center justify-center rounded-lg font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`relative flex cursor-pointer items-center justify-center rounded-full font-bold transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
               fullWidth ? 'flex-1' : ''
             } ${itemSizeClass} ${
               active
-                ? 'text-slate-900 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                ? 'text-ny-milk dark:text-ny-ink'
+                : 'text-ny-muted hover:text-ny-text'
             }`}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-slate-700"
+                className="absolute inset-0 rounded-full bg-ny-ink shadow-xs dark:bg-ny-guava"
               />
             )}
             <span className="relative z-10 whitespace-nowrap">{opt.label}</span>

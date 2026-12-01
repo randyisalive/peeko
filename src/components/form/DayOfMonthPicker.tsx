@@ -61,10 +61,10 @@ export function DayOfMonthPicker({
           type="button"
           disabled={disabled}
           aria-label={ariaLabel}
-          className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white text-left text-slate-900 outline-none transition hover:border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:border-slate-600 ${sizeClass} ${className}`}
+          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card text-left text-ny-text outline-none transition hover:border-ny-lilac focus:border-ny-guava disabled:cursor-not-allowed disabled:opacity-60 ${sizeClass} ${className}`}
         >
-          <span className={`flex min-w-0 items-center gap-2 truncate ${!hasDay ? 'text-slate-400' : ''}`}>
-            <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
+          <span className={`flex min-w-0 items-center gap-2 truncate ${!hasDay ? 'text-ny-muted' : ''}`}>
+            <CalendarDays className="h-4 w-4 shrink-0 text-ny-muted" />
             <span className="truncate">
               {hasDay ? `${formatOrdinal(numericDay)}${compact ? '' : ' of month'}` : placeholder}
             </span>
@@ -76,10 +76,10 @@ export function DayOfMonthPicker({
         <Popover.Content
           sideOffset={6}
           align="start"
-          className="z-[70] w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          className="z-[70] w-64 rounded-[22px] border border-ny-line bg-ny-card p-3 shadow-(--ny-shadow-lift)"
         >
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <span className="text-xs font-bold text-ny-text">
               Select day of month
             </span>
             {allowClear && hasDay && (
@@ -89,7 +89,7 @@ export function DayOfMonthPicker({
                   onChange('');
                   setOpen(false);
                 }}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-ny-muted hover:bg-ny-track hover:text-ny-text"
               >
                 <X className="h-3 w-3" />
                 Clear
@@ -108,10 +108,10 @@ export function DayOfMonthPicker({
                     onChange(String(day));
                     setOpen(false);
                   }}
-                  className={`flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition ${
+                  className={`flex h-8 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition ${
                     selected
-                      ? 'bg-sky-600 text-white'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                      ? 'bg-ny-guava text-ny-ink'
+                      : 'text-ny-text hover:bg-ny-track'
                   }`}
                 >
                   {day}

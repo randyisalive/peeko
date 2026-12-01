@@ -16,9 +16,9 @@ export interface RadixSwitchProps {
 }
 
 const ACCENT_BG = {
-  sky: 'data-[state=checked]:bg-sky-600',
-  emerald: 'data-[state=checked]:bg-emerald-600',
-  indigo: 'data-[state=checked]:bg-indigo-600',
+  sky: 'data-[state=checked]:bg-ny-guava',
+  emerald: 'data-[state=checked]:bg-ny-mint',
+  indigo: 'data-[state=checked]:bg-ny-ink dark:data-[state=checked]:bg-ny-guava',
 };
 
 /** Accessible animated toggle switch using Radix UI Switch + Label. */
@@ -40,12 +40,12 @@ export function RadixSwitch({
       <div className="min-w-0">
         <Label.Root
           htmlFor={switchId}
-          className="cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200"
+          className="cursor-pointer text-xs font-bold text-ny-text"
         >
           {label}
         </Label.Root>
         {description && (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">{description}</p>
+          <p className="text-[11px] text-ny-muted">{description}</p>
         )}
       </div>
       <Switch.Root
@@ -53,7 +53,7 @@ export function RadixSwitch({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-slate-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-700 ${ACCENT_BG[accent]}`}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-ny-field transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${ACCENT_BG[accent]}`}
       >
         <Switch.Thumb className="pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0" />
       </Switch.Root>

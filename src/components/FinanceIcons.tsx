@@ -3,6 +3,7 @@ import {
   Briefcase,
   Car,
   Coffee,
+  Coins,
   CreditCard,
   Dumbbell,
   Film,
@@ -10,7 +11,6 @@ import {
   House,
   Landmark,
   ListTree,
-  PiggyBank,
   ReceiptText,
   Shield,
   ShoppingBag,
@@ -35,7 +35,7 @@ const categoryIcons = new Map<string, LucideIcon>([
   ['film', Film],
   ['shopping-bag', ShoppingBag],
   ['landmark', Landmark],
-  ['piggy-bank', PiggyBank],
+  ['piggy-bank', Coins],
   ['dumbbell', Dumbbell],
 ]);
 
@@ -51,7 +51,7 @@ const nameIcons: Array<[RegExp, LucideIcon]> = [
   [/\b(entertainment|subscription(?:s)?|netflix|spotify|bioskop)\b/i, Film],
   [/\b(shopping|belanja)\b/i, ShoppingBag],
   [/\b(loan|debt|pinjaman|utang)\b/i, Landmark],
-  [/\b(savings|investment(?:s)?|tabungan|investasi)\b/i, PiggyBank],
+  [/\b(savings|investment(?:s)?|tabungan|investasi)\b/i, Coins],
   [/\b(freelance|side income)\b/i, Briefcase],
   [/\b(salary|income|payroll|gaji)\b/i, Wallet],
 ];
@@ -71,7 +71,7 @@ function getCategoryIcon(name: string, icon?: string) {
   return categoryIcons.get(icon ?? '') ?? getNameIcon(name);
 }
 
-const iconClassName = 'size-4 shrink-0 text-slate-500 dark:text-slate-400';
+const iconClassName = 'size-4 shrink-0 text-ny-muted';
 
 export function CategoryIcon({ name, icon, split }: { name: string; icon?: string; split?: boolean }) {
   const Icon = split ? ListTree : getCategoryIcon(name, icon) ?? Tag;

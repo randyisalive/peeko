@@ -56,7 +56,7 @@ export function RadixSelect({
       <Select.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white text-left text-slate-900 outline-none transition hover:border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:border-slate-600 ${triggerSizeClass} ${className}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card text-left text-ny-text outline-none transition hover:border-ny-lilac focus:border-ny-guava disabled:cursor-not-allowed disabled:opacity-60 ${triggerSizeClass} ${className}`}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
           {selectedOption?.icon ?? (selectedOption?.color && (
@@ -69,7 +69,7 @@ export function RadixSelect({
             <Select.Value placeholder={placeholder} />
           </span>
         </span>
-        <Select.Icon className="shrink-0 text-slate-400">
+        <Select.Icon className="shrink-0 text-ny-muted">
           <ChevronDown className="h-4 w-4" />
         </Select.Icon>
       </Select.Trigger>
@@ -78,7 +78,7 @@ export function RadixSelect({
         <Select.Content
           position="popper"
           sideOffset={6}
-          className="z-[70] max-h-64 min-w-[var(--radix-select-trigger-width)] max-w-[92vw] overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          className="z-[70] max-h-64 min-w-[var(--radix-select-trigger-width)] max-w-[92vw] overflow-hidden rounded-[18px] border border-ny-line bg-ny-card p-1.5 shadow-(--ny-shadow-lift)"
         >
           <Select.Viewport className="max-h-60 overflow-y-auto p-0.5">
             {options.map((opt) => {
@@ -88,7 +88,7 @@ export function RadixSelect({
                   key={itemVal}
                   value={itemVal}
                   disabled={opt.disabled}
-                  className="relative flex min-h-9 cursor-pointer select-none items-center justify-between gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-sm text-slate-800 outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-sky-50 data-[highlighted]:text-sky-900 dark:text-slate-100 dark:data-[highlighted]:bg-sky-950/70 dark:data-[highlighted]:text-sky-100"
+                  className="relative flex min-h-10 cursor-pointer select-none items-center justify-between gap-2 rounded-[10px] py-1.5 pr-8 pl-2.5 text-sm text-ny-text outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-ny-pink-soft data-[highlighted]:text-ny-pink-text"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     {opt.icon ?? (opt.color && (
@@ -99,12 +99,12 @@ export function RadixSelect({
                     ))}
                     <Select.ItemText>{opt.label}</Select.ItemText>
                     {opt.badge && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-ny-track px-2 py-0.5 text-[10px] font-bold text-ny-text">
                         {opt.badge}
                       </span>
                     )}
                   </span>
-                  <Select.ItemIndicator className="absolute right-2 flex items-center text-sky-600 dark:text-sky-400">
+                  <Select.ItemIndicator className="absolute right-2 flex items-center text-ny-pink-text">
                     <Check className="h-4 w-4" />
                   </Select.ItemIndicator>
                 </Select.Item>

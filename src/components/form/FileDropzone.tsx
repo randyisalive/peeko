@@ -50,21 +50,21 @@ export function FileDropzone({
         setDragging(false);
         handleFiles(e.dataTransfer.files);
       }}
-      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed p-4 text-center transition ${
+      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed p-4 text-center transition ${
         dragging
-          ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/40'
-          : 'border-slate-300 bg-slate-50/70 hover:border-sky-400 hover:bg-sky-50/40 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-sky-600 dark:hover:bg-slate-800'
+          ? 'border-ny-guava bg-ny-pink-soft/60'
+          : 'border-ny-field bg-ny-bg hover:border-ny-guava hover:bg-ny-pink-soft/30'
       } ${disabled || busy ? 'cursor-not-allowed opacity-60' : ''} ${className}`}
     >
       {selectedFileName && !busy ? (
-        <FileCheck2 className="h-6 w-6 text-emerald-500" />
+        <FileCheck2 className="h-6 w-6 text-ny-mint-text" />
       ) : (
-        <UploadCloud className="h-6 w-6 text-sky-500" />
+        <UploadCloud className="h-6 w-6 text-ny-guava" />
       )}
-      <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+      <div className="text-xs font-bold text-ny-text">
         {busy ? busyLabel : selectedFileName ? `Selected: ${selectedFileName}` : label}
       </div>
-      {hint && <div className="text-[11px] text-slate-500 dark:text-slate-400">{hint}</div>}
+      {hint && <div className="text-[11px] text-ny-muted">{hint}</div>}
       <input
         type="file"
         accept={accept}

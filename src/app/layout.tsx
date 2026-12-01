@@ -1,32 +1,51 @@
 import type { Metadata, Viewport } from 'next';
+import { Fredoka, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { QueryProvider } from '@/components/QueryProvider';
 import { FinanceProvider } from '@/components/FinanceContext';
 import { AppShell } from '@/components/AppShell';
+import { BurstProvider } from '@/components/ny/BurstProvider';
+
+const fredoka = Fredoka({
+  subsets: ['latin'],
+  weight: ['600'],
+  variable: '--font-fredoka',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
-    { media: '(prefers-color-scheme: dark)', color: '#090d16' },
+    { media: '(prefers-color-scheme: light)', color: '#FFF8F0' },
+    { media: '(prefers-color-scheme: dark)', color: '#14112A' },
   ],
 };
 
 export const metadata: Metadata = {
-  title: 'FinSight — Simple Personal Finance & AI Money Coach',
+  title: "NabungYuk — Know what's left to spend.",
   description:
-    'Private personal finance tracker for spending, bills, loans, savings goals, and AI money tips.',
+    'Private personal finance workspace for spending, bills, loans, savings goals, and AI money coaching.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'FinSight',
+    title: 'NabungYuk',
   },
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
   },
 };
 
@@ -47,14 +66,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${fredoka.variable} ${plusJakartaSans.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="font-sans antialiased">
+      <body className="bg-ny-bg font-sans text-ny-text antialiased">
         <QueryProvider>
           <FinanceProvider>
-            <AppShell>{children}</AppShell>
+            <BurstProvider>
+              <AppShell>{children}</AppShell>
+            </BurstProvider>
           </FinanceProvider>
         </QueryProvider>
       </body>

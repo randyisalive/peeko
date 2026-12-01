@@ -28,18 +28,18 @@ export function FormField({
       {label && (
         <Label.Root
           htmlFor={htmlFor}
-          className="block text-xs font-medium leading-tight text-slate-600 dark:text-slate-400"
+          className="block text-xs font-bold leading-tight text-ny-muted"
         >
           {label}
-          {required && <span className="ml-0.5 text-rose-500">*</span>}
+          {required && <span className="ml-0.5 text-ny-pink-text">*</span>}
         </Label.Root>
       )}
       {children}
       {hint && !error && (
-        <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">{hint}</p>
+        <p className="text-[11px] leading-snug text-ny-muted">{hint}</p>
       )}
       {error && (
-        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>
+        <p className="text-xs font-semibold text-ny-pink-text">{error}</p>
       )}
     </div>
   );

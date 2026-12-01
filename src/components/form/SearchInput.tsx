@@ -28,9 +28,9 @@ export function SearchInput({
 
   return (
     <div
-      className={`flex w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white pl-3 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 ${wrapperHeight} ${className}`}
+      className={`flex w-full items-center overflow-hidden rounded-full border-[1.5px] border-ny-field bg-ny-card pl-3.5 transition focus-within:border-ny-guava ${wrapperHeight} ${className}`}
     >
-      <Search className="h-4 w-4 shrink-0 text-slate-400" />
+      <Search className="h-4 w-4 shrink-0 text-ny-muted" />
       <input
         id={id}
         type="text"
@@ -38,14 +38,14 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`h-full w-full min-w-0 bg-transparent px-2.5 text-slate-900 outline-none placeholder:text-slate-400 dark:text-white ${textClass}`}
+        className={`h-full w-full min-w-0 bg-transparent px-2.5 text-ny-text outline-none placeholder:text-ny-muted/70 ${textClass}`}
       />
       {value && (
         <button
           type="button"
           aria-label="Clear search"
           onClick={() => onChange('')}
-          className="flex h-full w-9 shrink-0 items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          className="flex h-full w-9 shrink-0 cursor-pointer items-center justify-center text-ny-muted hover:text-ny-text"
         >
           <X className="h-3.5 w-3.5" />
         </button>

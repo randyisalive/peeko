@@ -44,11 +44,11 @@ export function DateInput({
   return (
     <div className={`space-y-1.5 ${className}`}>
       <div
-        className={`flex w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white pl-3 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 ${wrapperHeight} ${
+        className={`flex w-full items-center overflow-hidden rounded-[14px] border-[1.5px] border-ny-field bg-ny-card pl-3 transition focus-within:border-ny-guava ${wrapperHeight} ${
           disabled ? 'opacity-60' : ''
         }`}
       >
-        <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+        <Calendar className="h-4 w-4 shrink-0 text-ny-muted" />
         <input
           id={id}
           type="date"
@@ -57,7 +57,7 @@ export function DateInput({
           aria-label={ariaLabel}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`h-full w-full min-w-0 bg-transparent px-2.5 text-slate-900 outline-none dark:text-white ${textClass}`}
+          className={`h-full w-full min-w-0 bg-transparent px-2.5 text-ny-text outline-none ${textClass}`}
         />
       </div>
 
@@ -71,10 +71,10 @@ export function DateInput({
               key={chip.label}
               type="button"
               onClick={() => onChange(chip.val)}
-              className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition ${
+              className={`ny-press cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
                 value === chip.val
-                  ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/70 dark:text-sky-300'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
+                  : 'border-ny-line bg-ny-track text-ny-muted hover:text-ny-text'
               }`}
             >
               {chip.label}

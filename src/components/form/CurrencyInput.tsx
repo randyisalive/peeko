@@ -80,11 +80,11 @@ export function CurrencyInput({
 
   return (
     <div
-      className={`flex w-full items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-800 ${wrapperHeight} ${
+      className={`flex w-full items-stretch overflow-hidden rounded-[14px] border-[1.5px] border-ny-field bg-ny-card transition focus-within:border-ny-guava ${wrapperHeight} ${
         disabled ? 'opacity-60' : ''
       } ${className}`}
     >
-      <span className="flex shrink-0 select-none items-center border-r border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
+      <span className="flex shrink-0 select-none items-center border-r border-ny-line bg-ny-track px-2.5 text-xs font-bold text-ny-muted">
         {cfg.symbol}
       </span>
       <input
@@ -103,7 +103,7 @@ export function CurrencyInput({
           if (normalized !== value) onChange(normalized);
         }}
         onChange={(e) => onChange(sanitizeDecimalInput(e.target.value, allowNegative))}
-        className={`h-full w-full min-w-0 bg-transparent px-3 text-slate-900 tabular-nums outline-none placeholder:text-slate-400 dark:text-white ${textClass}`}
+        className={`h-full w-full min-w-0 bg-transparent px-3 text-ny-text tabular-nums outline-none placeholder:text-ny-muted/70 ${textClass}`}
       />
     </div>
   );

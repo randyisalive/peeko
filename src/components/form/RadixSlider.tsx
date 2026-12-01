@@ -24,24 +24,24 @@ export interface RadixSliderProps {
 
 const ACCENT_MAP = {
   sky: {
-    text: 'text-sky-600 dark:text-sky-400',
-    range: 'bg-sky-600 dark:bg-sky-500',
-    thumb: 'border-sky-600 dark:border-sky-400 focus:ring-sky-500/30',
+    text: 'text-ny-text',
+    range: 'bg-ny-guava',
+    thumb: 'border-ny-guava',
   },
   emerald: {
-    text: 'text-emerald-600 dark:text-emerald-400',
-    range: 'bg-emerald-600 dark:bg-emerald-500',
-    thumb: 'border-emerald-600 dark:border-emerald-400 focus:ring-emerald-500/30',
+    text: 'text-ny-mint-text',
+    range: 'bg-ny-mint',
+    thumb: 'border-ny-mint',
   },
   rose: {
-    text: 'text-rose-600 dark:text-rose-400',
-    range: 'bg-rose-600 dark:bg-rose-500',
-    thumb: 'border-rose-600 dark:border-rose-400 focus:ring-rose-500/30',
+    text: 'text-ny-pink-text',
+    range: 'bg-ny-guava',
+    thumb: 'border-ny-guava',
   },
   amber: {
-    text: 'text-amber-600 dark:text-amber-400',
-    range: 'bg-amber-500 dark:bg-amber-400',
-    thumb: 'border-amber-600 dark:border-amber-400 focus:ring-amber-500/30',
+    text: 'text-ny-lilac',
+    range: 'bg-ny-lilac',
+    thumb: 'border-ny-lilac',
   },
 };
 
@@ -64,7 +64,7 @@ export function RadixSlider({
   return (
     <div className={`space-y-2 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
-        <span className="text-slate-700 dark:text-slate-200">{label}</span>
+        <span className="text-ny-muted">{label}</span>
         <span className={`font-bold tabular-nums ${colors.text}`}>{valueLabel}</span>
       </div>
 
@@ -78,12 +78,12 @@ export function RadixSlider({
         onValueChange={(vals) => onValueChange(vals[0] ?? value)}
         className="relative flex h-7 w-full touch-none select-none items-center disabled:opacity-50"
       >
-        <Slider.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-          <Slider.Range className={`absolute h-full rounded-full ${colors.range}`} />
+        <Slider.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-ny-track">
+          <Slider.Range className={`absolute h-full rounded-full transition-all duration-300 ${colors.range}`} />
         </Slider.Track>
         <Slider.Thumb
           aria-valuetext={valueLabel}
-          className={`block h-5 w-5 cursor-grab rounded-full border-2 bg-white shadow-md transition-transform hover:scale-105 focus:outline-none focus:ring-4 active:cursor-grabbing ${colors.thumb}`}
+          className={`block h-[22px] w-[22px] cursor-grab rounded-full border-[3px] bg-white shadow-md transition-transform hover:scale-110 active:cursor-grabbing ${colors.thumb}`}
         />
       </Slider.Root>
 
@@ -96,10 +96,10 @@ export function RadixSlider({
                 key={p.value}
                 type="button"
                 onClick={() => onValueChange(p.value)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`ny-press cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition ${
                   active
-                    ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/70 dark:text-sky-300'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
+                    : 'border-ny-line bg-ny-card text-ny-muted hover:text-ny-text'
                 }`}
               >
                 {p.label}
