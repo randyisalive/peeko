@@ -324,7 +324,7 @@ export default function AiAdvisorPage() {
         }
         actions={
           <div className="flex items-center gap-3">
-            <CoachEye state={coachState} size={52} />
+            {!isOffline && <CoachEye state={coachState} size={44} />}
             <Link
               href="/settings"
               className="ny-press inline-flex min-h-10 shrink-0 items-center rounded-full border border-ny-line bg-ny-card px-4 py-2 text-xs font-semibold text-ny-text hover:bg-ny-bg"

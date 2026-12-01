@@ -151,7 +151,14 @@ export function CoachEye({
 }) {
   if (state === 'asleep') {
     return (
-      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Sleeping eye">
+      <svg
+        className="shrink-0"
+        width={size}
+        height={size}
+        viewBox="0 0 100 100"
+        role="img"
+        aria-label="Sleeping eye"
+      >
         <circle
           cx="50"
           cy="50"
@@ -173,7 +180,7 @@ export function CoachEye({
 
   return (
     <svg
-      className="ny-rise"
+      className="ny-rise shrink-0"
       width={size}
       height={size}
       viewBox="0 0 100 100"

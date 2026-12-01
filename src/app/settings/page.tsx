@@ -563,7 +563,7 @@ export default function SettingsPage() {
         <NyCard className="p-4 sm:p-6">
           <h2 className="font-display text-base font-semibold text-ny-text">Currency, Theme &amp; Money Goals</h2>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
+          <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-start">
             <FormField label="Currency">
               <RadixSelect
                 value={currency}

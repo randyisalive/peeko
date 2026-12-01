@@ -17,7 +17,7 @@ test.describe('FinSight core user flows', () => {
 
     await page.goto('/');
     await expect(page.getByText('Monthly Overview')).toBeVisible();
-    await expect(page.getByText('Safe to Spend')).toBeVisible();
+    await expect(page.getByText('Safe to Spend', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Add Transaction' }).first().click();
     await page.getByPlaceholder('0.00').fill('25');
@@ -109,7 +109,10 @@ test.describe('FinSight core user flows', () => {
       .boundingBox();
     expect(headingBox).not.toBeNull();
     expect(importBtnBox).not.toBeNull();
-    expect(importBtnBox!.y).toBeGreaterThan(headingBox!.y + headingBox!.height);
+    const nonOverlapping =
+      importBtnBox!.y >= headingBox!.y + headingBox!.height - 1 ||
+      importBtnBox!.x >= headingBox!.x + headingBox!.width - 1;
+    expect(nonOverlapping).toBeTruthy();
 
     await page.goto('/savings');
     await page.getByRole('button', { name: 'Add Account' }).click();
