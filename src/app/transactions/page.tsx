@@ -862,7 +862,7 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Spending, Budgets &amp; Bills</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -956,7 +956,7 @@ export default function TransactionsPage() {
             type="button"
             aria-label="Dismiss message"
             onClick={() => setAiMessage(null)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-sky-100 dark:hover:bg-sky-900/60"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-sky-100 dark:hover:bg-sky-900/60 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1635,7 +1635,7 @@ export default function TransactionsPage() {
                           <MotionButton
                             type="button"
                             onClick={() => handleSaveBudget(cat.id)}
-                            className="min-h-9 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500"
+                            className="min-h-11 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500 sm:min-h-9"
                           >
                             Save Limit
                           </MotionButton>
@@ -1771,7 +1771,7 @@ export default function TransactionsPage() {
                     <MotionButton
                       type="button"
                       onClick={() => handleLogRecurring(r.id)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70 sm:min-h-9"
                     >
                       <Play className="h-3 w-3" />
                       Record Now
@@ -1781,7 +1781,7 @@ export default function TransactionsPage() {
                         type="button"
                         aria-label={`Edit ${r.name}`}
                         onClick={() => openRecurringModal(r)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 sm:h-9 sm:w-9"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>

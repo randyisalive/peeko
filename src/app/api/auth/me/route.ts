@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAdminEmail } from '@/lib/auth/admin';
 import {
   clearSessionCookie,
   getSessionUser,
@@ -15,7 +16,12 @@ export async function GET(req: NextRequest) {
       }
       return res;
     }
-    return NextResponse.json({ user });
+    return NextResponse.json({
+      user: {
+        ...user,
+        isAdmin: isAdminEmail(user.email),
+      },
+    });
   } catch (err) {
     console.error('GET /api/auth/me error:', err);
     return NextResponse.json({ error: 'Failed to inspect session' }, { status: 500 });

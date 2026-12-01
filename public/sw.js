@@ -1,5 +1,5 @@
-const CACHE_NAME = 'finsight-shell-v1';
-const APP_SHELL_URLS = ['/', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'finsight-shell-v2';
+const APP_SHELL_URLS = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,22 +28,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
-
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
-          return res;
-        })
-        .catch(() =>
-          caches.match(req).then((cached) => cached || caches.match('/'))
-        )
-    );
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/') ||
+    url.pathname === '/sw.js'
+  ) {
     return;
   }
+  if (req.mode === 'navigate') return;
+
+  if (!APP_SHELL_URLS.includes(url.pathname)) return;
 
   event.respondWith(
     caches.match(req).then(

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CreditCard,
   Globe,
+  Pencil,
   PiggyBank,
   Plus,
   RefreshCw,
@@ -193,6 +194,7 @@ export default function SavingsPage() {
   const [contribAccId, setContribAccId] = useState('');
 
   const [accModalOpen, setAccModalOpen] = useState(false);
+  const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<'checking' | 'savings' | 'cash' | 'investment' | 'credit_card'>('checking');
   const [accBalance, setAccBalance] = useState('');
@@ -298,11 +300,49 @@ export default function SavingsPage() {
     bumpDataVersion();
   }
 
-  async function handleCreateAccount(e: React.FormEvent) {
+  function resetAccountForm() {
+    setEditingAccountId(null);
+    setAccName('');
+    setAccType('checking');
+    setAccBalance('');
+    setAccCurrency('');
+    setAccCreditLimit('');
+    setAccClosingDay('');
+    setAccDueDay('');
+    setAccInst('');
+  }
+
+  function openAddAccountModal() {
+    resetAccountForm();
+    setAccModalOpen(true);
+  }
+
+  function openEditAccountModal(acc: AccountItem) {
+    setEditingAccountId(acc.id);
+    setAccName(acc.name);
+    setAccType(acc.type);
+    setAccBalance(String(fromMinor(acc.balance)));
+    setAccCurrency((acc.currency || currency).toUpperCase());
+    setAccCreditLimit(acc.creditLimit > 0 ? String(fromMinor(acc.creditLimit)) : '');
+    setAccClosingDay(acc.statementClosingDay ? String(acc.statementClosingDay) : '');
+    setAccDueDay(acc.paymentDueDay ? String(acc.paymentDueDay) : '');
+    setAccInst(acc.institution || '');
+    setAccModalOpen(true);
+  }
+
+  function closeAccountModal() {
+    setAccModalOpen(false);
+    resetAccountForm();
+  }
+
+  async function handleSaveAccount(e: React.FormEvent) {
     e.preventDefault();
     if (!accName.trim()) return;
-    const res = await fetch('/api/accounts', {
-      method: 'POST',
+    const isEditing = editingAccountId !== null;
+    const url = isEditing ? `/api/accounts/${editingAccountId}` : '/api/accounts';
+    const method = isEditing ? 'PATCH' : 'POST';
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: accName.trim(),
@@ -316,14 +356,7 @@ export default function SavingsPage() {
       }),
     });
     if (res.ok) {
-      setAccModalOpen(false);
-      setAccName('');
-      setAccBalance('');
-      setAccCurrency('');
-      setAccCreditLimit('');
-      setAccClosingDay('');
-      setAccDueDay('');
-      setAccInst('');
+      closeAccountModal();
       bumpDataVersion();
     }
   }
@@ -785,7 +818,7 @@ export default function SavingsPage() {
                     setContribGoal(g);
                     setContribAmount(String(fromMinor(g.monthlyContribution || 10000)));
                   }}
-                  className="min-h-9 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                  className="min-h-11 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/70 sm:min-h-9"
                 >
                   + Contribute
                 </MotionButton>
@@ -793,7 +826,7 @@ export default function SavingsPage() {
                   type="button"
                   aria-label={`Delete ${g.name}`}
                   onClick={() => handleDeleteGoal(g.id)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 sm:h-9 sm:w-9"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -829,7 +862,7 @@ export default function SavingsPage() {
             </MotionButton>
             <MotionButton
               type="button"
-              onClick={() => setAccModalOpen(true)}
+              onClick={openAddAccountModal}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Plus className="h-4 w-4" />
@@ -862,14 +895,24 @@ export default function SavingsPage() {
                     <h3 className="mt-1.5 truncate text-sm font-semibold">{acc.name}</h3>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">{acc.institution || 'Local Account'}</p>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${acc.name}`}
-                    onClick={() => handleDeleteAccount(acc.id)}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${acc.name}`}
+                      onClick={() => openEditAccountModal(acc)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-sky-950/50 dark:hover:text-sky-400 sm:h-9 sm:w-9"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${acc.name}`}
+                      onClick={() => handleDeleteAccount(acc.id)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 sm:h-9 sm:w-9"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-3 break-words text-xl font-bold">
@@ -898,7 +941,7 @@ export default function SavingsPage() {
                   <MotionButton
                     type="button"
                     onClick={() => handleUpdateBalance(acc.id)}
-                    className="min-h-9 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500"
+                    className="min-h-11 shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-sky-600 dark:hover:bg-sky-500 sm:min-h-9"
                   >
                     Update
                   </MotionButton>
@@ -1236,20 +1279,22 @@ export default function SavingsPage() {
         )}
       </AnimatedModal>
 
-      {/* Add Account Modal */}
-      <AnimatedModal open={accModalOpen} onClose={() => setAccModalOpen(false)}>
+      {/* Add / Edit Account Modal */}
+      <AnimatedModal open={accModalOpen} onClose={closeAccountModal}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Add Account</h2>
+          <h2 className="text-lg font-semibold">
+            {editingAccountId !== null ? 'Edit Account' : 'Add Account'}
+          </h2>
           <button
             type="button"
-            aria-label="Close add account modal"
-            onClick={() => setAccModalOpen(false)}
+            aria-label={editingAccountId !== null ? 'Close edit account modal' : 'Close add account modal'}
+            onClick={closeAccountModal}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={handleCreateAccount} className="space-y-4">
+        <form onSubmit={handleSaveAccount} className="space-y-4">
           <FormField label="Account Name" required>
             <input
               type="text"
@@ -1344,7 +1389,7 @@ export default function SavingsPage() {
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={() => setAccModalOpen(false)}
+              onClick={closeAccountModal}
               className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel
@@ -1353,7 +1398,7 @@ export default function SavingsPage() {
               type="submit"
               className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
             >
-              Save Account
+              {editingAccountId !== null ? 'Update Account' : 'Save Account'}
             </MotionButton>
           </div>
         </form>

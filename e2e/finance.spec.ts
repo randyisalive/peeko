@@ -84,4 +84,49 @@ test.describe('FinSight core user flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('supports editing accounts, viewport-height sidebar, vertical transactions header, and hides Load Sample Data', async ({
+    page,
+  }) => {
+    const resetRes = await page.request.post('/api/seed', { data: { action: 'reset' } });
+    expect(resetRes.ok()).toBeTruthy();
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await expect(page.getByText('Nothing tracked yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Load Sample Data/i })).toHaveCount(0);
+
+    const sidebarBox = await page.locator('aside').first().boundingBox();
+    expect(sidebarBox).not.toBeNull();
+    expect(Math.round(sidebarBox!.height)).toBe(720);
+
+    await page.goto('/transactions');
+    const headingBox = await page
+      .getByRole('heading', { name: 'Spending, Budgets & Bills' })
+      .boundingBox();
+    const importBtnBox = await page
+      .getByRole('button', { name: 'Import Bank File' })
+      .boundingBox();
+    expect(headingBox).not.toBeNull();
+    expect(importBtnBox).not.toBeNull();
+    expect(importBtnBox!.y).toBeGreaterThan(headingBox!.y + headingBox!.height);
+
+    await page.goto('/savings');
+    await page.getByRole('button', { name: 'Add Account' }).click();
+    await page.getByPlaceholder(/Main Checking/i).fill('Starter Wallet');
+    await page.getByPlaceholder('0.00').first().fill('150');
+    await page.getByRole('button', { name: 'Save Account' }).click();
+    await expect(page.getByText('Starter Wallet')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit Starter Wallet' }).click();
+    await expect(page.getByRole('heading', { name: 'Edit Account' })).toBeVisible();
+    await page.getByPlaceholder(/Main Checking/i).fill('Updated Vault');
+    await page.getByPlaceholder(/Chase, BCA/i).fill('Bank Jago');
+    await page.getByRole('button', { name: 'Update Account' }).click();
+    await expect(page.getByText('Updated Vault')).toBeVisible();
+    await expect(page.getByText('Bank Jago')).toBeVisible();
+
+    await page.goto('/settings');
+    await expect(page.getByRole('button', { name: /Load Sample Data/i })).toHaveCount(0);
+  });
 });

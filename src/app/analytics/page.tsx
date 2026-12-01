@@ -500,7 +500,7 @@ export default function AnalyticsPage() {
                 <button
                   type="button"
                   onClick={resetScenario}
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white sm:min-h-9"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset

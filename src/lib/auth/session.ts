@@ -26,17 +26,36 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export class ForbiddenError extends Error {
+  readonly status = 403;
+  constructor(message = 'Admin access required') {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}
+
 export function isUnauthorizedError(err: unknown): err is UnauthorizedError {
   return err instanceof UnauthorizedError || (err instanceof Error && err.name === 'UnauthorizedError');
+}
+
+export function isForbiddenError(err: unknown): err is ForbiddenError {
+  return err instanceof ForbiddenError || (err instanceof Error && err.name === 'ForbiddenError');
 }
 
 export function unauthorizedResponse(message = 'Authentication required'): NextResponse {
   return NextResponse.json({ error: message }, { status: 401 });
 }
 
+export function forbiddenResponse(message = 'Admin access required'): NextResponse {
+  return NextResponse.json({ error: message }, { status: 403 });
+}
+
 export function handleApiError(err: unknown, contextLabel: string, fallbackMessage: string): NextResponse {
   if (isUnauthorizedError(err)) {
     return unauthorizedResponse(err.message);
+  }
+  if (isForbiddenError(err)) {
+    return forbiddenResponse(err.message);
   }
   console.error(`${contextLabel} error:`, err);
   return NextResponse.json({ error: fallbackMessage }, { status: 500 });

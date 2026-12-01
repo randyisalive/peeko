@@ -38,6 +38,9 @@ services:
       NINEROUTER_BASE_URL: ${NINEROUTER_BASE_URL:-http://host.docker.internal:20128/v1}
       NINEROUTER_API_KEY: ${NINEROUTER_API_KEY:-}
       NINEROUTER_MODEL: ${NINEROUTER_MODEL:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_BUG_WEBHOOK_URL: ${ADMIN_BUG_WEBHOOK_URL:-}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@finsight.app}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

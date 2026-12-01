@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -11,7 +11,6 @@ import {
   Bot,
   CalendarClock,
   CheckCircle2,
-  Database,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -132,7 +131,6 @@ interface DashboardData {
 
 export default function DashboardPage() {
   const { month, format, bumpDataVersion, openQuickAdd, openOnboarding } = useFinance();
-  const [seeding, setSeeding] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.dashboard(month),
@@ -140,22 +138,6 @@ export default function DashboardPage() {
       fetchJson<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}`),
     placeholderData: keepPreviousData,
   });
-
-  async function handleLoadSampleData() {
-    setSeeding(true);
-    try {
-      const res = await fetch('/api/seed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'load_sample' }),
-      });
-      if (res.ok) {
-        bumpDataVersion();
-      }
-    } finally {
-      setSeeding(false);
-    }
-  }
 
   async function handleLogOverdue(id: number) {
     await fetch(`/api/recurring/${id}/log`, { method: 'POST' });
@@ -202,17 +184,6 @@ export default function DashboardPage() {
             See what came in, what went out, and what is left for everyday spending in {month}.
           </p>
         </div>
-        {data && !data.hasData && (
-          <MotionButton
-            type="button"
-            onClick={handleLoadSampleData}
-            disabled={seeding}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-500 disabled:opacity-60"
-          >
-            <Database className="h-4 w-4" />
-            {seeding ? 'Loading Sample Data...' : 'Load Sample Data'}
-          </MotionButton>
-        )}
       </div>
 
       {/* Empty State Onboarding Banner */}
@@ -224,22 +195,14 @@ export default function DashboardPage() {
                 Nothing tracked yet
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Try the app right away with 6 months of sample spending, loans, and savings goals — or add your first transaction below.
+                Set up your starter accounts with the 1-minute wizard or add your first transaction below.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               <MotionButton
                 type="button"
-                onClick={handleLoadSampleData}
-                disabled={seeding}
-                className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
-              >
-                {seeding ? 'Loading...' : 'Load Sample Data'}
-              </MotionButton>
-              <MotionButton
-                type="button"
                 onClick={openOnboarding}
-                className="min-h-10 rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-medium text-sky-700 hover:bg-sky-50 dark:border-sky-800 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                className="min-h-10 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
               >
                 <Sparkles className="mr-1.5 inline h-4 w-4" />
                 1-Minute Setup

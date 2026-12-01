@@ -1,0 +1,58 @@
+export const APP_VERSION = '1.5.0';
+export const DEFAULT_SUPPORT_EMAIL = 'support@finsight.app';
+
+export function getSupportEmail(): string {
+  const configured = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
+  return configured || DEFAULT_SUPPORT_EMAIL;
+}
+
+export interface ReleaseNote {
+  version: string;
+  date: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+}
+
+export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.5.0',
+    date: '2026-12-01',
+    title: 'Update Notices, Mobile Polish, Bug Reporting & About Section',
+    summary:
+      'Stay up to date with release highlights, enjoy smoother mobile layouts across small screens, submit bug reports with optional screenshots, and contact support easily.',
+    highlights: [
+      'In-app release banner & changelog history tracked per account',
+      'Mobile responsiveness and touch-target polish for 360px–412px viewports',
+      'Built-in "Report a Bug" form with optional screenshot upload & status tracking',
+      'Admin Bug Reports Inbox gated by ADMIN_EMAILS allowlist with optional webhook alerts',
+      'About FinSight & Support section in Settings with app version and support email',
+    ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-11-15',
+    title: 'Multi-User PostgreSQL, Receipts Vault, Budget Overrides & Annual Insights',
+    summary:
+      'Multi-user Google OAuth login with isolated PostgreSQL ledgers, receipt attachments, monthly budget overrides, Year-in-Review analytics, and Trash recovery.',
+    highlights: [
+      'Google OAuth 2.0 sign-in with isolated multi-tenant PostgreSQL data',
+      'Receipts Vault with inline preview and Year-End Tax ZIP export',
+      'Per-month category budget overrides and Year-in-Review waterfall analytics',
+      'Alerts Center drawer, 30-day Trash safety net, and Google Drive sync options',
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-11-01',
+    title: 'Statement Reconciliation & Month-End Review',
+    summary:
+      'Match bank and credit card statements cleanly against ledger entries, verify closing balances, and track month-end completion per account.',
+    highlights: [
+      'CSV/OFX/QIF statement row matching for transactions, splits, and transfers',
+      'Balance difference checks and month-end account checklist',
+    ],
+  },
+];
+
+export const LATEST_RELEASE = RELEASES[0];

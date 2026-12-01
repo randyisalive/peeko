@@ -37,6 +37,8 @@ export const queryKeys = {
   webhooks: ['webhooks'] as const,
   trash: (profileId: number) => ['trash', profileId] as const,
   dataHealth: (profileId: number) => ['dataHealth', profileId] as const,
+  bugReports: ['bugReports'] as const,
+  adminBugReports: (status: string) => ['adminBugReports', status] as const,
 };
 
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {

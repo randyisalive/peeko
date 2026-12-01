@@ -21,6 +21,7 @@ export default defineConfig({
       FINSIGHT_ATTACHMENTS_DIR: './data/e2e-attachments',
       AUTH_TEST_BYPASS: 'true',
       E2E_ALLOW_TEST_LOGIN: '1',
+      ADMIN_EMAILS: 'admin-e2e@finsight.test',
     },
   },
 });

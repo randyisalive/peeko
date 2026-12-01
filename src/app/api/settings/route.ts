@@ -29,6 +29,7 @@ const patchSettingsSchema = z.object({
   nineRouterVisionModel: z.string().max(200).optional(),
   onboardingCompleted: z.boolean().optional(),
   activeProfileId: z.number().int().min(1).optional(),
+  lastSeenVersion: z.string().trim().max(40).optional(),
 });
 
 function formatSettingsResponse(row: typeof settings.$inferSelect) {
@@ -48,6 +49,7 @@ function formatSettingsResponse(row: typeof settings.$inferSelect) {
     nineRouterVisionModel: row.nineRouterVisionModel,
     onboardingCompleted: row.onboardingCompleted,
     activeProfileId: row.activeProfileId,
+    lastSeenVersion: row.lastSeenVersion ?? '',
     hasApiKey: plainKey.length > 0,
     maskedApiKey: maskApiKey(plainKey),
     updatedAt: row.updatedAt,
@@ -129,6 +131,9 @@ export async function PATCH(req: NextRequest) {
     }
     if (d.activeProfileId !== undefined) {
       updateData.activeProfileId = d.activeProfileId;
+    }
+    if (d.lastSeenVersion !== undefined) {
+      updateData.lastSeenVersion = d.lastSeenVersion;
     }
 
     const [updated] = await db

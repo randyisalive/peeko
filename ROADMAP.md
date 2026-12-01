@@ -181,6 +181,28 @@ Cover monthly budget override resolution, rollover interaction, YoY waterfall ma
 
 ---
 
+## Phase 9 — v1.5: Update Notices, Mobile Polish & User Bug Reporting (Completed)
+
+Focus: Keep users informed about new releases, deliver a refined mobile experience across small screens, and provide a direct user-to-admin bug reporting and triage workflow.
+
+- [x] **In-App Update Notice & Release Changelog**
+  - Show a dismissible *"What's New"* update banner/modal when a new app version ships, tracking each user's last-seen version in PostgreSQL so dismissed notices do not reappear until the next release, with a *"What's New / Changelog"* section in `/settings`.
+- [x] **Enhanced Mobile Responsiveness & Touch Ergonomics**
+  - Audit and polish every page (`/`, `/transactions`, `/loans`, `/savings`, `/analytics`, `/ai-advisor`, `/settings`, and `/login`) at widths from `360px` to `412px` in both light and dark modes.
+  - Ensure stacked headers/filter bars, responsive cards and tables, minimum `44px` touch targets, comfortable modal/drawer scrolling, and zero horizontal overflow (`scrollWidth <= innerWidth`).
+- [x] **User Bug Report Submission**
+  - Add an accessible *"Report a Bug"* trigger in the sidebar footer, mobile navigation drawer, and `/settings` opening a lightweight form for signed-in users.
+  - Let users submit a title, severity/category, reproduction steps, and optional screenshot attachment while automatically capturing safe non-sensitive context (current route, viewport size, app version, user agent) into a PostgreSQL `bug_reports` table linked to the reporter's `userId`.
+- [x] **Admin Bug Report Inbox & Notifications**
+  - Protect admin routes and views with an `ADMIN_EMAILS` environment variable allowlist so only authorized admin accounts can access them (`403` for non-admin users).
+  - Provide an Admin Bug Reports Inbox showing incoming reports, status filtering (`open`, `in_progress`, `resolved`, `closed`), screenshot previews, reporter metadata, admin notes, status updates, and optional instant webhook/notification alerts when a new bug report is submitted.
+- [x] **About & Support Section**
+  - Add a clear *"About FinSight"* section in `/settings` (and accessible from the app footer/menu) explaining what the app is about, displaying the current app version, and showing how to contact support via email (`mailto:` / configurable `NEXT_PUBLIC_SUPPORT_EMAIL`).
+
+Verify admin-only route authorization (`403` for non-admins), per-user update-notice dismissal persistence, bug report attachment storage isolation, and Playwright checks covering bug submission, admin status updates, and mobile responsive layouts (`360px`–`412px`) in light and dark modes.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

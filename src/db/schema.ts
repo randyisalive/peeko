@@ -65,6 +65,7 @@ export const settings = pgTable(
     nineRouterVisionModel: text('nine_router_vision_model').notNull().default(''),
     onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
     activeProfileId: integer('active_profile_id').notNull().default(1),
+    lastSeenVersion: text('last_seen_version').notNull().default(''),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [uniqueIndex('settings_user_id_idx').on(table.userId)]
@@ -534,4 +535,35 @@ export const webhookTargets = pgTable(
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('webhook_targets_user_id_idx').on(table.userId)]
+);
+
+export const bugReports = pgTable(
+  'bug_reports',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reporterEmail: text('reporter_email').notNull().default(''),
+    reporterName: text('reporter_name').notNull().default(''),
+    title: text('title').notNull(),
+    category: text('category').notNull().default('bug'), // 'bug' | 'ui' | 'performance' | 'feature'
+    severity: text('severity').notNull().default('medium'), // 'low' | 'medium' | 'high' | 'critical'
+    description: text('description').notNull(),
+    pagePath: text('page_path').notNull().default(''),
+    appVersion: text('app_version').notNull().default(''),
+    viewport: text('viewport').notNull().default(''),
+    userAgent: text('user_agent').notNull().default(''),
+    screenshotStoredName: text('screenshot_stored_name'),
+    screenshotMimeType: text('screenshot_mime_type'),
+    screenshotFileName: text('screenshot_file_name'),
+    status: text('status').notNull().default('open'), // 'open' | 'in_progress' | 'resolved' | 'closed'
+    adminNotes: text('admin_notes').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_bug_reports_user_id').on(table.userId),
+    index('idx_bug_reports_status_created').on(table.status, table.createdAt),
+  ]
 );

@@ -6,10 +6,7 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
-  if (pathname === '/login') {
-    if (hasSessionCookie) {
-      return NextResponse.redirect(new URL('/', request.url));
-    }
+  if (pathname === '/login' || pathname.startsWith('/login/')) {
     return NextResponse.next();
   }
 
@@ -27,6 +24,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!api|_next/|favicon\\.ico|icon\\.svg|manifest\\.json|robots\\.txt|sitemap\\.xml).*)',
+    '/((?!api|_next/|sw\\.js|favicon\\.ico|icon\\.svg|manifest\\.json|robots\\.txt|sitemap\\.xml).*)',
   ],
 };

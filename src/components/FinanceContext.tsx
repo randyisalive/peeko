@@ -12,6 +12,7 @@ export interface AuthUser {
   email: string;
   name: string;
   avatarUrl: string;
+  isAdmin?: boolean;
 }
 
 export interface AppSettings {
@@ -29,6 +30,7 @@ export interface AppSettings {
   nineRouterVisionModel: string;
   onboardingCompleted?: boolean;
   activeProfileId?: number;
+  lastSeenVersion?: string;
   hasApiKey: boolean;
   maskedApiKey: string;
 }
@@ -67,6 +69,12 @@ interface FinanceContextValue {
   isOnboardingOpen: boolean;
   openOnboarding: () => void;
   closeOnboarding: () => void;
+  isBugReportOpen: boolean;
+  openBugReport: () => void;
+  closeBugReport: () => void;
+  isChangelogOpen: boolean;
+  openChangelog: () => void;
+  closeChangelog: () => void;
   activeProfileId: number;
   isOnline: boolean;
   pendingOfflineCount: number;
@@ -83,7 +91,7 @@ function getDefaultMonth(): string {
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isLoginRoute = pathname === '/login';
+  const isLoginRoute = pathname === '/login' || Boolean(pathname?.startsWith('/login/'));
   const queryClient = useQueryClient();
   const [month, setMonth] = useState<string>(getDefaultMonth);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
@@ -91,6 +99,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isBugReportOpen, setIsBugReportOpen] = useState(false);
+  const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
 
@@ -190,7 +200,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
     setIsOnline(navigator.onLine);
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((reg) => reg.update())
+        .catch(() => undefined);
     }
 
     const handleOnline = () => {
@@ -326,6 +339,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         isOnboardingOpen,
         openOnboarding: () => setIsOnboardingOpen(true),
         closeOnboarding: () => setIsOnboardingOpen(false),
+        isBugReportOpen,
+        openBugReport: () => setIsBugReportOpen(true),
+        closeBugReport: () => setIsBugReportOpen(false),
+        isChangelogOpen,
+        openChangelog: () => setIsChangelogOpen(true),
+        closeChangelog: () => setIsChangelogOpen(false),
         activeProfileId,
         isOnline,
         pendingOfflineCount,
