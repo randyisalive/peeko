@@ -38,6 +38,7 @@ import {
   NyBanner,
   NyButton,
   NyCard,
+  NyInfoTooltip,
   NyPageHeader,
   NyPill,
   NyStatCard,
@@ -255,6 +256,10 @@ export default function AnalyticsPage() {
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-5 w-5 shrink-0 text-ny-guava" />
                   <h2 className="font-display text-lg font-semibold text-ny-text">Where Your Cash Is Headed</h2>
+                  <NyInfoTooltip
+                    label="Where Your Cash Is Headed"
+                    text="Projects your available cash and remaining debt month by month using recurring bills, scheduled income, loans, and goal transfers."
+                  />
                 </div>
                 <p className="text-xs text-ny-muted">
                   Estimates your cash over the next few months based on your regular income, bills, loans, and savings goals.
@@ -289,17 +294,20 @@ export default function AnalyticsPage() {
               <NyStatCard
                 label="Estimated Cash Left"
                 value={format(tweenedEndingBalance)}
+                helpText="Projected liquid cash balance remaining at the end of your selected forecast horizon."
                 sub={`After ${horizon} months`}
               />
               <NyStatCard
                 label="Lowest Cash Point"
                 value={format(tweenedLowestBalance)}
+                helpText="The tightest projected month in this window so you can spot cash-flow dips early."
                 sub={`In ${data.forecast.lowestBalanceMonth}`}
                 tone={data.forecast.lowestBalance < 0 ? 'pink' : 'default'}
               />
               <NyStatCard
                 label="Estimated Debt Left"
                 value={format(tweenedRemainingDebt)}
+                helpText="Remaining loan principal after applying scheduled minimum monthly payments over this period."
                 sub={`End of ${horizon} months`}
               />
             </div>
@@ -307,9 +315,16 @@ export default function AnalyticsPage() {
             <NyCard>
               <div className="h-80 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={forecastChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
+                  <ComposedChart data={forecastChartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+                    <XAxis
+                      dataKey="month"
+                      scale="point"
+                      padding={{ left: 18, right: 18 }}
+                      tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
+                      minTickGap={16}
+                      stroke="var(--ny-muted)"
+                    />
                     <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                     <Tooltip
                       formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
@@ -324,8 +339,8 @@ export default function AnalyticsPage() {
                       labelStyle={{ color: 'var(--ny-muted)' }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="Income" name="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
-                    <Bar dataKey="Outflow" name="Total Going Out" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="Income" name="Income" fill="var(--ny-mint)" barSize={14} radius={[8, 8, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="Outflow" name="Total Going Out" fill="var(--ny-guava)" barSize={14} radius={[8, 8, 0, 0]} isAnimationActive={false} />
                     <Area
                       type="monotone"
                       dataKey="LiquidBalance"
@@ -335,6 +350,8 @@ export default function AnalyticsPage() {
                       fill="var(--ny-mint)"
                       fillOpacity={0.16}
                       strokeWidth={2.5}
+                      isAnimationActive={false}
+                      connectNulls
                     />
                     <Line
                       type="monotone"
@@ -343,13 +360,15 @@ export default function AnalyticsPage() {
                       stroke="var(--ny-lilac)"
                       strokeDasharray="4 4"
                       dot={false}
+                      isAnimationActive={false}
+                      connectNulls
                     />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </NyCard>
 
-            <div className="ny-rise min-w-0 overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
+            <div className="ny-rise min-w-0 overflow-hidden rounded-[22px] border border-ny-line bg-ny-card shadow-(--ny-shadow-card)">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-ny-line bg-ny-bg/70 font-semibold text-ny-muted">
@@ -400,9 +419,15 @@ export default function AnalyticsPage() {
             <NyCard>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-base font-semibold text-ny-text">
-                    Monthly Wealth, Debt &amp; Savings Rate History
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-display text-base font-semibold text-ny-text">
+                      Monthly Wealth, Debt &amp; Savings Rate History
+                    </h3>
+                    <NyInfoTooltip
+                      label="Monthly Wealth, Debt & Savings Rate History"
+                      text="Compares recorded monthly net worth, remaining debt balance, and the percentage of income you saved each month."
+                    />
+                  </div>
                   <p className="text-xs text-ny-muted">
                     Tracks real month-by-month snapshots of your total wealth, debt left, and percentage of income saved.
                   </p>
@@ -428,10 +453,17 @@ export default function AnalyticsPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
                       data={snapshotChartData}
-                      margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
+                      margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+                      <XAxis
+                        dataKey="month"
+                        scale="point"
+                        padding={{ left: 16, right: 16 }}
+                        tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
+                        minTickGap={16}
+                        stroke="var(--ny-muted)"
+                      />
                       <YAxis
                         yAxisId="money"
                         width={54}
@@ -474,13 +506,17 @@ export default function AnalyticsPage() {
                         fill="var(--ny-guava)"
                         fillOpacity={0.14}
                         strokeWidth={2.5}
+                        isAnimationActive={false}
+                        connectNulls
                       />
                       <Bar
                         yAxisId="money"
                         dataKey="Debt"
                         name="Debt Balance"
                         fill="var(--ny-lilac)"
+                        barSize={24}
                         radius={[8, 8, 0, 0]}
+                        isAnimationActive={false}
                       />
                       <Line
                         yAxisId="pct"
@@ -489,6 +525,8 @@ export default function AnalyticsPage() {
                         name="Savings Rate %"
                         stroke="var(--ny-mint-text)"
                         strokeWidth={2}
+                        isAnimationActive={false}
+                        connectNulls
                       />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -686,7 +724,7 @@ export default function AnalyticsPage() {
                 <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">Current vs. What-If</h3>
                 <div className="h-60 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={scenarioChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
+                    <BarChart data={scenarioChartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
                       <XAxis dataKey="metric" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
                       <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
@@ -703,8 +741,8 @@ export default function AnalyticsPage() {
                         labelStyle={{ color: 'var(--ny-muted)' }}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="Baseline" name="Current" fill="var(--ny-lilac)" radius={[8, 8, 0, 0]} />
-                      <Bar dataKey="Simulated" name="What-If" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="Baseline" name="Current" fill="var(--ny-lilac)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="Simulated" name="What-If" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

@@ -24,6 +24,7 @@ import { useGlobalBurst } from '@/components/ny/BurstProvider';
 import {
   NyButton,
   NyCard,
+  NyInfoTooltip,
   NyPageHeader,
   NyPill,
   NyProgressBar,
@@ -507,7 +508,13 @@ export default function SavingsPage() {
               <ShieldAlert className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold text-ny-text">Emergency Backup</h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="font-display text-lg font-semibold text-ny-text">Emergency Backup</h2>
+                <NyInfoTooltip
+                  label="Emergency Backup"
+                  text="Shows how many months your liquid cash and savings accounts can cover essential monthly bills and loan minimums."
+                />
+              </div>
               <p className="text-xs text-ny-muted">
                 How many months your available cash could cover your essential bills (converted to {currency}).
               </p>
@@ -567,7 +574,13 @@ export default function SavingsPage() {
                 <CreditCard className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="font-display text-lg font-semibold text-ny-text">Credit Card Usage &amp; Due Dates</h2>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="font-display text-lg font-semibold text-ny-text">Credit Card Usage &amp; Due Dates</h2>
+                  <NyInfoTooltip
+                    label="Credit Card Usage & Due Dates"
+                    text="Tracks how much of each credit card limit is used and upcoming payment due dates. Keeping usage under 30% helps credit health."
+                  />
+                </div>
                 <p className="text-xs text-ny-muted">
                   Try to use under 30% of your card limit for a healthier credit score. Overall used: {creditUtil.overallPct}%
                 </p>
@@ -853,7 +866,13 @@ export default function SavingsPage() {
               <Wallet className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold text-ny-text">Accounts &amp; Total Wealth ({currency})</h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="font-display text-lg font-semibold text-ny-text">Accounts &amp; Total Wealth ({currency})</h2>
+                <NyInfoTooltip
+                  label="Accounts & Total Wealth"
+                  text="Combines checking, savings, investments, and property assets minus credit cards and loans, converted to your display currency."
+                />
+              </div>
               <p className="text-xs text-ny-muted">
                 What you own {format(netWorth.totalAssets)} − What you owe {format(netWorth.totalLiabilities)} ={' '}
                 <span className="font-bold text-ny-text">

@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bug,
   CheckCircle2,
@@ -540,23 +539,16 @@ export default function SettingsPage() {
         }
       />
 
-      <AnimatePresence>
-        {savedMsg && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-          >
-            <NyBanner tone="mint">
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-ny-mint-text" />
-                <span>{savedMsg}</span>
-              </div>
-            </NyBanner>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {savedMsg && (
+        <div className="ny-fade-down">
+          <NyBanner tone="mint">
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-ny-mint-text" />
+              <span>{savedMsg}</span>
+            </div>
+          </NyBanner>
+        </div>
+      )}
 
       <form id="settings-main-form" onSubmit={handleSaveSettings} className="space-y-6">
         {/* General Preferences */}

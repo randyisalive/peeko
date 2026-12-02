@@ -2,6 +2,9 @@
 
 import React from 'react';
 import { useGlobalBurst } from './BurstProvider';
+import { NyInfoTooltip } from './InfoTooltip';
+
+export { NyInfoTooltip };
 
 export function NyPageHeader({
   title,
@@ -57,6 +60,7 @@ export function NyStatCard({
   sub,
   tone = 'default',
   icon,
+  helpText,
   className = '',
 }: {
   label: string;
@@ -64,6 +68,7 @@ export function NyStatCard({
   sub?: React.ReactNode;
   tone?: 'default' | 'mint' | 'pink';
   icon?: React.ReactNode;
+  helpText?: string;
   className?: string;
 }) {
   const valueToneClass =
@@ -76,7 +81,10 @@ export function NyStatCard({
   return (
     <NyCard className={className}>
       <div className="flex items-center justify-between gap-2 text-xs font-medium text-ny-muted">
-        <span className="truncate">{label}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate">{label}</span>
+          {helpText && <NyInfoTooltip label={label} text={helpText} />}
+        </span>
         {icon && <span className="shrink-0">{icon}</span>}
       </div>
       <div

@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeftRight,
   Bot,
@@ -228,21 +227,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 data-active={active ? 'true' : undefined}
-                className={`ny-nav relative flex min-h-10 items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] ${
+                className={`ny-nav relative flex min-h-10 items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] transition-[transform,background-color,color] duration-200 ${
                   active
-                    ? 'font-bold text-ny-ink'
+                    ? 'bg-ny-guava font-bold text-ny-ink'
                     : 'font-semibold text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="sidebar-active-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-[14px] bg-ny-guava"
-                  />
-                )}
-                <Icon className="relative z-10 h-4 w-4 shrink-0" />
-                <span className="relative z-10 leading-tight">{item.label}</span>
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="leading-tight">{item.label}</span>
               </Link>
             );
           })}
@@ -259,24 +251,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
-              onClick={() => setMobileNavOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: -288 }}
-              animate={{ x: 0 }}
-              exit={{ x: -288 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-              className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto bg-ny-sidebar p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ny-sidebar-text shadow-2xl"
-            >
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="ny-backdrop-in fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside
+            data-drawer-scroll="true"
+            className="ny-drawer-left-in relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain bg-ny-sidebar p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ny-sidebar-text shadow-2xl"
+          >
               <div className="mb-5 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <EyeLogo size={32} variant="tile" />
@@ -333,10 +317,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 />
                 <UserAccountFooter user={user} onSignOut={() => void signOut()} />
               </div>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
+          </aside>
+        </div>
+      )}
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">

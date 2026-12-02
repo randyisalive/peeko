@@ -98,6 +98,7 @@
 }
 
 html {
+  overflow-y: scroll;
   scrollbar-gutter: stable;
 }
 
@@ -110,6 +111,7 @@ body {
 }
 
 html body[data-scroll-locked] {
+  overflow: visible !important;
   margin-right: 0 !important;
   padding-right: 0 !important;
   margin-left: 0 !important;
@@ -227,10 +229,114 @@ input[type='number'] {
 .ny-stagger > :nth-child(4) {
   animation-delay: 0.24s;
 }
+.ny-stagger > :nth-child(5) {
+  animation-delay: 0.32s;
+}
+.ny-stagger > :nth-child(6) {
+  animation-delay: 0.4s;
+}
+.ny-stagger > :nth-child(7) {
+  animation-delay: 0.48s;
+}
+.ny-stagger > :nth-child(8) {
+  animation-delay: 0.56s;
+}
 @keyframes ny-rise {
   from {
     opacity: 0;
     transform: translateY(18px) scale(0.97);
+  }
+}
+
+.ny-fade-up {
+  animation: ny-fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ny-fade-down {
+  animation: ny-fade-down 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ny-tab-enter {
+  animation: ny-tab-enter 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ny-backdrop-in {
+  animation: ny-backdrop-in 0.16s ease-out both;
+}
+@keyframes ny-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ny-modal-in {
+  animation: ny-modal-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ny-drawer-left-in {
+  animation: ny-drawer-left-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-drawer-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.ny-drawer-right-in {
+  animation: ny-drawer-right-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-drawer-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
   }
 }
 

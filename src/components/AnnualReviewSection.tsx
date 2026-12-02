@@ -29,6 +29,7 @@ import { fetchJson, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
 import { DateInput, FormField, RadixSegmentedControl } from './form';
 import { MotionButton } from './MotionPrimitives';
+import { NyInfoTooltip } from './ny/InfoTooltip';
 
 type PresetMode = 'yoy' | 'ytd' | 'custom';
 
@@ -318,14 +319,20 @@ export function AnnualReviewSection() {
           {/* Waterfall + Savings Rate Trajectory */}
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
-              <h3 className="mb-1 font-display text-sm font-semibold text-ny-text">Net Worth Waterfall</h3>
+              <div className="mb-1 flex items-center gap-1.5">
+                <h3 className="font-display text-sm font-semibold text-ny-text">Net Worth Waterfall</h3>
+                <NyInfoTooltip
+                  label="Net Worth Waterfall"
+                  text="Shows how income, expenses, debt paydown, and market or FX changes moved your net worth from start to end of the period."
+                />
+              </div>
               <p className="mb-3 text-xs text-ny-muted">
                 {format(review.netWorthWaterfall.startingNetWorthMinor)} start →{' '}
                 {format(review.netWorthWaterfall.endingNetWorthMinor)} end
               </p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={waterfallData}>
+                  <BarChart data={waterfallData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                     <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} />
                     <YAxis width={54} tick={{ fill: axisColor, fontSize: 11 }} tickFormatter={formatCompactAxis} />
@@ -341,7 +348,7 @@ export function AnnualReviewSection() {
                       itemStyle={{ color: 'var(--ny-text)' }}
                       labelStyle={{ color: 'var(--ny-muted)' }}
                     />
-                    <Bar dataKey="amount" radius={[8, 8, 0, 0]}>
+                    <Bar dataKey="amount" radius={[8, 8, 0, 0]} isAnimationActive={false}>
                       {waterfallData.map((entry, idx) => (
                         <Cell key={idx} fill={entry.color} />
                       ))}
@@ -355,7 +362,13 @@ export function AnnualReviewSection() {
               <div className="mb-3 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-ny-mint-text" />
                 <div>
-                  <h3 className="font-display text-sm font-semibold text-ny-text">Savings Rate Trajectory (%)</h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-display text-sm font-semibold text-ny-text">Savings Rate Trajectory (%)</h3>
+                    <NyInfoTooltip
+                      label="Savings Rate Trajectory (%)"
+                      text="Percentage of monthly income kept after expenses across each month in your selected comparison window."
+                    />
+                  </div>
                   <p className="text-xs text-ny-muted">
                     Month-by-month savings percentage across the selected range
                   </p>
@@ -363,10 +376,10 @@ export function AnnualReviewSection() {
               </div>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trajectoryData}>
+                  <AreaChart data={trajectoryData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                    <XAxis dataKey="month" tick={{ fill: axisColor, fontSize: 11 }} />
-                    <YAxis tick={{ fill: axisColor, fontSize: 11 }} unit="%" />
+                    <XAxis dataKey="month" padding={{ left: 0, right: 0 }} tick={{ fill: axisColor, fontSize: 11 }} />
+                    <YAxis width={46} tick={{ fill: axisColor, fontSize: 11 }} unit="%" />
                     <Tooltip
                       formatter={(val) => `${Number(val) || 0}%`}
                       contentStyle={{
@@ -387,6 +400,8 @@ export function AnnualReviewSection() {
                       fill="var(--ny-mint)"
                       fillOpacity={0.22}
                       strokeWidth={2}
+                      isAnimationActive={false}
+                      connectNulls
                     />
                   </AreaChart>
                 </ResponsiveContainer>

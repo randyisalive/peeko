@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowDownRight,
@@ -31,6 +30,7 @@ import {
   NyCard,
   NyCheckCircle,
   NyEmptyState,
+  NyInfoTooltip,
   NyPageHeader,
   NyPill,
   NyStatCard,
@@ -221,43 +221,35 @@ export default function DashboardPage() {
       )}
 
       {/* Overdue Recurring Bills Alert */}
-      <AnimatePresence>
-        {overdueBills.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22 }}
-            className="overflow-hidden"
-          >
-            <NyBanner tone="pink">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-ny-pink-text">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>
-                    {overdueBills.length} upcoming bill(s) ready to mark as paid:
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {overdueBills.map((item) => (
-                    <MotionButton
-                      key={item.id}
-                      type="button"
-                      onClick={(e) => void handleLogOverdue(item.id, e)}
-                      className="inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-full border border-ny-blush bg-ny-card px-3.5 py-1.5 text-left text-xs font-bold text-ny-text transition-colors hover:border-ny-guava"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
-                      <span>
-                        Mark {item.name} paid ({format(item.amount)}) · due {item.nextDueDate}
-                      </span>
-                    </MotionButton>
-                  ))}
-                </div>
+      {overdueBills.length > 0 && (
+        <div className="ny-fade-up overflow-hidden">
+          <NyBanner tone="pink">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-ny-pink-text">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>
+                  {overdueBills.length} upcoming bill(s) ready to mark as paid:
+                </span>
               </div>
-            </NyBanner>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <div className="flex flex-wrap gap-2">
+                {overdueBills.map((item) => (
+                  <MotionButton
+                    key={item.id}
+                    type="button"
+                    onClick={(e) => void handleLogOverdue(item.id, e)}
+                    className="inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-full border border-ny-blush bg-ny-card px-3.5 py-1.5 text-left text-xs font-bold text-ny-text transition-colors hover:border-ny-guava"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
+                    <span>
+                      Mark {item.name} paid ({format(item.amount)}) · due {item.nextDueDate}
+                    </span>
+                  </MotionButton>
+                ))}
+              </div>
+            </div>
+          </NyBanner>
+        </div>
+      )}
 
       {/* Safe-to-Spend Ink Hero Card + Bills Due Soon */}
       {sts && (
@@ -268,6 +260,11 @@ export default function DashboardPage() {
                 <span className="font-display text-sm font-semibold text-ny-milk/85">
                   Safe to Spend
                 </span>
+                <NyInfoTooltip
+                  label="Safe to Spend"
+                  tone="ink"
+                  text="Money you can freely spend per day, week, or month after setting aside regular bills, loan minimums, and savings goals."
+                />
                 <span
                   className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                     sts.status === 'overspent'
@@ -359,10 +356,16 @@ export default function DashboardPage() {
           <NyCard className="flex flex-col justify-between">
             <div>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="font-display text-lg font-semibold text-ny-text">Bills due soon</h2>
+                <div className="flex min-w-0 items-center gap-1">
+                  <h2 className="truncate font-display text-lg font-semibold text-ny-text">Bills due soon</h2>
+                  <NyInfoTooltip
+                    label="Bills due soon"
+                    text="Upcoming regular bills and loan payments due soon. Tap the check circle to record a payment and update Free-to-spend left."
+                  />
+                </div>
                 <Link
                   href="/transactions"
-                  className="text-xs font-bold text-ny-pink-text hover:underline"
+                  className="shrink-0 text-xs font-bold text-ny-pink-text hover:underline"
                 >
                   Manage →
                 </Link>
@@ -441,6 +444,7 @@ export default function DashboardPage() {
             value={format(Math.round(tweenIncome))}
             tone="mint"
             icon={<ArrowUpRight className="h-4 w-4 text-ny-mint-text" />}
+            helpText="Total income received this month compared against your expected monthly baseline."
             sub={`Expected monthly income: ${format(data.cashFlow.effectiveMonthlyIncome)}`}
           />
 
@@ -449,6 +453,7 @@ export default function DashboardPage() {
             value={format(Math.round(tweenExpenses))}
             tone="default"
             icon={<ArrowDownRight className="h-4 w-4 text-ny-pink-text" />}
+            helpText="Combined expenses and loan payments recorded in the selected month."
             sub={`Includes ${format(data.cashFlow.monthlyLoanPaymentsActual)} in loan payments`}
           />
 
@@ -457,6 +462,7 @@ export default function DashboardPage() {
             value={format(Math.round(tweenNet), { signed: true })}
             tone={data.cashFlow.netSavings >= 0 ? 'mint' : 'pink'}
             icon={<TrendingUp className="h-4 w-4 text-ny-guava" />}
+            helpText="Monthly income minus total spending and loan payments, shown with your savings rate."
             sub={
               <span>
                 Saved: <strong className="text-ny-text">{data.cashFlow.savingsRate}%</strong> of income
@@ -468,6 +474,7 @@ export default function DashboardPage() {
             label="Total Wealth"
             value={format(Math.round(tweenWealth))}
             icon={<ShieldCheck className="h-4 w-4 text-ny-mint-text" />}
+            helpText="Your net worth: cash, bank accounts, and investments minus remaining loans and card debt."
             sub={
               <div className="space-y-0.5">
                 <div>What you own minus what you owe</div>
@@ -502,16 +509,28 @@ export default function DashboardPage() {
       {data && (
         <div className="grid gap-6 lg:grid-cols-2">
           <NyCard>
-            <h3 className="mb-3 font-display text-base font-semibold text-ny-text">
-              Spending by Category
-            </h3>
+            <div className="mb-3 flex items-center gap-1.5">
+              <h3 className="font-display text-base font-semibold text-ny-text">
+                Spending by Category
+              </h3>
+              <NyInfoTooltip
+                label="Spending by Category"
+                text="Proportion of this month's expenses across categories. Hover or focus a bar segment to highlight its category."
+              />
+            </div>
             <CategorySpendBar data={data.categoryBreakdown} />
           </NyCard>
 
           <NyCard>
-            <h3 className="mb-3 font-display text-base font-semibold text-ny-text">
-              6-Month Income vs. Expenses
-            </h3>
+            <div className="mb-3 flex items-center gap-1.5">
+              <h3 className="font-display text-base font-semibold text-ny-text">
+                6-Month Income vs. Expenses
+              </h3>
+              <NyInfoTooltip
+                label="6-Month Income vs. Expenses"
+                text="Compares your monthly money coming in against total spending over the past 6 months to spot surplus or overspending trends."
+              />
+            </div>
             <CashFlowTrendChart data={data.monthlyTrend} />
           </NyCard>
         </div>
@@ -522,9 +541,15 @@ export default function DashboardPage() {
         <div className="grid gap-6 lg:grid-cols-3">
           <NyCard className="lg:col-span-2">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-base font-semibold text-ny-text">
-                Total Wealth Over Time
-              </h3>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h3 className="font-display text-base font-semibold text-ny-text">
+                  Total Wealth Over Time
+                </h3>
+                <NyInfoTooltip
+                  label="Total Wealth Over Time"
+                  text="Monthly trend of your net worth (total assets minus liabilities) captured from saved snapshots."
+                />
+              </div>
               <Link
                 href="/savings"
                 className="text-xs font-bold text-ny-pink-text hover:underline"
@@ -543,6 +568,10 @@ export default function DashboardPage() {
                   <h3 className="truncate font-display text-base font-semibold text-ny-text">
                     Upcoming Due Dates
                   </h3>
+                  <NyInfoTooltip
+                    label="Upcoming Due Dates"
+                    text="Scheduled regular bills and minimum loan payments due within the next 30 days."
+                  />
                 </div>
                 <Link
                   href="/transactions"
@@ -582,6 +611,10 @@ export default function DashboardPage() {
                   <h3 className="truncate font-display text-base font-semibold text-ny-text">
                     Latest AI Checkup
                   </h3>
+                  <NyInfoTooltip
+                    label="Latest AI Checkup"
+                    text="Your most recent AI Money Coach summary highlighting spending balance and recommended actions."
+                  />
                 </div>
                 <Link
                   href="/ai-advisor"
@@ -593,7 +626,7 @@ export default function DashboardPage() {
               {data.latestReport ? (
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold text-ny-muted">
-                    {data.latestReport.month} · Model: {data.latestReport.model || 'AI'}
+                    {data.latestReport.month}
                   </div>
                   <p className="line-clamp-4 text-xs leading-relaxed text-ny-muted">
                     {latestParsed?.executiveSummary || data.latestReport.rawMarkdown}

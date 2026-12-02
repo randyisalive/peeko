@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   Bell,
@@ -182,25 +181,15 @@ export function AlertsDrawer() {
       </button>
 
       {mounted &&
+        open &&
         createPortal(
-          <AnimatePresence>
-            {open && (
-              <div className="fixed inset-0 z-50 flex justify-end">
-                <motion.div
-                  data-testid="alerts-drawer-backdrop"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => setOpen(false)}
-                  className="fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
-                />
-                <motion.aside
-                  initial={{ x: '100%' }}
-                  animate={{ x: 0 }}
-                  exit={{ x: '100%' }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-                  className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-ny-line bg-ny-card text-ny-text shadow-2xl"
-                >
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <div
+              data-testid="alerts-drawer-backdrop"
+              onClick={() => setOpen(false)}
+              className="ny-backdrop-in fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
+            />
+            <aside className="ny-drawer-right-in relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-ny-line bg-ny-card text-ny-text shadow-2xl">
               <div className="flex items-center justify-between gap-2 border-b border-ny-line px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-ny-pink-soft text-ny-pink-text">
@@ -331,7 +320,7 @@ export function AlertsDrawer() {
                 </div>
               )}
 
-              <div className="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
+              <div data-drawer-scroll="true" className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 sm:p-5">
                 {alerts.length === 0 ? (
                   <div className="rounded-[22px] border border-dashed border-ny-field p-8 text-center">
                     <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-ny-mint-text" />
@@ -421,10 +410,8 @@ export function AlertsDrawer() {
                   </button>
                 </div>
               )}
-              </motion.aside>
-            </div>
-          )}
-        </AnimatePresence>,
+            </aside>
+          </div>,
           document.body
         )}
     </>

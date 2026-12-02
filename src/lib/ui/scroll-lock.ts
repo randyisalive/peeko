@@ -1,17 +1,32 @@
 let activeLockCount = 0;
-let previousBodyOverflow = '';
+
+function isInsideScrollableOverlay(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      '[data-modal-scroll], [data-drawer-scroll], [data-radix-popper-content-wrapper], [role="listbox"]'
+    )
+  );
+}
+
+function handleWheelOrTouchMove(e: Event): void {
+  if (!isInsideScrollableOverlay(e.target)) {
+    e.preventDefault();
+  }
+}
 
 /**
- * Reference-counted body scroll lock so nested modals/drawers do not clobber each other.
+ * Reference-counted scroll lock that prevents background wheel/touch scrolling
+ * without toggling document scrollbar visibility (zero layout shift).
  */
 export function acquireScrollLock(): () => void {
-  if (typeof document === 'undefined') {
+  if (typeof window === 'undefined') {
     return () => {};
   }
 
   if (activeLockCount === 0) {
-    previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    window.addEventListener('wheel', handleWheelOrTouchMove, { passive: false });
+    window.addEventListener('touchmove', handleWheelOrTouchMove, { passive: false });
   }
   activeLockCount += 1;
 
@@ -21,7 +36,8 @@ export function acquireScrollLock(): () => void {
     released = true;
     activeLockCount = Math.max(0, activeLockCount - 1);
     if (activeLockCount === 0) {
-      document.body.style.overflow = previousBodyOverflow;
+      window.removeEventListener('wheel', handleWheelOrTouchMove);
+      window.removeEventListener('touchmove', handleWheelOrTouchMove);
     }
   };
 }

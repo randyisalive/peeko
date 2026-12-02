@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   CheckCircle2,
@@ -368,15 +367,13 @@ export default function AiAdvisorPage() {
           </span>
           {previewOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-ny-muted" /> : <ChevronDown className="h-4 w-4 shrink-0 text-ny-muted" />}
         </button>
-        <AnimatePresence>
-          {previewOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden border-t border-ny-line"
-            >
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            previewOpen ? 'grid-rows-[1fr] border-t border-ny-line opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            {previewOpen && (
               <div className="p-4">
                 <p className="mb-2 text-xs text-ny-muted">
                   Your private notes, bank names, and account numbers are never sent.
@@ -385,9 +382,9 @@ export default function AiAdvisorPage() {
                   {previewJson}
                 </pre>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </div>
+        </div>
       </div>
 
       <AnimatedTabs
@@ -437,7 +434,7 @@ export default function AiAdvisorPage() {
               <div className="space-y-4">
                 <NyCard className="border-ny-guava/40 bg-ny-pink-soft/30">
                   <div className="mb-1 break-words text-xs font-bold uppercase tracking-wider text-ny-pink-text">
-                    Summary ({selectedReport.month} · {selectedReport.model})
+                    Summary ({selectedReport.month})
                   </div>
                   <p className="text-sm leading-relaxed text-ny-text">
                     {s.executiveSummary}
@@ -611,7 +608,7 @@ export default function AiAdvisorPage() {
             {selectedReport && !s && (
               <NyCard>
                 <div className="mb-2 text-xs text-ny-muted">
-                  AI Response ({selectedReport.model})
+                  AI Response
                 </div>
                 <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-ny-text">
                   {selectedReport.rawMarkdown}
@@ -650,12 +647,9 @@ export default function AiAdvisorPage() {
                 </div>
               ) : (
                 chatHistory.map((msg, idx) => (
-                  <motion.div
+                  <div
                     key={idx}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.16 }}
-                    className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    className={`ny-fade-up flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
                       className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-xs leading-relaxed sm:max-w-[82%] sm:text-sm ${
@@ -668,7 +662,7 @@ export default function AiAdvisorPage() {
                         ? renderChatContent(msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : ''))
                         : msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : '')}
                     </div>
-                  </motion.div>
+                  </div>
                 ))
               )}
               {chatError && (
@@ -726,7 +720,7 @@ export default function AiAdvisorPage() {
                 >
                   <div className="min-w-0">
                     <div className="break-words font-display text-sm font-semibold text-ny-text">
-                      {r.month} Money Checkup · {r.model || 'AI'}
+                      {r.month} Money Checkup
                     </div>
                     <div className="mt-0.5 text-xs text-ny-muted">
                       Created {new Date(r.createdAt).toLocaleString()}

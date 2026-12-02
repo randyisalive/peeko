@@ -390,7 +390,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
       if (r.categoryId) setCategoryId(String(r.categoryId));
       if (r.notes) setNotes(r.notes);
       setOcrStatus(
-        `Filled in from your receipt photo (${json.model || 'AI'}). Check the details and save.`
+        'Filled in from your receipt photo. Check the details and save.'
       );
     } catch {
       setError('Failed to read or upload receipt image.');

@@ -26,6 +26,7 @@ import {
   NyButton,
   NyCard,
   NyEmptyState,
+  NyInfoTooltip,
   NyPageHeader,
   NyPill,
   NyProgressBar,
@@ -327,16 +328,19 @@ export default function LoansPage() {
           label="Total Debt Left"
           value={format(Math.round(tweenDebt))}
           tone="pink"
+          helpText="Sum of all remaining principal balances across your active loans and financed debts."
           sub={`${activeLoans.length} active loan(s)`}
         />
         <NyStatCard
           label="Minimum Monthly Payments"
           value={format(Math.round(tweenMinPay))}
+          helpText="Combined minimum amount required each month across active loans to stay current."
           sub="Smallest amount due each month"
         />
         <NyStatCard
           label="Average Interest Rate"
           value={`${Math.round(tweenApr * 100) / 100}%`}
+          helpText="Balance-weighted average annual percentage rate (APR) across your active loans."
           sub="Average yearly rate across your loans"
         />
       </div>
@@ -467,6 +471,10 @@ export default function LoansPage() {
                 <h2 className="font-display text-lg font-semibold text-ny-text">
                   Pay Off Debt Faster Calculator
                 </h2>
+                <NyInfoTooltip
+                  label="Pay Off Debt Faster Calculator"
+                  text="Simulates how adding extra monthly payments reduces total interest paid and shortens your debt-free date under Avalanche vs. Snowball strategies."
+                />
               </div>
               <p className="mt-1 text-xs text-ny-muted">
                 Move the slider to see how paying extra each month saves you money and gets you debt-free sooner.
@@ -562,9 +570,15 @@ export default function LoansPage() {
 
           <div className="mt-6 h-72 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={comparisonChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
+              <LineChart data={comparisonChartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={20} stroke="var(--ny-muted)" />
+                <XAxis
+                  dataKey="month"
+                  padding={{ left: 0, right: 0 }}
+                  tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
+                  minTickGap={20}
+                  stroke="var(--ny-muted)"
+                />
                 <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                 <Tooltip
                   formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
@@ -586,6 +600,8 @@ export default function LoansPage() {
                   stroke="var(--ny-lilac)"
                   strokeDasharray="4 4"
                   dot={false}
+                  isAnimationActive={false}
+                  connectNulls
                 />
                 <Line
                   type="monotone"
@@ -594,6 +610,8 @@ export default function LoansPage() {
                   stroke="var(--ny-mint)"
                   strokeWidth={2.5}
                   dot={false}
+                  isAnimationActive={false}
+                  connectNulls
                 />
                 <Line
                   type="monotone"
@@ -602,6 +620,8 @@ export default function LoansPage() {
                   stroke="var(--ny-guava)"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive={false}
+                  connectNulls
                 />
               </LineChart>
             </ResponsiveContainer>

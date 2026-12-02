@@ -157,7 +157,7 @@ export function CashFlowTrendChart({
   return (
     <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
+        <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
           <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
@@ -174,8 +174,8 @@ export function CashFlowTrendChart({
             labelStyle={{ color: 'var(--ny-muted)' }}
           />
           <Legend wrapperStyle={{ fontSize: '12px' }} />
-          <Bar dataKey="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} />
-          <Bar dataKey="Expenses" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} />
+          <Bar dataKey="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="Expenses" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -207,9 +207,15 @@ export function NetWorthTrendChart({
   return (
     <div className="h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
+        <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
-          <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
+          <XAxis
+            dataKey="month"
+            padding={{ left: 0, right: 0 }}
+            tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
+            minTickGap={16}
+            stroke="var(--ny-muted)"
+          />
           <YAxis
             width={54}
             domain={yDomain}
@@ -238,6 +244,8 @@ export function NetWorthTrendChart({
             strokeWidth={2.5}
             fill="var(--ny-guava)"
             fillOpacity={0.14}
+            isAnimationActive={false}
+            connectNulls
           />
         </AreaChart>
       </ResponsiveContainer>
