@@ -262,7 +262,7 @@ export default function DashboardPage() {
       {/* Safe-to-Spend Ink Hero Card + Bills Due Soon */}
       {sts && (
         <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-          <section className="ny-rise min-w-0 rounded-[22px] bg-ny-ink p-5 text-ny-milk shadow-(--ny-shadow-card) sm:p-6">
+          <section className="ny-rise min-w-0 rounded-[22px] border border-transparent bg-ny-ink p-5 text-ny-milk shadow-(--ny-shadow-card) dark:border-ny-line sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display text-sm font-semibold text-ny-milk/85">

@@ -161,7 +161,7 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
                     type="button"
                     disabled={busyId !== null}
                     onClick={() => void handleRestore([item.id])}
-                    className="ny-press inline-flex h-9 items-center gap-1 rounded-full bg-ny-mint px-3 text-[11px] font-bold text-ny-ink disabled:opacity-50"
+                    className="ny-press inline-flex h-10 items-center gap-1 rounded-full bg-ny-mint px-3.5 text-[11px] font-bold text-ny-ink disabled:opacity-50"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Restore
@@ -172,7 +172,7 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
                     onClick={() => void handlePurge([item.id])}
                     title="Delete forever"
                     aria-label={`Permanently delete ${item.description}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-muted transition-colors hover:border-ny-guava hover:bg-ny-pink-soft hover:text-ny-pink-text"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-muted transition-colors hover:border-ny-guava hover:bg-ny-pink-soft hover:text-ny-pink-text"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

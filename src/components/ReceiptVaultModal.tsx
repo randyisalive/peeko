@@ -213,7 +213,7 @@ export function ReceiptVaultModal({
                     <MotionButton
                       type="button"
                       onClick={() => setPreviewItem(isSelected ? null : item)}
-                      className="inline-flex h-9 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 text-[11px] font-bold text-ny-text transition-colors hover:border-ny-ink"
+                      className="inline-flex h-10 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 text-[11px] font-bold text-ny-text transition-colors hover:border-ny-ink"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       {isSelected ? 'Hide' : 'Preview'}
@@ -223,7 +223,7 @@ export function ReceiptVaultModal({
                       target="_blank"
                       rel="noreferrer"
                       aria-label={`Open ${item.fileName} in new tab`}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-text transition-colors hover:border-ny-ink"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card text-ny-text transition-colors hover:border-ny-ink"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -231,7 +231,7 @@ export function ReceiptVaultModal({
                       type="button"
                       aria-label={`Delete ${item.fileName}`}
                       onClick={() => void handleDelete(item)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

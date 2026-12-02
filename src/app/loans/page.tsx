@@ -94,10 +94,10 @@ interface IouSummaryData {
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}B`;
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(0)}k`;
-  return `${val}`;
+  return `${Math.round(val)}`;
 }
 
 export default function LoansPage() {
@@ -358,7 +358,7 @@ export default function LoansPage() {
                 className={`ny-lift min-w-0 cursor-pointer rounded-[22px] border bg-ny-card p-5 transition-colors ${
                   selected
                     ? 'border-ny-guava ring-2 ring-ny-guava/25'
-                    : 'border-ny-line hover:border-ny-ink/40'
+                    : 'border-ny-line hover:border-ny-ink/40 dark:hover:border-ny-lilac/60'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -565,7 +565,7 @@ export default function LoansPage() {
               <LineChart data={comparisonChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={20} stroke="var(--ny-muted)" />
-                <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
+                <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                 <Tooltip
                   formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                   contentStyle={{

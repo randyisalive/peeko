@@ -131,6 +131,10 @@ aside .ny-nav[data-active='true']:focus-visible {
   outline-color: var(--ny-milk);
 }
 
+.dark [class~="hover:border-ny-ink"]:hover {
+  border-color: var(--ny-lilac);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

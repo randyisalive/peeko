@@ -32,6 +32,15 @@ import { MotionButton } from './MotionPrimitives';
 
 type PresetMode = 'yoy' | 'ytd' | 'custom';
 
+function formatCompactAxis(val: number): string {
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(0)}k`;
+  return `${Math.round(val)}`;
+}
+
 export function AnnualReviewSection() {
   const { activeProfileId, currency, resolvedTheme } = useFinance();
   const format = (m: number) => formatMoney(m, currency);
@@ -319,8 +328,19 @@ export function AnnualReviewSection() {
                   <BarChart data={waterfallData}>
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                     <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} />
-                    <YAxis tick={{ fill: axisColor, fontSize: 11 }} />
-                    <Tooltip />
+                    <YAxis width={54} tick={{ fill: axisColor, fontSize: 11 }} tickFormatter={formatCompactAxis} />
+                    <Tooltip
+                      formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
+                      contentStyle={{
+                        borderRadius: '14px',
+                        border: '1px solid var(--ny-line)',
+                        backgroundColor: 'var(--ny-card)',
+                        color: 'var(--ny-text)',
+                        fontSize: '12px',
+                      }}
+                      itemStyle={{ color: 'var(--ny-text)' }}
+                      labelStyle={{ color: 'var(--ny-muted)' }}
+                    />
                     <Bar dataKey="amount" radius={[8, 8, 0, 0]}>
                       {waterfallData.map((entry, idx) => (
                         <Cell key={idx} fill={entry.color} />
@@ -347,10 +367,22 @@ export function AnnualReviewSection() {
                     <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                     <XAxis dataKey="month" tick={{ fill: axisColor, fontSize: 11 }} />
                     <YAxis tick={{ fill: axisColor, fontSize: 11 }} unit="%" />
-                    <Tooltip />
+                    <Tooltip
+                      formatter={(val) => `${Number(val) || 0}%`}
+                      contentStyle={{
+                        borderRadius: '14px',
+                        border: '1px solid var(--ny-line)',
+                        backgroundColor: 'var(--ny-card)',
+                        color: 'var(--ny-text)',
+                        fontSize: '12px',
+                      }}
+                      itemStyle={{ color: 'var(--ny-text)' }}
+                      labelStyle={{ color: 'var(--ny-muted)' }}
+                    />
                     <Area
                       type="monotone"
                       dataKey="savingsRate"
+                      baseValue="dataMin"
                       stroke="var(--ny-mint)"
                       fill="var(--ny-mint)"
                       fillOpacity={0.22}

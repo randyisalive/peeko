@@ -96,10 +96,10 @@ interface SnapshotItem {
 function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
-  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}B`;
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(0)}k`;
-  return `${val}`;
+  return `${Math.round(val)}`;
 }
 
 function amountFromIncomePercent(monthlyIncomeMinor: number, incomePct: number): number {
@@ -310,7 +310,7 @@ export default function AnalyticsPage() {
                   <ComposedChart data={forecastChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
                     <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
-                    <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
+                    <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                     <Tooltip
                       formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                       contentStyle={{
@@ -434,7 +434,7 @@ export default function AnalyticsPage() {
                       <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
                       <YAxis
                         yAxisId="money"
-                        width={46}
+                        width={54}
                         tick={{ fontSize: 11, fill: 'var(--ny-muted)' }}
                         tickFormatter={formatCompactAxis}
                         stroke="var(--ny-muted)"
@@ -689,7 +689,7 @@ export default function AnalyticsPage() {
                     <BarChart data={scenarioChartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
                       <XAxis dataKey="metric" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
-                      <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
+                      <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
                       <Tooltip
                         formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
                         contentStyle={{

@@ -448,7 +448,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1160px] flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-8 sm:py-7 lg:pb-8">
+        <main className="mx-auto w-full max-w-[1160px] flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-7 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">
           <UpdateNoticeBanner />
           <PageTransition routeKey={pathname}>{children}</PageTransition>
         </main>

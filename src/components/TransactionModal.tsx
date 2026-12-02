@@ -598,7 +598,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                         type="button"
                         aria-label="Remove split line"
                         onClick={() => setSplitRows((prev) => prev.filter((_, i) => i !== idx))}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text sm:col-span-1 sm:w-full"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text sm:col-span-1 sm:w-full"
                       >
                         <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                       </button>
@@ -610,7 +610,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                   onClick={() =>
                     setSplitRows((prev) => [...prev, { categoryId: '', amount: '', note: '' }])
                   }
-                  className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-ny-pink-text hover:underline"
+                  className="inline-flex min-h-10 items-center gap-1 text-xs font-bold text-ny-pink-text hover:underline"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add split line
@@ -737,7 +737,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                 Remove
               </button>
             )}
-            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 py-1 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink">
               <Paperclip className="h-3 w-3" />
               {pendingReceiptFile ? 'Change File' : 'Attach File'}
               <input

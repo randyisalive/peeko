@@ -206,7 +206,7 @@ export function OnboardingWizard() {
                       onClick={() =>
                         setAccountsDraft((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

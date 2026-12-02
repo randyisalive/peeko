@@ -964,7 +964,7 @@ export default function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => void handleUndoDelete()}
-                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-ny-guava px-3 py-1 text-xs font-bold text-ny-ink"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-guava px-3.5 py-1.5 text-xs font-bold text-ny-ink"
               >
                 <RotateCcw className="h-3 w-3" />
                 Undo
@@ -973,7 +973,7 @@ export default function TransactionsPage() {
                 type="button"
                 aria-label="Dismiss undo notice"
                 onClick={() => setUndoDeleteState(null)}
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ny-card/60"
+                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-ny-card/60"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1107,7 +1107,7 @@ export default function TransactionsPage() {
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="ny-rise flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-ny-ink p-3.5 text-ny-milk shadow-(--ny-shadow-card)">
+              <div className="ny-rise flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-transparent bg-ny-ink p-3.5 text-ny-milk shadow-(--ny-shadow-card) dark:border-ny-guava/50">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
                   <span className="rounded-full bg-ny-guava px-2.5 py-0.5 text-ny-ink">
                     {selectedIds.length} selected
@@ -1118,7 +1118,7 @@ export default function TransactionsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
+                    className="min-h-10 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
                   >
                     Clear
                   </button>
@@ -1146,7 +1146,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('categorize')}
-                    className="min-h-9 rounded-full bg-ny-guava px-3.5 text-xs font-bold text-ny-ink disabled:opacity-50"
+                    className="min-h-10 rounded-full bg-ny-guava px-3.5 text-xs font-bold text-ny-ink disabled:opacity-50"
                   >
                     Apply Category
                   </button>
@@ -1155,13 +1155,13 @@ export default function TransactionsPage() {
                     placeholder="Add tag..."
                     value={bulkTagInput}
                     onChange={(e) => setBulkTagInput(e.target.value)}
-                    className="h-9 w-28 rounded-full border border-ny-sidebar-hover bg-ny-sidebar px-3 text-base text-ny-milk placeholder:text-ny-sidebar-text/70 outline-none focus:border-ny-guava sm:text-xs"
+                    className="h-10 w-28 rounded-full border border-ny-sidebar-hover bg-ny-sidebar px-3 text-base text-ny-milk placeholder:text-ny-sidebar-text/70 outline-none focus:border-ny-guava sm:text-xs"
                   />
                   <button
                     type="button"
                     disabled={bulkBusy || !bulkTagInput.trim()}
                     onClick={() => void handleBulkAction('tag')}
-                    className="min-h-9 rounded-full border border-ny-sidebar-hover bg-ny-sidebar-hover px-3 text-xs font-bold text-ny-milk disabled:opacity-50"
+                    className="min-h-10 rounded-full border border-ny-sidebar-hover bg-ny-sidebar-hover px-3 text-xs font-bold text-ny-milk disabled:opacity-50"
                   >
                     Add Tag
                   </button>
@@ -1169,7 +1169,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('tax_deductible')}
-                    className="min-h-9 rounded-full bg-ny-mint px-3 text-xs font-bold text-ny-ink disabled:opacity-50"
+                    className="min-h-10 rounded-full bg-ny-mint px-3 text-xs font-bold text-ny-ink disabled:opacity-50"
                   >
                     Mark Tax
                   </button>
@@ -1177,7 +1177,7 @@ export default function TransactionsPage() {
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkAction('delete')}
-                    className="min-h-9 rounded-full bg-ny-pink-soft px-3.5 text-xs font-bold text-ny-pink-text disabled:opacity-50"
+                    className="min-h-10 rounded-full bg-ny-pink-soft px-3.5 text-xs font-bold text-ny-pink-text disabled:opacity-50"
                   >
                     Delete
                   </button>
@@ -1576,7 +1576,7 @@ export default function TransactionsPage() {
                 return (
                   <div
                     key={cat.id}
-                    className="ny-lift min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
+                    className="ny-lift flex min-w-0 flex-col justify-between rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -1619,8 +1619,8 @@ export default function TransactionsPage() {
                     </div>
 
                     {cat.type === 'expense' && (
-                      <>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="mt-3 flex flex-col">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-ny-text">
                             Spent: {format(spent)}
                             {carryOver > 0 && (
@@ -1703,7 +1703,7 @@ export default function TransactionsPage() {
                             Save Limit
                           </MotionButton>
                         </div>
-                      </>
+                      </div>
                     )}
                   </div>
                 );

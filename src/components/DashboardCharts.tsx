@@ -97,7 +97,7 @@ export function CategorySpendBar({
         })}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         {nonZero.map((entry, idx) => {
           const color = NY_SEGMENT_COLORS[idx % NY_SEGMENT_COLORS.length];
           const sharePct = Math.round((entry.spent / total) * 100);
@@ -107,7 +107,7 @@ export function CategorySpendBar({
               key={`${entry.name}-legend-${idx}`}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
-              className={`flex items-center justify-between gap-2 rounded-[14px] border px-3 py-2 text-xs transition-colors ${
+              className={`flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[14px] border px-3 py-2 text-xs transition-colors ${
                 isActive
                   ? 'border-ny-guava bg-ny-pink-soft/50'
                   : 'border-ny-line bg-ny-bg/60'
@@ -160,7 +160,7 @@ export function CashFlowTrendChart({
         <BarChart data={chartData} margin={{ top: 10, right: 8, left: -4, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--ny-line)" vertical={false} />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} minTickGap={16} stroke="var(--ny-muted)" />
-          <YAxis width={46} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
+          <YAxis width={54} tick={{ fontSize: 11, fill: 'var(--ny-muted)' }} tickFormatter={formatCompactAxis} stroke="var(--ny-muted)" />
           <Tooltip
             formatter={(val) => format(Math.round((Number(val) || 0) * 100))}
             contentStyle={{

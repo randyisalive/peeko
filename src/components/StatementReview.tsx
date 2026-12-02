@@ -43,7 +43,7 @@ type Action = ({ action: 'save' } & StatementBalances)
 
 const panel = 'min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5';
 const primaryButton = 'ny-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-sm font-bold text-ny-ink disabled:opacity-50';
-const secondaryButton = 'inline-flex min-h-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-50';
+const secondaryButton = 'inline-flex min-h-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:cursor-not-allowed disabled:border-ny-line disabled:bg-ny-bg/60 disabled:text-ny-muted';
 const muted = 'text-sm text-ny-muted';
 
 export function StatementReview({

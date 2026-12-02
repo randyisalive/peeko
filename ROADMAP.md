@@ -242,6 +242,41 @@ Verify with unit tests covering Google Drive OAuth/state helpers and cross-curre
 
 ---
 
+## Redesign Track — v0.1-redesign: NabungYuk Brand, Design System & UI/UX Audit
+
+Branch: `redesign/nabungyuk`  
+Focus: Presentation-layer rebrand from **FinSight** to **NabungYuk** with full visual, interaction, dark-mode, and responsive polish while keeping all v1.6.1 data models, APIs, OAuth flows, and calculations intact.
+
+### Milestone 1 — Core Rebrand & Page Redesign (Completed)
+- [x] **Design System & Brand Assets**: `--ny-*` light/dark tokens (`globals.css`), `Fredoka` + `Plus Jakarta Sans` (`next/font/google`), Eye-Coin SVGs/PWA icons/manifest, `ny/*` primitives (`EyeLogo`, `HeroEye`, `CoachEye`, `useTween`, `useBurst`, `ui.tsx`), and form controls (`src/components/form/*`).
+- [x] **Shell, Modals & Brand Copy**: 210px ink sidebar, pill top bar, mobile bottom bar, all global drawers/modals, and user-visible `FinSight` → `NabungYuk` copy updates (preserving legacy `finsight-backup-*.json` import compatibility and internal identifiers).
+- [x] **All 8 Core Pages + Admin Inbox**: Redesigned `/login`, `/`, `/transactions`, `/loans`, `/savings`, `/analytics`, `/ai-advisor`, `/settings`, and `/admin/bugs` without removing any existing features.
+- [x] **First-Pass Interaction & Chart Fixes**: Scoped `.ny-press` hover shadows by surface tone, fixed `AnimatedTabs` / sidebar `<nav>` clipping and horizontal scrollbars, added high-contrast `:focus-visible` rings on guava surfaces, unscaled `CategorySpendBar` focus buttons, and fixed flat/negative `NetWorthTrendChart` Y-axis domain + downward area fill.
+
+### Milestone 2 — Secondary Views & Modal UI/UX Audit (Completed)
+- [x] **Secondary Tab Audit (Light & Dark, Desktop & 360px–412px)**:
+  - Audited all non-default tabs on `/transactions` (Monthly Budgets, Bills & Subscriptions, Auto-Sort Rules, Statement Review), `/analytics` (Year-in-Review, What-If Calculator, Subscriptions, Tax List), `/ai-advisor` (Ask AI, Saved Checkups, AI Activity), and `/admin/bugs` (Feature Requests insights/triage); aligned `Monthly Budgets` card bottoms and improved disabled button clarity in `StatementReview`.
+- [x] **Modal, Drawer & Popover Alignment Audit**:
+  - Inspected `TransactionModal` (Expense, Income, Transfer currency preview), `TrashDrawer`, `AlertsDrawer`, `CommandPalette`, `OnboardingWizard`, `BugReportModal`, and `FeatureRequestModal` across `1440px` and `360px` in Dark Mode; verified zero shell shift (`<header>`, `<aside>`) and clean `Escape` dismissal.
+- [x] **Hover, Focus-Visible & Keyboard Navigation Sweep**:
+  - Added `.dark` `--ny-lilac` hover border contrast for secondary/outline buttons, restored `:focus-visible` outlines on `RadixSegmentedControl`, upgraded compact modal/drawer/bulk icon targets (`min-h-10` / `h-10`), and added dark-mode borders on ink surfaces.
+
+### Milestone 3 — Edge-Case Data, Dark-Mode Contrast & Accessibility Hardening (Completed)
+- [x] **Extreme Data & Locale Stress Test**:
+  - Verified empty states (`0` accounts/transactions) and huge IDR values (`125M`+, 11 long category names, `135%` budgets); fixed `CategorySpendBar` 360px legend overflow (`min-w-0 overflow-hidden`), widened Recharts `<YAxis>` (`54px`) + stripped `.0` compact tick suffixes, and hardened `AnnualReviewSection` tooltips and `baseValue="dataMin"`.
+- [x] **WCAG AA Dark-Mode & Token Contrast Pass**:
+  - Verified all light & dark token pairs (`>= 4.99:1` across text, muted labels, pink/mint pills, ink/guava CTAs, and lilac icons on dark cards) and made disabled buttons in `StatementReview` legible (`disabled:text-ny-muted disabled:border-ny-line`).
+- [x] **Mobile Ergonomics & Fixed Overlay Polish (`360px`–`412px`)**:
+  - Added tablet/mobile bottom clearance above `MobileBottomBar` (`sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8`), upgraded `RadixSegmentedControl` small pills (`min-h-9`), and verified zero horizontal overflow across `360px`, `412px`, `768px`, and `1440px`.
+
+### Milestone 4 — Release Gate & Merge Readiness (Planned)
+- [ ] **Automated Verification Gate**:
+  - Zero errors from `npx tsc --noEmit`, `npm test`, `npm run build`, and full Playwright E2E suite (`e2e/*.spec.ts`), plus automated visual-regression/overflow/reduced-motion/brand-hygiene checks.
+- [ ] **Documentation & Release Notes**:
+  - Update `src/lib/app/releases.ts` changelog entry for the NabungYuk redesign release and reconcile `ROADMAP.md` before merging `redesign/nabungyuk` into `main`.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

@@ -286,7 +286,7 @@ export function NyBanner({
       : tone === 'pink'
         ? 'border-ny-blush bg-ny-pink-soft text-ny-pink-text'
         : tone === 'ink'
-          ? 'border-ny-ink bg-ny-ink text-ny-milk'
+          ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-line'
           : 'border-ny-line bg-ny-card text-ny-text';
 
   return (
