@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { fromMinor, getCurrencyConfig, toMinor } from '@/lib/finance/currency';
+import {
+  fromMinor,
+  getCurrencyConfig,
+  sanitizeCurrencyInput,
+  toMinor,
+} from '@/lib/finance/currency';
 
 export interface CurrencyInputProps {
   value: string;
@@ -15,23 +20,6 @@ export interface CurrencyInputProps {
   size?: 'sm' | 'md';
   className?: string;
   ariaLabel?: string;
-}
-
-function sanitizeDecimalInput(raw: string, allowNegative: boolean): string {
-  const cleaned = raw.replace(/,/g, '').replace(allowNegative ? /[^0-9.-]/g : /[^0-9.]/g, '');
-  let sign = '';
-  let rest = cleaned;
-  if (allowNegative && rest.startsWith('-')) {
-    sign = '-';
-    rest = rest.slice(1).replace(/-/g, '');
-  } else {
-    rest = rest.replace(/-/g, '');
-  }
-  const firstDot = rest.indexOf('.');
-  if (firstDot >= 0) {
-    rest = rest.slice(0, firstDot + 1) + rest.slice(firstDot + 1).replace(/\./g, '');
-  }
-  return sign + rest;
 }
 
 function formatWithCurrencyLocale(raw: string, locale: string, fractionDigits: number): string {
@@ -52,7 +40,7 @@ function normalizeCurrencyInput(raw: string, fractionDigits: number): string {
   return fromMinor(minor).toFixed(fractionDigits);
 }
 
-/** Decimal-safe amount input localized to its currency on blur. */
+/** Decimal-safe amount input localized to its currency when not actively editing. */
 export function CurrencyInput({
   value,
   onChange,
@@ -66,12 +54,14 @@ export function CurrencyInput({
   className = '',
   ariaLabel,
 }: CurrencyInputProps) {
-  const [focused, setFocused] = useState(false);
+  // Switch to raw numeric text only after an edit begins while focused, so focus/Tab/select-all
+  // never reassigns input.value mid-selection and clobbers the user's selection.
+  const [editing, setEditing] = useState(false);
   const cfg = getCurrencyConfig(currency);
 
   const wrapperHeight = size === 'sm' ? 'h-9' : 'h-11';
   const textClass = size === 'sm' ? 'text-base sm:text-xs' : 'text-base sm:text-sm';
-  const displayValue = focused
+  const displayValue = editing
     ? value
     : formatWithCurrencyLocale(value, cfg.locale, cfg.fractionDigits);
   const defaultPlaceholder = cfg.fractionDigits > 0 ? `0.${'0'.repeat(cfg.fractionDigits)}` : '0';
@@ -96,13 +86,21 @@ export function CurrencyInput({
         aria-label={ariaLabel}
         placeholder={effectivePlaceholder}
         value={displayValue}
-        onFocus={() => setFocused(true)}
         onBlur={() => {
-          setFocused(false);
+          setEditing(false);
           const normalized = normalizeCurrencyInput(value, cfg.fractionDigits);
           if (normalized !== value) onChange(normalized);
         }}
-        onChange={(e) => onChange(sanitizeDecimalInput(e.target.value, allowNegative))}
+        onChange={(e) => {
+          if (!editing) setEditing(true);
+          onChange(
+            sanitizeCurrencyInput(e.target.value, {
+              allowNegative,
+              fractionDigits: cfg.fractionDigits,
+              locale: cfg.locale,
+            })
+          );
+        }}
         className={`h-full w-full min-w-0 bg-transparent px-3 text-ny-text tabular-nums outline-none placeholder:text-ny-muted/70 ${textClass}`}
       />
     </div>

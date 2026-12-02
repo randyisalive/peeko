@@ -22,6 +22,68 @@ export function getCurrencyConfig(code?: string): CurrencyConfig {
   return CURRENCIES[code.toUpperCase()] ?? CURRENCIES.USD;
 }
 
+function usesCommaDecimalLocale(locale?: string): boolean {
+  if (!locale) return false;
+  try {
+    return new Intl.NumberFormat(locale).format(1.1).includes(',');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sanitizes free-form currency input according to the currency's fraction digits and locale.
+ * For zero-decimal currencies (e.g. IDR, JPY), dots and commas are stripped as thousands separators.
+ */
+export function sanitizeCurrencyInput(
+  raw: string,
+  opts?: { allowNegative?: boolean; fractionDigits?: number; locale?: string }
+): string {
+  const allowNegative = opts?.allowNegative ?? false;
+  const fractionDigits = opts?.fractionDigits ?? 2;
+  const trimmed = raw.trimStart();
+  const sign = allowNegative && trimmed.startsWith('-') ? '-' : '';
+  const body = sign ? trimmed.slice(1) : trimmed;
+
+  if (fractionDigits === 0) {
+    return sign + body.replace(/\D/g, '');
+  }
+
+  const cleaned = body.replace(/[^0-9.,]/g, '');
+  const hasDot = cleaned.includes('.');
+  const hasComma = cleaned.includes(',');
+
+  if (hasDot && hasComma) {
+    const decIdx = Math.max(cleaned.lastIndexOf('.'), cleaned.lastIndexOf(','));
+    const intPart = cleaned.slice(0, decIdx).replace(/[.,]/g, '');
+    const fracPart = cleaned.slice(decIdx + 1).replace(/[.,]/g, '');
+    return `${sign}${intPart}.${fracPart}`;
+  }
+
+  if (hasComma) {
+    const firstComma = cleaned.indexOf(',');
+    const lastComma = cleaned.lastIndexOf(',');
+    const afterComma = cleaned.slice(firstComma + 1);
+    if (
+      firstComma === lastComma &&
+      usesCommaDecimalLocale(opts?.locale) &&
+      afterComma.length <= fractionDigits
+    ) {
+      return `${sign}${cleaned.slice(0, firstComma)}.${afterComma}`;
+    }
+    return sign + cleaned.replace(/,/g, '');
+  }
+
+  const firstDot = cleaned.indexOf('.');
+  if (firstDot >= 0) {
+    const intPart = cleaned.slice(0, firstDot);
+    const fracPart = cleaned.slice(firstDot + 1).replace(/\./g, '');
+    return `${sign}${intPart}.${fracPart}`;
+  }
+
+  return sign + cleaned;
+}
+
 /**
  * Convert a decimal amount (in major units, e.g. 19.99 or "19.99") to integer minor units (cents = 1999).
  * Uses string parsing to avoid IEEE-754 floating-point drift (e.g. 19.99 * 100 === 1998.9999999999998).
@@ -127,6 +189,21 @@ export function convertToBaseMinor(
   fxRates?: Map<string, number> | Record<string, number>
 ): number {
   return convertMinorCurrency(amountMinor, fromCurrency, baseCurrency, fxRates);
+}
+
+/**
+ * Converts a transaction minor-unit amount (in `accountCurrency` when present, otherwise `baseCurrency`)
+ * into workspace `baseCurrency` minor units for base-denominated entities (loans and savings goals).
+ */
+export function resolveBaseCurrencyEffectMinor(params: {
+  amountMinor: number;
+  accountCurrency?: string | null;
+  baseCurrency?: string | null;
+  fxRates?: Map<string, number> | Record<string, number>;
+}): number {
+  const base = (params.baseCurrency || 'USD').trim().toUpperCase() || 'USD';
+  const from = (params.accountCurrency || '').trim().toUpperCase() || base;
+  return convertToBaseMinor(params.amountMinor, from, base, params.fxRates);
 }
 
 /**

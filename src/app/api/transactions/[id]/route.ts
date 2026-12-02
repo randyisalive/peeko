@@ -125,7 +125,8 @@ export async function PATCH(
           ? d.toAccountId
           : existing.toAccountId
         : null;
-    const nextLoanId = d.loanId !== undefined ? d.loanId : existing.loanId;
+    const nextLoanId =
+      nextType === 'income' ? null : (d.loanId !== undefined ? d.loanId : existing.loanId);
     const nextGoalId = d.goalId !== undefined ? d.goalId : existing.goalId;
 
     if (

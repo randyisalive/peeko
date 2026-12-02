@@ -101,7 +101,6 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
 
   const categories = catData?.categories ?? [];
   const accounts = accData?.accounts ?? [];
-  const loans = (loanData?.loans ?? []).filter((l) => l.currentBalance > 0);
   const goals = goalData?.goals ?? [];
 
   const [type, setType] = useState<'income' | 'expense' | 'transfer'>('expense');
@@ -124,11 +123,16 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const loans = (loanData?.loans ?? []).filter(
+    (l) => l.currentBalance > 0 || String(l.id) === loanId
+  );
+
   const { data: fxData } = useQuery({
     queryKey: queryKeys.fxRates,
     queryFn: () =>
       fetchJson<{ rates: Array<{ currency: string; rateToBase: number }> }>('/api/fx-rates'),
-    enabled: open && type === 'transfer',
+    enabled:
+      open && (type === 'transfer' || (type === 'expense' && Boolean(loanId)) || Boolean(goalId)),
   });
 
   const selectedFromAccount = accounts.find((a) => String(a.id) === accountId);
@@ -215,6 +219,21 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
         amountMinor: totalMinor,
         fromCurrency,
         toCurrency,
+        fxRates: fxRatesMap,
+      })
+    : null;
+
+  const baseWorkspaceCurrency = workspaceCurrency.toUpperCase();
+  const hasBaseCurrencyTarget = (type === 'expense' && Boolean(loanId)) || Boolean(goalId);
+  const isCrossCurrencyBaseEffect =
+    hasBaseCurrencyTarget &&
+    Boolean(selectedFromAccount) &&
+    fromCurrency !== baseWorkspaceCurrency;
+  const baseEffectPreview = isCrossCurrencyBaseEffect
+    ? calculateTransferCreditMinor({
+        amountMinor: totalMinor,
+        fromCurrency,
+        toCurrency: baseWorkspaceCurrency,
         fxRates: fxRatesMap,
       })
     : null;
@@ -698,6 +717,31 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
             />
           </FormField>
         </div>
+
+        {isCrossCurrencyBaseEffect && baseEffectPreview && (
+          <div className="rounded-[14px] border border-ny-mint bg-ny-mint-soft px-3 py-2 text-xs text-ny-mint-text">
+            {baseEffectPreview.rateMissing ? (
+              <span>
+                No FX rate configured for <strong>{fromCurrency}</strong> →{' '}
+                <strong>{baseWorkspaceCurrency}</strong>. Configure FX rates in Accounts/Settings to
+                convert linked loan or goal progress automatically.
+              </span>
+            ) : totalMinor > 0 ? (
+              <span>
+                Converts <strong>{formatMoney(totalMinor, fromCurrency)}</strong> ({fromCurrency}) →{' '}
+                <strong>{formatMoney(baseEffectPreview.convertedMinor, baseWorkspaceCurrency)}</strong>{' '}
+                ({baseWorkspaceCurrency}) toward your linked{' '}
+                {loanId && type === 'expense' ? 'loan' : 'savings goal'} using saved FX rates.
+              </span>
+            ) : (
+              <span>
+                Amount is entered in <strong>{fromCurrency}</strong> and will convert to{' '}
+                <strong>{baseWorkspaceCurrency}</strong> for your linked{' '}
+                {loanId && type === 'expense' ? 'loan' : 'savings goal'} on save.
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
           <FormField label="Tags">

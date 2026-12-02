@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { acquireScrollLock } from '@/lib/ui/scroll-lock';
+
+const emptySubscribe = () => () => {};
 
 export function PageTransition({
   routeKey,
@@ -98,6 +101,8 @@ export function AnimatedModal({
   maxWidthClass?: string;
   children: React.ReactNode;
 }) {
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+
   useEffect(() => {
     if (!open) return;
     const releaseLock = acquireScrollLock();
@@ -111,9 +116,9 @@ export function AnimatedModal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !isClient) return null;
 
-  return (
+  return createPortal(
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
@@ -132,7 +137,8 @@ export function AnimatedModal({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

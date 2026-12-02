@@ -43,6 +43,7 @@ import {
   CURRENCIES,
   formatMoney,
   fromMinor,
+  resolveTransactionCurrency,
   toMinor,
 } from '@/lib/finance/currency';
 import type { CreditCardUtilizationItem } from '@/lib/finance/metrics';
@@ -201,6 +202,11 @@ export default function SavingsPage() {
   const [contribGoal, setContribGoal] = useState<GoalItem | null>(null);
   const [contribAmount, setContribAmount] = useState('');
   const [contribAccId, setContribAccId] = useState('');
+  const selectedContribAccount = accounts.find((a) => String(a.id) === contribAccId);
+  const contribCurrency = resolveTransactionCurrency({
+    accountCurrency: selectedContribAccount?.currency,
+    workspaceCurrency: currency,
+  });
 
   const [accModalOpen, setAccModalOpen] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
@@ -839,6 +845,7 @@ export default function SavingsPage() {
                   onClick={() => {
                     setContribGoal(g);
                     setContribAmount(String(fromMinor(g.monthlyContribution || 10000)));
+                    setContribAccId('');
                   }}
                   className="ny-press min-h-10 rounded-full bg-ny-mint-soft px-4 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink"
                 >
@@ -1272,9 +1279,9 @@ export default function SavingsPage() {
               </button>
             </div>
             <form onSubmit={handleContribute} className="space-y-4">
-              <FormField label={`Amount (${currency})`} required>
+              <FormField label={`Amount (${contribCurrency})`} required>
                 <CurrencyInput
-                  currency={currency}
+                  currency={contribCurrency}
                   required
                   value={contribAmount}
                   onChange={setContribAmount}
@@ -1287,7 +1294,11 @@ export default function SavingsPage() {
                   placeholder="Optional"
                   options={[
                     { value: '', label: 'None (optional)' },
-                    ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+                    ...accounts.map((a) => ({
+                      value: String(a.id),
+                      label: a.name,
+                      badge: (a.currency || currency).toUpperCase(),
+                    })),
                   ]}
                 />
               </FormField>

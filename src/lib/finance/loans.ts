@@ -374,3 +374,24 @@ export function compareDebtStrategies(
     },
   };
 }
+
+/**
+ * Computes a loan's paid-off percentage (0..100, 1 decimal).
+ * Uses the greater of `originalPrincipal` and `(currentBalance + linkedPaymentsTotal)`
+ * as the effective starting balance so partial payments register progress even when
+ * `originalPrincipal` was entered smaller than the initial balance.
+ */
+export function calculateLoanPaidOffPct(params: {
+  originalPrincipal: number;
+  currentBalance: number;
+  linkedPaymentsTotal?: number;
+}): number {
+  const current = Math.max(0, Math.round(params.currentBalance));
+  if (current === 0) return 100;
+  const original = Math.max(0, Math.round(params.originalPrincipal));
+  const linkedPaid = Math.max(0, Math.round(params.linkedPaymentsTotal ?? 0));
+  const effectiveTotal = Math.max(original, current + linkedPaid);
+  if (effectiveTotal <= 0) return 100;
+  const paid = Math.max(0, effectiveTotal - current);
+  return Math.min(100, Math.max(0, Math.round((paid / effectiveTotal) * 1000) / 10));
+}

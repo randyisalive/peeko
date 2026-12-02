@@ -244,6 +244,7 @@ export async function POST(req: NextRequest) {
     }
 
     const toAccountId = d.type === 'transfer' ? d.toAccountId ?? null : null;
+    const resolvedLoanId = d.type === 'income' ? null : (d.loanId ?? null);
     if (
       d.type === 'transfer' &&
       resolvedAccountId &&
@@ -259,7 +260,7 @@ export async function POST(req: NextRequest) {
       accountId: resolvedAccountId,
       toAccountId,
       categoryId: resolvedCategoryId,
-      loanId: d.loanId ?? null,
+      loanId: resolvedLoanId,
       goalId: d.goalId ?? null,
     });
     if (refError) {
@@ -286,7 +287,7 @@ export async function POST(req: NextRequest) {
       categoryId: resolvedCategoryId,
       accountId: resolvedAccountId,
       toAccountId,
-      loanId: d.loanId ?? null,
+      loanId: resolvedLoanId,
       goalId: d.goalId ?? null,
       recurringId: null,
       profileId: effectiveProfileId,

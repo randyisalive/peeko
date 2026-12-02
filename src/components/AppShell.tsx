@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -41,6 +42,8 @@ import { MotionButton, PageTransition } from './MotionPrimitives';
 import { MobileBottomBar } from './MobileBottomBar';
 import { EyeLogo } from './ny/EyeLogo';
 import { useGlobalBurst } from './ny/BurstProvider';
+
+const emptySubscribe = () => () => {};
 
 const NAV_ITEMS = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -144,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLoginRoute = pathname === '/login' || Boolean(pathname?.startsWith('/login/'));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const burst = useGlobalBurst();
   const {
     user,
@@ -251,75 +255,78 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="ny-backdrop-in fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside
-            data-drawer-scroll="true"
-            className="ny-drawer-left-in relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain bg-ny-sidebar p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ny-sidebar-text shadow-2xl"
-          >
-              <div className="mb-5 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <EyeLogo size={32} variant="tile" />
-                  <span className="font-display text-[19px] font-semibold text-ny-milk">
-                    NabungYuk
-                  </span>
+      {mobileNavOpen &&
+        isClient &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="ny-backdrop-in fixed inset-0 bg-ny-ink/60 backdrop-blur-xs"
+              onClick={() => setMobileNavOpen(false)}
+            />
+            <aside
+              data-drawer-scroll="true"
+              className="ny-drawer-left-in relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain bg-ny-sidebar p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ny-sidebar-text shadow-2xl"
+            >
+                <div className="mb-5 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <EyeLogo size={32} variant="tile" />
+                    <span className="font-display text-[19px] font-semibold text-ny-milk">
+                      NabungYuk
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close navigation menu"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex h-11 w-11 items-center justify-center rounded-[14px] text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  aria-label="Close navigation menu"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="flex h-11 w-11 items-center justify-center rounded-[14px] text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <nav className="-mx-1.5 flex-1 space-y-1 px-1.5 py-1">
-                {navItems.map((item) => {
-                  const active = pathname === item.href;
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      data-active={active ? 'true' : undefined}
-                      onClick={() => setMobileNavOpen(false)}
-                      className={`ny-nav flex min-h-[44px] items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm ${
-                        active
-                          ? 'bg-ny-guava font-bold text-ny-ink'
-                          : 'font-semibold text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </nav>
+                <nav className="-mx-1.5 flex-1 space-y-1 px-1.5 py-1">
+                  {navItems.map((item) => {
+                    const active = pathname === item.href;
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        data-active={active ? 'true' : undefined}
+                        onClick={() => setMobileNavOpen(false)}
+                        className={`ny-nav flex min-h-[44px] items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm ${
+                          active
+                            ? 'bg-ny-guava font-bold text-ny-ink'
+                            : 'font-semibold text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
 
-              <div className="mt-4 pt-2">
-                <SidebarSupportFooter
-                  onOpenBugReport={() => {
-                    setMobileNavOpen(false);
-                    openBugReport();
-                  }}
-                  onOpenFeatureRequest={() => {
-                    setMobileNavOpen(false);
-                    openFeatureRequest();
-                  }}
-                  onOpenChangelog={() => {
-                    setMobileNavOpen(false);
-                    openChangelog();
-                  }}
-                />
-                <UserAccountFooter user={user} onSignOut={() => void signOut()} />
-              </div>
-          </aside>
-        </div>
-      )}
+                <div className="mt-4 pt-2">
+                  <SidebarSupportFooter
+                    onOpenBugReport={() => {
+                      setMobileNavOpen(false);
+                      openBugReport();
+                    }}
+                    onOpenFeatureRequest={() => {
+                      setMobileNavOpen(false);
+                      openFeatureRequest();
+                    }}
+                    onOpenChangelog={() => {
+                      setMobileNavOpen(false);
+                      openChangelog();
+                    }}
+                  />
+                  <UserAccountFooter user={user} onSignOut={() => void signOut()} />
+                </div>
+            </aside>
+          </div>,
+          document.body
+        )}
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">

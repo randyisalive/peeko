@@ -10,7 +10,10 @@ import {
   settings,
   transactions,
 } from '@/db/schema';
-import { calculateTransferCreditMinor } from './currency';
+import {
+  calculateTransferCreditMinor,
+  resolveBaseCurrencyEffectMinor,
+} from './currency';
 import { calculateNetWorth, calculateSavingsRate } from './metrics';
 import {
   advanceRecurringDueDate,
@@ -48,6 +51,20 @@ export async function applyTransactionEffects(
   const delta = tx.amount * direction;
   const nowIso = new Date().toISOString();
 
+  let fxContextPromise: Promise<{ baseCurrency: string; fxMap: Map<string, number> }> | null = null;
+  const loadFxContext = () => {
+    if (!fxContextPromise) {
+      fxContextPromise = Promise.all([
+        db.select().from(settings).where(eq(settings.userId, userId)),
+        getFxRatesMap(userId),
+      ]).then(([[cfg], fxMap]) => ({
+        baseCurrency: (cfg?.currency || 'USD').trim().toUpperCase() || 'USD',
+        fxMap,
+      }));
+    }
+    return fxContextPromise;
+  };
+
   const [fromAcc] = tx.accountId
     ? await db
         .select()
@@ -80,11 +97,7 @@ export async function applyTransactionEffects(
         (fromAcc.currency || '').trim().toUpperCase() !==
           (toAcc.currency || '').trim().toUpperCase()
       ) {
-        const [[cfg], fxMap] = await Promise.all([
-          db.select().from(settings).where(eq(settings.userId, userId)),
-          getFxRatesMap(userId),
-        ]);
-        const baseCurrency = (cfg?.currency || 'USD').toUpperCase();
+        const { baseCurrency, fxMap } = await loadFxContext();
         const fromCurrency = (fromAcc.currency || baseCurrency).toUpperCase();
         const toCurrency = (toAcc.currency || baseCurrency).toUpperCase();
         creditMinor = calculateTransferCreditMinor({
@@ -103,13 +116,27 @@ export async function applyTransactionEffects(
     }
   }
 
-  if (tx.loanId) {
+  const hasLoanEffect = Boolean(tx.loanId && tx.type !== 'income');
+  const hasGoalEffect = Boolean(tx.goalId);
+  let baseDelta = delta;
+  if ((hasLoanEffect || hasGoalEffect) && fromAcc?.currency?.trim()) {
+    const { baseCurrency, fxMap } = await loadFxContext();
+    const baseAmountMinor = resolveBaseCurrencyEffectMinor({
+      amountMinor: tx.amount,
+      accountCurrency: fromAcc.currency,
+      baseCurrency,
+      fxRates: fxMap,
+    });
+    baseDelta = baseAmountMinor * direction;
+  }
+
+  if (hasLoanEffect && tx.loanId) {
     const [loan] = await db
       .select()
       .from(loans)
       .where(and(eq(loans.id, tx.loanId), eq(loans.userId, userId)));
     if (loan) {
-      const nextBalance = Math.max(0, loan.currentBalance - delta);
+      const nextBalance = Math.max(0, loan.currentBalance - baseDelta);
       await db
         .update(loans)
         .set({
@@ -121,13 +148,13 @@ export async function applyTransactionEffects(
     }
   }
 
-  if (tx.goalId) {
+  if (hasGoalEffect && tx.goalId) {
     const [goal] = await db
       .select()
       .from(savingsGoals)
       .where(and(eq(savingsGoals.id, tx.goalId), eq(savingsGoals.userId, userId)));
     if (goal) {
-      const nextAmount = Math.max(0, goal.currentAmount + delta);
+      const nextAmount = Math.max(0, goal.currentAmount + baseDelta);
       await db
         .update(savingsGoals)
         .set({ currentAmount: nextAmount, updatedAt: nowIso })

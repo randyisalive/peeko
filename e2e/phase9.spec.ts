@@ -9,7 +9,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
   test('shows and dismisses update notice, displays About & Support, submits bug report with screenshot, enforces 403 for non-admins, and lets admin triage on /admin/bugs', async ({
     browser,
   }) => {
-    const baseURL = 'http://127.0.0.1:3100';
+    const baseURL = `http://127.0.0.1:${process.env.E2E_PORT || '3100'}`;
     const userCtx = await browser.newContext({ baseURL });
     const adminCtx = await browser.newContext({ baseURL });
 
@@ -39,7 +39,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       // About NabungYuk & Support in /settings
       await userPage.goto('/settings');
       await expect(userPage.getByText('About NabungYuk & Support')).toBeVisible();
-      await expect(userPage.getByText('Version v1.7.0')).toBeVisible();
+      await expect(userPage.getByText('Version v1.7.3')).toBeVisible();
       const mailtoLink = userPage.locator('a[href^="mailto:"]');
       await expect(mailtoLink).toBeVisible();
       await expect(mailtoLink).toHaveAttribute('href', /^mailto:.+@.+/);

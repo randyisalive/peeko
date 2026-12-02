@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calculator, CheckCircle2, DollarSign, Paperclip, Plus, Trash2, Users, X } from 'lucide-react';
+import { Calculator, CheckCircle2, DollarSign, Paperclip, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
 import { LenderIcon } from '@/components/FinanceIcons';
 import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { useFinance } from '@/components/FinanceContext';
@@ -32,7 +32,7 @@ import {
   NyProgressBar,
   NyStatCard,
 } from '@/components/ny/ui';
-import { fromMinor, toMinor } from '@/lib/finance/currency';
+import { fromMinor, resolveTransactionCurrency, toMinor } from '@/lib/finance/currency';
 import {
   calculateAmortizationSchedule,
   compareDebtStrategies,
@@ -72,6 +72,7 @@ interface LoanItem {
 interface AccountOption {
   id: number;
   name: string;
+  currency?: string;
 }
 
 interface IouItem {
@@ -111,6 +112,7 @@ export default function LoansPage() {
   const extraMonthlyMajor = extraByCurrency[currencyCode] ?? 250 * extraPaymentScale;
 
   const [addOpen, setAddOpen] = useState(false);
+  const [editingLoanId, setEditingLoanId] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [lender, setLender] = useState('');
   const [loanType, setLoanType] = useState('personal');
@@ -150,6 +152,11 @@ export default function LoansPage() {
 
   const loans = useMemo(() => loansData?.loans ?? [], [loansData]);
   const accounts = accountsData?.accounts ?? [];
+  const selectedPayAccount = accounts.find((a) => String(a.id) === payAccId);
+  const payCurrency = resolveTransactionCurrency({
+    accountCurrency: selectedPayAccount?.currency,
+    workspaceCurrency: currency,
+  });
   const ious = iousData?.ious ?? [];
   const iouSummary = iousData?.summary ?? {
     totalOwedToMe: 0,
@@ -210,36 +217,76 @@ export default function LoansPage() {
     return rows;
   }, [strategyComparison]);
 
-  async function handleCreateLoan(e: React.FormEvent) {
+  function resetLoanForm() {
+    setName('');
+    setLender('');
+    setLoanType('personal');
+    setPrincipal('');
+    setBalance('');
+    setApr('6.5');
+    setMinPay('');
+    setDueDay('15');
+    setTermMonths('48');
+  }
+
+  function openAddLoanModal() {
+    setEditingLoanId(null);
+    resetLoanForm();
+    setAddOpen(true);
+  }
+
+  function openEditLoanModal(loan: LoanItem) {
+    setEditingLoanId(loan.id);
+    setName(loan.name);
+    setLender(loan.lender || '');
+    setLoanType(loan.loanType || 'personal');
+    setPrincipal(String(fromMinor(loan.originalPrincipal)));
+    setBalance(String(fromMinor(loan.currentBalance)));
+    setApr(String(loan.apr));
+    setMinPay(String(fromMinor(loan.minimumPayment)));
+    setDueDay(String(loan.dueDay || 15));
+    setTermMonths(String(loan.termMonths || 48));
+    setAddOpen(true);
+  }
+
+  function closeLoanModal() {
+    setAddOpen(false);
+    setEditingLoanId(null);
+    resetLoanForm();
+  }
+
+  async function handleSaveLoan(e: React.FormEvent) {
     e.preventDefault();
     const origMinor = toMinor(principal);
-    const balMinor = toMinor(balance || principal);
+    const balMinor = balance.trim() !== '' ? toMinor(balance) : origMinor;
     const minMinor = toMinor(minPay);
     if (origMinor <= 0 || !name.trim()) return;
 
-    const res = await fetch('/api/loans', {
-      method: 'POST',
+    const payload: Record<string, unknown> = {
+      name: name.trim(),
+      lender: lender.trim(),
+      loanType,
+      originalPrincipal: origMinor,
+      currentBalance: balMinor,
+      apr: parseFloat(apr) || 0,
+      minimumPayment: minMinor,
+      dueDay: parseInt(dueDay, 10) || 15,
+      termMonths: parseInt(termMonths, 10) || 36,
+    };
+
+    const url = editingLoanId !== null ? `/api/loans/${editingLoanId}` : '/api/loans';
+    const method = editingLoanId !== null ? 'PATCH' : 'POST';
+    if (editingLoanId === null) {
+      payload.startDate = new Date().toISOString().slice(0, 10);
+    }
+
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: name.trim(),
-        lender: lender.trim(),
-        loanType,
-        originalPrincipal: origMinor,
-        currentBalance: balMinor,
-        apr: parseFloat(apr) || 0,
-        minimumPayment: minMinor,
-        dueDay: parseInt(dueDay, 10) || 15,
-        termMonths: parseInt(termMonths, 10) || 36,
-        startDate: new Date().toISOString().slice(0, 10),
-      }),
+      body: JSON.stringify(payload),
     });
     if (res.ok) {
-      setAddOpen(false);
-      setName('');
-      setLender('');
-      setPrincipal('');
-      setBalance('');
-      setMinPay('');
+      closeLoanModal();
       bumpDataVersion();
     }
   }
@@ -315,7 +362,7 @@ export default function LoansPage() {
         title="Loans & Debt"
         subtitle="See what you owe, check your monthly payment schedule, and find faster ways to get debt-free."
         actions={
-          <NyButton variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+          <NyButton variant="primary" size="sm" onClick={openAddLoanModal}>
             <Plus className="h-4 w-4" />
             Add Loan / Debt
           </NyButton>
@@ -419,6 +466,7 @@ export default function LoansPage() {
                       e.stopPropagation();
                       setPayLoan(loan);
                       setPayAmount(String(fromMinor(loan.minimumPayment)));
+                      setPayAccId('');
                     }}
                     disabled={loan.currentBalance <= 0}
                     className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint-soft px-3.5 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink disabled:opacity-40"
@@ -439,6 +487,18 @@ export default function LoansPage() {
                     >
                       <Paperclip className="h-3.5 w-3.5" />
                       Docs
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${loan.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditLoanModal(loan);
+                      }}
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+                      title="Edit loan"
+                    >
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
@@ -869,20 +929,22 @@ export default function LoansPage() {
         </form>
       </AnimatedModal>
 
-      {/* Add Loan Modal */}
-      <AnimatedModal open={addOpen} onClose={() => setAddOpen(false)}>
+      {/* Add / Edit Loan Modal */}
+      <AnimatedModal open={addOpen} onClose={closeLoanModal}>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-ny-text">Add Loan / Debt</h2>
+          <h2 className="font-display text-lg font-semibold text-ny-text">
+            {editingLoanId !== null ? 'Edit Loan / Debt' : 'Add Loan / Debt'}
+          </h2>
           <button
             type="button"
-            aria-label="Close add loan modal"
-            onClick={() => setAddOpen(false)}
+            aria-label={editingLoanId !== null ? 'Close edit loan modal' : 'Close add loan modal'}
+            onClick={closeLoanModal}
             className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={handleCreateLoan} className="space-y-4">
+        <form onSubmit={handleSaveLoan} className="space-y-4">
           <FormField label="Loan Name" required>
             <input
               type="text"
@@ -958,7 +1020,7 @@ export default function LoansPage() {
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={() => setAddOpen(false)}
+              onClick={closeLoanModal}
               className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               Cancel
@@ -967,7 +1029,7 @@ export default function LoansPage() {
               type="submit"
               className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
             >
-              Save Loan
+              {editingLoanId !== null ? 'Update Loan' : 'Save Loan'}
             </MotionButton>
           </div>
         </form>
@@ -995,9 +1057,9 @@ export default function LoansPage() {
               </button>
             </div>
             <form onSubmit={handleRecordPayment} className="space-y-4">
-              <FormField label={`Payment Amount (${currency})`} required>
+              <FormField label={`Payment Amount (${payCurrency})`} required>
                 <CurrencyInput
-                  currency={currency}
+                  currency={payCurrency}
                   required
                   value={payAmount}
                   onChange={setPayAmount}
@@ -1013,7 +1075,11 @@ export default function LoansPage() {
                   placeholder="Optional"
                   options={[
                     { value: '', label: 'None (optional)' },
-                    ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+                    ...accounts.map((a) => ({
+                      value: String(a.id),
+                      label: a.name,
+                      badge: (a.currency || currency).toUpperCase(),
+                    })),
                   ]}
                 />
               </FormField>

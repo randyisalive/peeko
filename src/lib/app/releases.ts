@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.7.3';
 export const DEFAULT_SUPPORT_EMAIL = 'support@nabungyuk.app';
 
 export function getSupportEmail(): string {
@@ -15,6 +15,40 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.7.3',
+    date: '2026-12-02',
+    title: 'Bug Fixes: Restore Plus Jakarta Sans & Fredoka Font Fallbacks in Standalone Builds',
+    summary:
+      'Fixes a CSS custom property fallback bug where standalone/Docker builds could lose Plus Jakarta Sans and Fredoka typography and drop back to system/Arial fonts when SSR and CSS next/font variable class hashes differed.',
+    highlights: [
+      'Moved Fredoka and Plus Jakarta Sans font-family fallbacks inside var(--font-fredoka, ...) and var(--font-jakarta, ...) in globals.css so --ny-font-display and --ny-font-ui remain valid even if the hashed variable class does not match',
+    ],
+  },
+  {
+    version: '1.7.2',
+    date: '2026-12-02',
+    title: 'Bug Fixes: Partial Loan Paid-Off Progress Bar & Edit Loan Modal',
+    summary:
+      'Fixes partial loan payments leaving the loan card progress bar stuck at 0% paid off and adds an Edit Loan modal so existing loan principal, balance, rate, and schedule details can be corrected directly.',
+    highlights: [
+      'Updated GET /api/loans and calculateLoanPaidOffPct to derive paid-off progress from the greater of original principal or (current balance + linked non-income loan payments), ensuring partial (e.g., 50%) payments update both Left to Pay and the progress bar accurately',
+      'Added an Edit action and modal to /loans cards to update existing loan name, lender, type, starting principal, amount left to pay, interest rate, minimum monthly payment, and due day via PATCH /api/loans/[id]',
+      'Fixed CurrencyInput focus-selection handling so replacing pre-filled formatted amounts (e.g., editing an existing IDR loan or transaction) preserves active text selection instead of appending digits',
+    ],
+  },
+  {
+    version: '1.7.1',
+    date: '2026-12-02',
+    title: 'Bug Fixes: Mobile Modals, IDR Currency Input & Linked Loan Payments',
+    summary:
+      'Fixes mobile and desktop modal positioning across Edit Transaction, Trash, and Add Loan flows, corrects thousands-separator input parsing for zero-decimal currencies like IDR, and applies FX conversion when expense transactions count toward loans or savings goals.',
+    highlights: [
+      'Portaled AnimatedModal and mobile navigation drawer into document.body and removed lingering CSS animation transforms so Edit, Trash, and Add Loan modals open cleanly on mobile and desktop viewports',
+      'Fixed CurrencyInput parsing for zero-decimal currencies (IDR/JPY) so dots and commas used as thousands separators (e.g., 1.000.000) convert accurately without shrinking entered amounts',
+      'Added automatic FX conversion from account currency to workspace base currency when linked expense transactions update loan balances or savings goal progress, kept already-linked paid-off loans editable, and guarded income transactions from mutating loans',
+    ],
+  },
   {
     version: '1.7.0',
     date: '2026-12-02',
