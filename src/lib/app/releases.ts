@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.7.0';
 export const DEFAULT_SUPPORT_EMAIL = 'support@nabungyuk.app';
 
 export function getSupportEmail(): string {
@@ -15,6 +15,20 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.7.0',
+    date: '2026-12-02',
+    title: 'NabungYuk Rebrand, Design System & Full UI/UX Polish',
+    summary:
+      'Presentation-layer rebrand from FinSight to NabungYuk featuring the Eye-Coin brand identity, Fredoka and Plus Jakarta Sans typography, unified light/dark token palette, and accessibility and responsive hardening while preserving full compatibility with existing ledgers and legacy FinSight backups.',
+    highlights: [
+      'New NabungYuk brand identity with the interactive Eye-Coin emblem (<EyeLogo> / <HeroEye> / <CoachEye>), refreshed PWA icons/manifest, and "Know what\'s left to spend." split sign-in experience',
+      'Unified --ny-* light and dark design token system with Fredoka display typography and Plus Jakarta Sans UI copy across all 8 core pages, secondary tabs, drawers, and modals',
+      'Redesigned Monthly Overview hero gauge, segmented spending-by-category bar, pill navigation tabs, and hardened Recharts axes/tooltips for large IDR values and negative/flat trends',
+      'WCAG AA dark-mode contrast, scoped surface-aware hover states, high-contrast :focus-visible keyboard rings, prefers-reduced-motion support, and >= 40px touch targets',
+      'Mobile and tablet (360px–768px) bottom-bar clearance and zero-overflow layouts while retaining full backwards compatibility with legacy finsight-backup-*.json imports',
+    ],
+  },
   {
     version: '1.6.1',
     date: '2026-12-01',

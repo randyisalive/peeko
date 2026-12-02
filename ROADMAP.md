@@ -1,6 +1,6 @@
-# FinSight Local — Future Development Roadmap
+# NabungYuk (formerly FinSight) — Development Roadmap
 
-This document outlines the planned evolution of **FinSight Local** beyond v0.1, organized into progressive milestones while preserving its core principles.
+This document outlines the planned evolution of **NabungYuk** (formerly **FinSight Local**) beyond v0.1, organized into progressive milestones while preserving its core principles.
 
 ---
 
@@ -269,11 +269,11 @@ Focus: Presentation-layer rebrand from **FinSight** to **NabungYuk** with full v
 - [x] **Mobile Ergonomics & Fixed Overlay Polish (`360px`–`412px`)**:
   - Added tablet/mobile bottom clearance above `MobileBottomBar` (`sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8`), upgraded `RadixSegmentedControl` small pills (`min-h-9`), and verified zero horizontal overflow across `360px`, `412px`, `768px`, and `1440px`.
 
-### Milestone 4 — Release Gate & Merge Readiness (Planned)
-- [ ] **Automated Verification Gate**:
-  - Zero errors from `npx tsc --noEmit`, `npm test`, `npm run build`, and full Playwright E2E suite (`e2e/*.spec.ts`), plus automated visual-regression/overflow/reduced-motion/brand-hygiene checks.
-- [ ] **Documentation & Release Notes**:
-  - Update `src/lib/app/releases.ts` changelog entry for the NabungYuk redesign release and reconcile `ROADMAP.md` before merging `redesign/nabungyuk` into `main`.
+### Milestone 4 — Release Gate & Merge Readiness (Completed)
+- [x] **Automated Verification Gate**:
+  - Verified zero errors across `npx tsc --noEmit`, `npm test` (11 files, 60/60 tests), `npm run build` (80 static pages), full Playwright E2E suite (`e2e/*.spec.ts`, 13/13 passed across all 7 specs against `Version v1.7.0`), automated multi-route visual/overflow/reduced-motion/legacy-backup QA (`qa-nabungyuk.mjs`: 0 pageErrors, 0 consoleErrors, 0 overflows, 0 stray `FinSight` copy), and static brand/icon hygiene. (Note: `npm run lint` / `next lint` is unsupported in Next.js 16 without ESLint installed.)
+- [x] **Documentation & Release Notes**:
+  - Bumped version to `1.7.0` (`package.json`, `src/lib/app/releases.ts`, `e2e/phase9.spec.ts`), added the `1.7.0` NabungYuk Redesign release notes to `src/lib/app/releases.ts`, and reconciled `ROADMAP.md` on branch `redesign/nabungyuk` ready for merge into `main`.
 
 ---
 

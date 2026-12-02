@@ -39,7 +39,7 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       // About NabungYuk & Support in /settings
       await userPage.goto('/settings');
       await expect(userPage.getByText('About NabungYuk & Support')).toBeVisible();
-      await expect(userPage.getByText('Version v1.6.1')).toBeVisible();
+      await expect(userPage.getByText('Version v1.7.0')).toBeVisible();
       const mailtoLink = userPage.locator('a[href^="mailto:"]');
       await expect(mailtoLink).toBeVisible();
       await expect(mailtoLink).toHaveAttribute('href', /^mailto:.+@.+/);
