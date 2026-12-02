@@ -90,7 +90,7 @@ export function FeatureRequestModal() {
       setUseCase('');
       setFeedback({
         ok: true,
-        text: 'Feature request saved! Thank you for shaping the next NabungYuk update.',
+        text: 'Feature request saved! Thank you for shaping the next Peeko update.',
       });
       setHistoryOpen(true);
       await queryClient.invalidateQueries({ queryKey: queryKeys.featureRequests });
@@ -112,7 +112,7 @@ export function FeatureRequestModal() {
           <div>
             <h2 className="font-display text-lg font-semibold text-ny-text">Request a Feature</h2>
             <p className="text-xs text-ny-muted">
-              Tell us what would make NabungYuk more useful for your next update.
+              Tell us what would make Peeko more useful for your next update.
             </p>
           </div>
         </div>

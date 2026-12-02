@@ -634,7 +634,7 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <p className="text-xs text-ny-muted">
-                  No AI checkup yet. Open AI Money Coach to get simple tips on your spending, debt, and savings.
+                  No AI checkup yet. Open AI Money Coach for a quick peek at your spending, debt, and savings.
                 </p>
               )}
             </NyCard>

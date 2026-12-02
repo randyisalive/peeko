@@ -36,7 +36,7 @@
   --ny-spring: cubic-bezier(0.34, 1.8, 0.5, 1);
   --ny-out: cubic-bezier(0.2, 0.9, 0.3, 1.15);
 
-  /* Legacy aliases mapped to NabungYuk tokens */
+  /* Legacy aliases mapped to Peeko tokens */
   --bg-app: var(--ny-bg);
   --bg-surface: var(--ny-card);
   --bg-muted: var(--ny-track);
@@ -178,7 +178,7 @@ input[type='number'] {
   background: rgba(142, 136, 184, 0.55);
 }
 
-/* NabungYuk motion system (transform/opacity only) */
+/* Peeko motion system (transform/opacity only) */
 .ny-press {
   transition:
     transform 0.2s var(--ny-spring),
@@ -367,6 +367,32 @@ input[type='number'] {
   }
   95% {
     transform: scaleY(0.08);
+  }
+}
+
+/* Peeko eyelid: a quick peek-a-boo blink when the logo is hovered/focused. */
+.ny-lid {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateY(-105%);
+}
+svg:hover > .ny-lid-group .ny-lid,
+.ny-peek-host:hover .ny-lid {
+  animation: ny-lid-peek 0.5s ease-in-out;
+}
+@keyframes ny-lid-peek {
+  0%,
+  100% {
+    transform: translateY(-105%);
+  }
+  40%,
+  60% {
+    transform: translateY(-8%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-lid-group {
+    display: none;
   }
 }
 

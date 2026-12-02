@@ -5,6 +5,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { sessions, users } from '@/db/schema';
 import { SESSION_COOKIE_NAME } from '@/lib/security/crypto';
+import { DEMO_SESSION_TTL_SECONDS, isDemoEmail } from './demo';
 
 export { SESSION_COOKIE_NAME };
 
@@ -71,13 +72,18 @@ export function isHttpsRequest(req: NextRequest): boolean {
   return req.nextUrl.protocol === 'https:';
 }
 
-export function setSessionCookie(res: NextResponse, rawToken: string, req: NextRequest): void {
+export function setSessionCookie(
+  res: NextResponse,
+  rawToken: string,
+  req: NextRequest,
+  maxAgeSeconds = SESSION_TTL_SECONDS
+): void {
   res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: 'lax',
     secure: isHttpsRequest(req),
     path: '/',
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: maxAgeSeconds,
   });
 }
 
@@ -85,12 +91,16 @@ export function clearSessionCookie(res: NextResponse): void {
   res.cookies.delete(SESSION_COOKIE_NAME);
 }
 
-export async function createSession(userId: string, userAgent = ''): Promise<string> {
+export async function createSession(
+  userId: string,
+  userAgent = '',
+  ttlSeconds = SESSION_TTL_SECONDS
+): Promise<string> {
   await ensureDbReady();
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const tokenHash = hashSessionToken(rawToken);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
+  const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
 
   await db.insert(sessions).values({
     id: crypto.randomUUID(),
@@ -150,7 +160,8 @@ export async function getSessionUser(req?: NextRequest): Promise<AuthUser | null
   if (!match) return null;
 
   if (now.getTime() - match.lastSeenAt.getTime() > LAST_SEEN_TOUCH_MS) {
-    const extendedExpiry = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
+    const ttlSeconds = isDemoEmail(match.email) ? DEMO_SESSION_TTL_SECONDS : SESSION_TTL_SECONDS;
+    const extendedExpiry = new Date(now.getTime() + ttlSeconds * 1000);
     await db
       .update(sessions)
       .set({ lastSeenAt: now, expiresAt: extendedExpiry })

@@ -100,7 +100,7 @@ describe('Phase 10 product insights & AI-ready feedback export helpers', () => {
       exportedAt: '2026-12-01T15:00:00.000Z',
     });
 
-    expect(md).toContain('# NabungYuk Feedback & Issue Triage Export (AI-Ready)');
+    expect(md).toContain('# Peeko Feedback & Issue Triage Export (AI-Ready)');
     expect(md).toContain('**Included Bug Reports:** 1');
     expect(md).toContain('**Included Feature Requests:** 3');
     expect(md).toContain('**Top Requested Product Areas:** budgeting (2), analytics (1)');

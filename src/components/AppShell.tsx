@@ -41,6 +41,7 @@ import { FeatureRequestModal } from './FeatureRequestModal';
 import { MotionButton, PageTransition } from './MotionPrimitives';
 import { MobileBottomBar } from './MobileBottomBar';
 import { EyeLogo } from './ny/EyeLogo';
+import { Wordmark } from './ny/Wordmark';
 import { useGlobalBurst } from './ny/BurstProvider';
 
 const emptySubscribe = () => () => {};
@@ -122,8 +123,15 @@ function UserAccountFooter({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-ny-milk">
-            {user.name}
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-xs font-semibold text-ny-milk">
+              {user.name}
+            </span>
+            {user.isDemo && (
+              <span className="shrink-0 rounded-full bg-ny-mint/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ny-mint">
+                Demo
+              </span>
+            )}
           </div>
           <div className="truncate text-[11px] text-ny-sidebar-text/80">
             {user.email}
@@ -147,12 +155,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLoginRoute = pathname === '/login' || Boolean(pathname?.startsWith('/login/'));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [demoResetting, setDemoResetting] = useState(false);
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const burst = useGlobalBurst();
   const {
     user,
     authLoading,
     signOut,
+    bumpDataVersion,
     month,
     shiftMonth,
     resolvedTheme,
@@ -207,6 +217,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const handleResetDemoData = async () => {
+    if (demoResetting) return;
+    setDemoResetting(true);
+    try {
+      const res = await fetch('/api/seed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_sample' }),
+      });
+      if (res.ok) {
+        bumpDataVersion();
+      }
+    } finally {
+      setDemoResetting(false);
+    }
+  };
+
   const navItems = user?.isAdmin
     ? [...NAV_ITEMS, { href: '/admin/bugs', label: 'Admin Feedback', icon: ShieldAlert }]
     : NAV_ITEMS;
@@ -217,8 +244,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh w-[210px] shrink-0 flex-col border-r border-ny-sidebar-hover bg-ny-sidebar px-3.5 py-6 text-ny-sidebar-text lg:flex">
         <div className="mb-6 flex items-center gap-2.5 px-1.5">
           <EyeLogo size={34} variant="tile" />
-          <div className="font-display text-[19px] font-semibold tracking-tight text-ny-milk">
-            NabungYuk
+          <div className="text-[19px] text-ny-milk">
+            <Wordmark tone="onDark" />
           </div>
         </div>
 
@@ -270,8 +297,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="mb-5 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <EyeLogo size={32} variant="tile" />
-                    <span className="font-display text-[19px] font-semibold text-ny-milk">
-                      NabungYuk
+                    <span className="text-[19px] text-ny-milk">
+                      <Wordmark tone="onDark" />
                     </span>
                   </div>
                   <button
@@ -439,6 +466,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1160px] flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-7 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">
+          {user.isDemo && (
+            <div
+              data-testid="demo-mode-banner"
+              role="status"
+              className="mb-4 flex flex-col gap-2.5 rounded-[18px] border border-ny-mint/50 bg-ny-mint-soft/70 px-4 py-3 text-xs text-ny-text sm:flex-row sm:items-center sm:justify-between dark:border-ny-mint/30 dark:bg-ny-mint-soft/40"
+            >
+              <div className="min-w-0">
+                <span className="font-bold text-ny-mint-text">Demo Mode</span>
+                <span className="text-ny-muted">
+                  {' '}
+                  — You&apos;re exploring a temporary sandbox account.
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={demoResetting}
+                  onClick={() => void handleResetDemoData()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ny-field bg-ny-card px-3 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${demoResetting ? 'animate-spin' : ''}`} />
+                  <span>{demoResetting ? 'Resetting...' : 'Reset Demo Data'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-ny-ink px-3 py-1.5 text-xs font-bold text-ny-milk transition-opacity hover:opacity-90 dark:bg-ny-guava dark:text-ny-ink"
+                >
+                  <span>Exit Demo / Sign In</span>
+                </button>
+              </div>
+            </div>
+          )}
           <UpdateNoticeBanner />
           <PageTransition routeKey={pathname}>{children}</PageTransition>
         </main>

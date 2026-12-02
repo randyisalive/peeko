@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { isDemoEmail } from './demo';
 import { ForbiddenError, requireUser, type AuthUser } from './session';
 
 /**
@@ -20,7 +21,7 @@ export function isAdminEmail(
   email: string | null | undefined,
   rawAdminEmails = process.env.ADMIN_EMAILS
 ): boolean {
-  if (!email) return false;
+  if (!email || isDemoEmail(email)) return false;
   const allowlist = parseAdminEmails(rawAdminEmails);
   if (allowlist.size === 0) return false;
   return allowlist.has(email.trim().toLowerCase());

@@ -1,11 +1,12 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Contrast, ShieldCheck, Sun } from 'lucide-react';
+import { Contrast, Play, ShieldCheck, Sun } from 'lucide-react';
 import { useFinance } from '@/components/FinanceContext';
 import { MotionButton } from '@/components/MotionPrimitives';
 import { EyeLogo, HeroEye } from '@/components/ny/EyeLogo';
+import { Wordmark } from '@/components/ny/Wordmark';
 import { useGlobalBurst } from '@/components/ny/BurstProvider';
 import { sanitizeNextPath } from '@/lib/auth/client-utils';
 
@@ -23,14 +24,45 @@ function LoginCard() {
   const { resolvedTheme, toggleTheme } = useFinance();
   const burst = useGlobalBurst();
   const [signingIn, setSigningIn] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const autoDemoStartedRef = useRef(false);
 
   const errorCode = searchParams.get('error');
+  const wantsDemo = searchParams.get('demo') === '1';
   const nextPath = sanitizeNextPath(searchParams.get('next'));
   const loginHref =
     nextPath && nextPath !== '/'
       ? `/api/auth/google?next=${encodeURIComponent(nextPath)}`
       : '/api/auth/google';
-  const errorMessage = errorCode ? ERROR_MESSAGES[errorCode] || ERROR_MESSAGES.oauth_failed : null;
+  const errorMessage =
+    demoError || (errorCode ? ERROR_MESSAGES[errorCode] || ERROR_MESSAGES.oauth_failed : null);
+
+  const handleTryDemo = useCallback(async () => {
+    if (signingIn || demoLoading) return;
+    setDemoError(null);
+    setDemoLoading(true);
+    try {
+      const res = await fetch('/api/auth/demo', { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setDemoError(data.error || 'Could not start demo mode. Please try again.');
+        setDemoLoading(false);
+        return;
+      }
+      window.location.assign(nextPath && nextPath !== '/' ? nextPath : '/');
+    } catch {
+      setDemoError('Could not start demo mode. Please try again.');
+      setDemoLoading(false);
+    }
+  }, [demoLoading, nextPath, signingIn]);
+
+  useEffect(() => {
+    if (wantsDemo && !autoDemoStartedRef.current) {
+      autoDemoStartedRef.current = true;
+      void handleTryDemo();
+    }
+  }, [handleTryDemo, wantsDemo]);
 
   return (
     <div className="relative grid min-h-dvh w-full overflow-x-clip bg-ny-bg text-ny-text lg:grid-cols-2">
@@ -54,8 +86,8 @@ function LoginCard() {
       <section className="relative flex flex-col justify-between bg-ny-guava px-6 py-8 text-ny-ink sm:px-10 sm:py-10 lg:px-12 lg:py-12">
         <div className="flex items-center gap-2.5">
           <EyeLogo size={36} variant="mark" />
-          <span className="font-display text-xl font-semibold tracking-tight text-ny-ink">
-            NabungYuk
+          <span className="text-xl text-ny-ink">
+            <Wordmark tone="plain" />
           </span>
         </div>
 
@@ -69,13 +101,13 @@ function LoginCard() {
               Know what&apos;s left to spend.
             </h2>
             <p className="text-sm leading-relaxed font-medium text-ny-ink/85 sm:text-base">
-              Bills covered, goals funded, loans tracked — see your true daily allowance before every swipe.
+              Peek at your money, stress-free. Bills covered, goals funded, loans tracked — see your true daily allowance before every swipe.
             </p>
           </div>
         </div>
 
         <div className="text-xs font-semibold text-ny-ink/75">
-          Private ledger per account · Built for everyday money clarity
+          Private ledger per account · Small peeks, calm money
         </div>
       </section>
 
@@ -84,14 +116,16 @@ function LoginCard() {
         <div className="ny-rise w-full max-w-md rounded-[26px] border border-ny-line bg-ny-card p-6 shadow-(--ny-shadow-card) sm:p-9">
           <div className="flex items-center gap-3">
             <EyeLogo size={42} variant="tile" />
-            <span className="font-display text-lg font-semibold text-ny-text">NabungYuk</span>
+            <span className="text-lg text-ny-text">
+              <Wordmark tone="onLight" />
+            </span>
           </div>
 
           <h1 className="mt-6 font-display text-2xl font-semibold tracking-tight text-ny-text sm:text-[28px]">
-            Sign in to NabungYuk
+            Sign in to Peeko
           </h1>
           <p className="mt-2 text-sm text-ny-muted">
-            Your personal workspace for tracking spending, bills, loans, savings goals, and net worth.
+            Take a quick peek at spending, bills, loans, savings goals, and net worth — all in one friendly workspace.
           </p>
 
           {errorMessage && (
@@ -141,6 +175,34 @@ function LoginCard() {
                 </>
               )}
             </a>
+
+            <div className="my-4 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-ny-muted">
+              <span className="h-px flex-1 bg-ny-line" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-ny-line" />
+            </div>
+
+            <MotionButton
+              type="button"
+              disabled={signingIn || demoLoading}
+              onClick={(e) => {
+                burst(e);
+                void handleTryDemo();
+              }}
+              className="ny-press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full border-[1.5px] border-ny-guava/40 bg-ny-pink-soft/75 px-5 py-3 text-sm font-bold text-ny-pink-text transition-colors hover:border-ny-guava hover:bg-ny-pink-soft disabled:opacity-60"
+            >
+              {demoLoading ? (
+                <>
+                  <span className="ny-spinner text-ny-guava" aria-hidden="true" />
+                  <span>Preparing demo sandbox...</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 shrink-0" />
+                  <span>Try Demo Account (No Sign-In)</span>
+                </>
+              )}
+            </MotionButton>
           </div>
 
           <div className="mt-6 flex items-start gap-2.5 rounded-[16px] border border-ny-line bg-ny-bg/70 p-3.5 text-xs text-ny-muted">

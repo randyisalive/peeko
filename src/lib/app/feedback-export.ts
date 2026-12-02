@@ -114,7 +114,7 @@ export function formatFeedbackExportMarkdown(params: {
   const insights = buildFeatureInsights(params.features);
   const lines: string[] = [];
 
-  lines.push('# NabungYuk Feedback & Issue Triage Export (AI-Ready)');
+  lines.push('# Peeko Feedback & Issue Triage Export (AI-Ready)');
   lines.push('');
   lines.push(`- **Exported at:** ${exportedAt}`);
   lines.push(
@@ -158,7 +158,7 @@ export function formatFeedbackExportMarkdown(params: {
           lines.push(`- **User-Agent:** \`${bug.userAgent}\``);
         }
         if (bug.hasScreenshot) {
-          lines.push('- **Screenshot:** Attached in NabungYuk admin inbox');
+          lines.push('- **Screenshot:** Attached in Peeko admin inbox');
         }
         lines.push('');
         lines.push('**Reproduction / Description:**');

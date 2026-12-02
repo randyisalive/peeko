@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
           )}?range=1d&interval=1d`,
           {
             signal: AbortSignal.timeout(6000),
-            headers: { 'User-Agent': 'FinSight/1.4' },
+            headers: { 'User-Agent': 'Peeko/1.8' },
             cache: 'no-store',
           }
         );

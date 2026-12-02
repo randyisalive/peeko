@@ -121,7 +121,7 @@ export async function runSyncToTarget(
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `nabungyuk-backup-${stamp}.${ext}`;
+  const filename = `peeko-backup-${stamp}.${ext}`;
 
   if (target.targetType === 'webdav') {
     const base = target.endpointUrl.replace(/\/+$/, '');

@@ -326,8 +326,8 @@ export default function SettingsPage() {
     const dateTag = new Date().toISOString().slice(0, 10);
     a.href = url;
     a.download = backupPassphrase.trim()
-      ? `nabungyuk-backup-${dateTag}.enc.json`
-      : `nabungyuk-backup-${dateTag}.json`;
+      ? `peeko-backup-${dateTag}.enc.json`
+      : `peeko-backup-${dateTag}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -1107,7 +1107,7 @@ export default function SettingsPage() {
                   ) : gdriveStatus?.oauthConfigured ? (
                     <p className="text-ny-text">
                       Google OAuth is ready. Clicking <strong>Connect Google Drive</strong> grants
-                      access only to backup files created by NabungYuk (<code>drive.file</code> scope).
+                      access only to backup files created by Peeko (<code>drive.file</code> scope).
                     </p>
                   ) : (
                     <p className="font-semibold text-ny-pink-text">
@@ -1388,13 +1388,13 @@ export default function SettingsPage() {
 
       <DataHealthPanel />
 
-      {/* About NabungYuk & Support */}
+      {/* About Peeko & Support */}
       <NyCard className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Info className="h-5 w-5 shrink-0 text-ny-guava" />
             <div>
-              <h2 className="font-display text-base font-semibold text-ny-text">About NabungYuk &amp; Support</h2>
+              <h2 className="font-display text-base font-semibold text-ny-text">About Peeko &amp; Support</h2>
               <p className="text-xs text-ny-muted">
                 App overview, release version, and direct support options.
               </p>
@@ -1404,7 +1404,7 @@ export default function SettingsPage() {
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-ny-muted">
-          NabungYuk is your multi-account personal finance workspace for tracking everyday spending,
+          Peeko helps you peek at what&apos;s left to spend — a multi-account personal finance workspace for everyday spending,
           monthly budgets, statement reconciliation, loans &amp; debt payoff, net worth, receipts
           vault, and optional AI insights — isolated per Google account in PostgreSQL.
         </p>
@@ -1415,7 +1415,7 @@ export default function SettingsPage() {
           </div>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <a
-              href={`mailto:${supportEmail}?subject=${encodeURIComponent(`NabungYuk Support (v${APP_VERSION})`)}`}
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Peeko Support (v${APP_VERSION})`)}`}
               className="inline-flex min-h-11 items-center gap-2 break-all text-xs font-semibold text-ny-text underline decoration-ny-guava underline-offset-2 sm:min-h-0"
             >
               <Mail className="h-4 w-4 shrink-0 text-ny-guava" />

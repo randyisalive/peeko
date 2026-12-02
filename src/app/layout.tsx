@@ -31,14 +31,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "NabungYuk — Know what's left to spend.",
+  title: "Peeko — Know what's left to spend.",
   description:
-    'Private personal finance workspace for spending, bills, loans, savings goals, and AI money coaching.',
+    'Peek at your money, stress-free. Private personal finance workspace for spending, bills, loans, savings goals, and AI money coaching.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'NabungYuk',
+    title: 'Peeko',
   },
   icons: {
     icon: [

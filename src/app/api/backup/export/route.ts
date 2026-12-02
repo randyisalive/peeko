@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.enc.json"`,
+          'Content-Disposition': `attachment; filename="peeko-backup-${dateTag}.enc.json"`,
         },
       });
     }
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.json"`,
+        'Content-Disposition': `attachment; filename="peeko-backup-${dateTag}.json"`,
       },
     });
   } catch (err) {

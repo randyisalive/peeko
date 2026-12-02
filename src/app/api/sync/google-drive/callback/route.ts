@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
     if (!tokenJson.refresh_token) {
       return redirectWithError(
         origin,
-        'Google did not return a refresh token. Remove NabungYuk access in your Google Account permissions and reconnect.'
+        'Google did not return a refresh token. Remove Peeko access in your Google Account permissions and reconnect.'
       );
     }
 

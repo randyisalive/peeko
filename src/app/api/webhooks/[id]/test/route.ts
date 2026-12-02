@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
 import { webhookTargets } from '@/db/schema';
+import { isDemoUser } from '@/lib/auth/demo';
 import { handleApiError, requireUser } from '@/lib/auth/session';
 import { decryptSecret } from '@/lib/security/crypto';
 
@@ -11,6 +12,12 @@ export async function POST(
 ) {
   try {
     const user = await requireUser(req);
+    if (isDemoUser(user)) {
+      return NextResponse.json(
+        { error: 'Outbound test webhooks are disabled in Demo Mode.' },
+        { status: 403 }
+      );
+    }
     await ensureDbReady();
     const { id } = await context.params;
     const webhookId = parseInt(id, 10);
@@ -35,7 +42,7 @@ export async function POST(
 
     const plainToken = target.token ? decryptSecret(target.token) : '';
     const nowIso = new Date().toISOString();
-    const title = 'NabungYuk — Test Alert';
+    const title = 'Peeko — Test Alert';
     const message = 'Your webhook integration is connected and ready.';
 
     let endpoint = target.url;

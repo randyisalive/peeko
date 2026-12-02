@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isDemoUser } from '@/lib/auth/demo';
 import { getRequestOrigin } from '@/lib/auth/google';
 import {
   handleApiError,
@@ -46,6 +47,12 @@ function prepareDriveOAuthSession(
   user: AuthUser,
   input: DriveOAuthInput
 ): { error: string } | { authUrl: string; stateToken: string } {
+  if (isDemoUser(user)) {
+    return {
+      error:
+        'Google Drive backup sync is disabled in Demo Mode. Sign in with Google to connect cloud backups.',
+    };
+  }
   const origin = getRequestOrigin(req);
   const name = (input.name || 'Google Drive').trim().slice(0, 100) || 'Google Drive';
   const folderId = normalizeGoogleDriveFolderId(input.folderId || '');

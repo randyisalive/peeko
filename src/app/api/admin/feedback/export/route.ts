@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
       };
       if (download) {
         headers['Content-Disposition'] =
-          `attachment; filename="nabungyuk-feedback-${exportType}-${dateStamp}.json"`;
+          `attachment; filename="peeko-feedback-${exportType}-${dateStamp}.json"`;
       }
       return new NextResponse(JSON.stringify(payload, null, 2), { status: 200, headers });
     }
@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
     };
     if (download) {
       headers['Content-Disposition'] =
-        `attachment; filename="nabungyuk-feedback-${exportType}-${dateStamp}.md"`;
+        `attachment; filename="peeko-feedback-${exportType}-${dateStamp}.md"`;
     }
     return new NextResponse(markdown, { status: 200, headers });
   } catch (err) {

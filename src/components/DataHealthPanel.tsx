@@ -288,7 +288,7 @@ export function DataHealthPanel() {
             <input
               type="url"
               required
-              placeholder="e.g., http://ntfy.local/nabungyuk"
+              placeholder="e.g., http://ntfy.local/peeko"
               value={whUrl}
               onChange={(e) => setWhUrl(e.target.value)}
               className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 font-mono text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"

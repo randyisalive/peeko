@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminEmail } from '@/lib/auth/admin';
+import { isDemoUser } from '@/lib/auth/demo';
 import {
   clearSessionCookie,
   getSessionUser,
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
       user: {
         ...user,
         isAdmin: isAdminEmail(user.email),
+        isDemo: isDemoUser(user),
       },
     });
   } catch (err) {

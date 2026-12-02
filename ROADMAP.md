@@ -1,6 +1,6 @@
-# NabungYuk (formerly FinSight) — Development Roadmap
+# Peeko (formerly NabungYuk / FinSight) — Development Roadmap
 
-This document outlines the planned evolution of **NabungYuk** (formerly **FinSight Local**) beyond v0.1, organized into progressive milestones while preserving its core principles.
+This document outlines the planned evolution of **Peeko** (formerly **NabungYuk** and **FinSight Local**) beyond v0.1, organized into progressive milestones while preserving its core principles.
 
 ---
 
@@ -274,6 +274,50 @@ Focus: Presentation-layer rebrand from **FinSight** to **NabungYuk** with full v
   - Verified zero errors across `npx tsc --noEmit`, `npm test` (11 files, 60/60 tests), `npm run build` (80 static pages), full Playwright E2E suite (`e2e/*.spec.ts`, 13/13 passed across all 7 specs against `Version v1.7.0`), automated multi-route visual/overflow/reduced-motion/legacy-backup QA (`qa-nabungyuk.mjs`: 0 pageErrors, 0 consoleErrors, 0 overflows, 0 stray `FinSight` copy), and static brand/icon hygiene. (Note: `npm run lint` / `next lint` is unsupported in Next.js 16 without ESLint installed.)
 - [x] **Documentation & Release Notes**:
   - Bumped version to `1.7.0` (`package.json`, `src/lib/app/releases.ts`, `e2e/phase9.spec.ts`), added the `1.7.0` NabungYuk Redesign release notes to `src/lib/app/releases.ts`, and reconciled `ROADMAP.md` on branch `redesign/nabungyuk` ready for merge into `main`.
+
+---
+
+## Bug Fix Releases — v1.7.1 – v1.7.3: Mobile Modals, Loan Progress, Edit Loan & Font Fallbacks (Completed)
+
+Focus: Resolve triage bugs across mobile modal portals, zero-decimal currency parsing, loan payoff progress calculation, loan editing, and standalone/Docker font resolution.
+
+- [x] **v1.7.1 — Modals, Zero-Decimal `CurrencyInput` & Multi-Currency Linked Payments**
+  - Portaled `AnimatedModal` and the mobile navigation drawer into `document.body` and switched CSS entrance animations in `src/app/globals.css` to `backwards` fill without persistent `to` transforms so Edit, Trash, and Add Loan modals open cleanly within `443x764` mobile viewports.
+  - Updated `sanitizeCurrencyInput` and `CurrencyInput` for zero-decimal currencies (IDR/JPY) thousands separators (`1.560.770`), converted linked loan/goal effects from account currency to workspace base currency via `resolveBaseCurrencyEffectMinor`, retained linked paid-off loans in `TransactionModal`, guarded `income` transactions from mutating loans, and resolved account currency on loan/goal payment modals.
+- [x] **v1.7.2 — Partial Loan Paid-Off Progress, Edit Loan Modal & `CurrencyInput` Focus Fix**
+  - Added `calculateLoanPaidOffPct` in `src/lib/finance/loans.ts` and aggregated linked non-income payments in `GET /api/loans` so partial loan payments update `paidOffPct` accurately even when `originalPrincipal` was entered smaller than the initial balance.
+  - Added an **Edit Loan / Debt** modal and card action (`PATCH /api/loans/[id]`) on `/loans`, and deferred raw-digit switching in `CurrencyInput` until active `onChange` editing (`editing` state) so pre-filled values do not lose selection and append digits on focus.
+- [x] **v1.7.3 — Font Custom Property Fallback Fix**
+  - Moved `Fredoka` and `Plus Jakarta Sans` fallbacks inside `var(--font-fredoka, ...)` and `var(--font-jakarta, ...)` in `src/app/globals.css` so `--ny-font-display` and `--ny-font-ui` remain valid when SSR and client CSS `next/font` hash classes differ in standalone/Docker builds.
+
+---
+
+## Phase 11 — v1.8.0: Peeko Rebrand, Peeking Eye-Coin & Wordmark Refresh (Completed)
+
+Focus: Rename **NabungYuk** to **Peeko** ("Peek at your money, stress-free.") with a matching wordmark, peeking Eye-Coin mascot, and regenerated icons while preserving existing ledgers, sessions, CSS tokens, and legacy backup compatibility.
+
+- [x] **Full User-Facing Brand Transition (`NabungYuk` → `Peeko`)**
+  - Updated `<title>`, metadata, and PWA manifest (`src/app/layout.tsx`, `public/manifest.json`), `AppShell` sidebar and mobile drawer, `/login` hero and sign-in copy, `/` empty-state coach prompt, `/settings` *"About Peeko & Support"* copy, `BugReportModal` / `FeatureRequestModal`, `DataHealthPanel`, `StatementReview`, webhook test titles, feedback Markdown/JSON exports, and `README.md`.
+  - Updated the default support inbox to `support@peeko.app` (`DEFAULT_SUPPORT_EMAIL` in `src/lib/app/releases.ts` and fallback in `docker-compose.yml`), keeping `NEXT_PUBLIC_SUPPORT_EMAIL` overrides intact.
+- [x] **Wordmark, Peeking Eye-Coin & Regenerated Icons**
+  - Preserved `--ny-*` tokens, `Fredoka`, and `Plus Jakarta Sans`, and added `Wordmark` (`src/components/ny/Wordmark.tsx`) styling `"Peeko"` in `Fredoka` 600 with contrast-aware `"ee"` accents (`text-ny-guava` on dark surfaces, `text-ny-pink-text` on light surfaces).
+  - Updated `EyeLogo` and `HeroEye` (`src/components/ny/EyeLogo.tsx`) with a pupil catchlight and a hover `EyeLid` peek-a-boo blink (`@keyframes ny-lid-peek` in `src/app/globals.css`, disabled under `prefers-reduced-motion: reduce`), and regenerated `public/icon.svg`, `public/favicon.svg`, `src/app/icon.svg`, `public/icon-192.png`, `public/icon-512.png`, and `public/apple-touch-icon.png` via `sharp`.
+- [x] **Backwards Compatibility & Isolated E2E Verification**
+  - Named new backup exports `peeko-backup-*` while continuing to accept legacy `finsight-backup-*` and `nabungyuk-backup-*` JSON snapshots in `/api/backup`, and kept database/Docker/cookie/CSS identifiers unchanged.
+  - Added `NEXT_DIST_DIR` support in `next.config.ts` (set to `.next-e2e` in `playwright.config.ts`) so Playwright does not contend with `.next/dev/lock` when a local dev server is running.
+  - Verified `npx tsc --noEmit`, `npx vitest run src/lib/` (`11` files, `71` tests passed), `npm run build` (`v1.8.0`), Playwright E2E regression & rebrand suites (`e2e/v171-triage.spec.ts`, `e2e/phase9.spec.ts`, `e2e/v180-rebrand.spec.ts`, `e2e/phase10.spec.ts` — `7` passed on port `3101`), and desktop/mobile (`443x764`) light/dark screenshots.
+
+---
+
+## v1.8.1: No-Login Demo Account Mode (Completed)
+
+Focus: Let visitors explore **Peeko** immediately with zero login or Google OAuth configuration via an isolated sandbox session while preserving strict authentication, admin authorization, and multi-tenant isolation.
+
+- [x] **Isolated Demo Session Endpoint & Cleanup (`POST /api/auth/demo`)**
+  - Provision unique ephemeral `@peeko.demo` sandbox users seeded via `loadSampleData` (`onboardingCompleted: true`, `lastSeenVersion: APP_VERSION`), issue 24-hour session cookies (`ENABLE_DEMO_MODE` toggle, enabled by default), delete demo users on sign-out, and prune stale demo users older than 36 hours.
+  - Expose `isDemo` on `GET /api/auth/me` and enforce security guardrails: block `ADMIN_EMAILS` admin privileges (`403` on `/api/admin/*`) and disable Google Drive OAuth setup and outbound test webhooks for demo sessions while keeping `src/proxy.ts` and `401` API guards untouched.
+- [x] **Login Try Demo & In-App Sandbox Controls**
+  - Added **Try Demo Account (No Sign-In)** (plus `/login?demo=1` entry) on `/login`, a `Demo` sidebar/drawer pill, and a compact **Demo Mode** banner in `AppShell` with **Reset Demo Data** and **Exit Demo / Sign In** actions across desktop and mobile (`443x764`) light/dark themes.
 
 ---
 

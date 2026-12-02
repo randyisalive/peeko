@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('FinSight core user flows', () => {
+test.describe('Peeko core user flows', () => {
   test.beforeEach(async ({ page }) => {
     const loginRes = await page.request.post('/api/auth/test-login', {
       data: { email: 'e2e-finance@finsight.test', name: 'E2E Finance User' },

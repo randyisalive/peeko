@@ -96,7 +96,7 @@ export function BugReportModal() {
       setSeverity('medium');
       setDescription('');
       setScreenshotFile(null);
-      setFeedback({ ok: true, text: 'Bug report sent! Thank you for helping improve NabungYuk.' });
+      setFeedback({ ok: true, text: 'Bug report sent! Thank you for helping improve Peeko.' });
       setHistoryOpen(true);
       await queryClient.invalidateQueries({ queryKey: queryKeys.bugReports });
       await queryClient.invalidateQueries({ queryKey: ['adminBugReports'] });
@@ -117,7 +117,7 @@ export function BugReportModal() {
           <div>
             <h2 className="font-display text-lg font-semibold text-ny-text">Report a Bug</h2>
             <p className="text-xs text-ny-muted">
-              Send an issue or UI glitch directly to the NabungYuk admin team.
+              Send an issue or UI glitch directly to the Peeko admin team.
             </p>
           </div>
         </div>

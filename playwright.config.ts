@@ -18,6 +18,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 90_000,
     env: {
+      NEXT_DIST_DIR: '.next-e2e',
       DATABASE_URL:
         process.env.E2E_DATABASE_URL ||
         'postgresql://finsight:finsight@127.0.0.1:5432/finsight_test',

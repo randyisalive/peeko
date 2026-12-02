@@ -41,7 +41,7 @@ services:
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       ADMIN_BUG_WEBHOOK_URL: ${ADMIN_BUG_WEBHOOK_URL:-}
       ADMIN_FEEDBACK_WEBHOOK_URL: ${ADMIN_FEEDBACK_WEBHOOK_URL:-}
-      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@finsight.app}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@peeko.app}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

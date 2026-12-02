@@ -36,10 +36,10 @@ test.describe('Phase 9 — Update Notice, About & Support, User Bug Reporting & 
       await userPage.reload();
       await expect(userPage.getByTestId('update-notice-banner')).toHaveCount(0);
 
-      // About NabungYuk & Support in /settings
+      // About Peeko & Support in /settings
       await userPage.goto('/settings');
-      await expect(userPage.getByText('About NabungYuk & Support')).toBeVisible();
-      await expect(userPage.getByText('Version v1.7.3')).toBeVisible();
+      await expect(userPage.getByText('About Peeko & Support')).toBeVisible();
+      await expect(userPage.getByText('Version v1.8.1')).toBeVisible();
       const mailtoLink = userPage.locator('a[href^="mailto:"]');
       await expect(mailtoLink).toBeVisible();
       await expect(mailtoLink).toHaveAttribute('href', /^mailto:.+@.+/);

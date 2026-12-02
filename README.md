@@ -1,4 +1,4 @@
-# NabungYuk — Personal Finance & 9Router AI Coach
+# Peeko — Personal Finance & 9Router AI Coach
 
 A local-first personal financial analysis web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **SQLite (Drizzle ORM + `@libsql/client`)**, and **Recharts**, integrating with your local **9Router** OpenAI-compatible AI gateway.
 
@@ -77,7 +77,7 @@ All financial data stays strictly on your machine in `./data/finance.db`.
    ```
    By default, 9Router serves an OpenAI-compatible API at `http://localhost:20128/v1`.
 
-2. **Connect in NabungYuk**:
+2. **Connect in Peeko**:
    - Open **Settings** (`/settings`) in the app.
    - Verify **Base URL** is `http://localhost:20128/v1` (or your custom host/port).
    - Enter your 9Router **API Key** if enabled in your 9Router dashboard.

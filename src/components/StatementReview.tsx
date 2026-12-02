@@ -201,7 +201,7 @@ export function StatementReview({
         <>
           <section className={panel}>
             <h2 className="font-display text-base font-semibold text-ny-text">Import statement lines</h2>
-            <p className={`mb-3 mt-1 ${muted}`}>Upload the statement for this account. NabungYuk suggests transactions with the same amount and a nearby date.</p>
+            <p className={`mb-3 mt-1 ${muted}`}>Upload the statement for this account. Peeko suggests transactions with the same amount and a nearby date.</p>
             <StatementUpload
               key={`${selected.id}-${review.startDate}-${review.endDate}`}
               currency={selected.currency}

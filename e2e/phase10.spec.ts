@@ -4,7 +4,7 @@ test.describe('Phase 10 — Feature Requests, Admin Insights & AI Agent Export',
   test('lets users submit feature requests, enforces 403 for non-admins, provides insights & triage in /admin/bugs, and exports AI-ready Markdown/JSON', async ({
     browser,
   }) => {
-    const baseURL = 'http://127.0.0.1:3100';
+    const baseURL = `http://127.0.0.1:${process.env.E2E_PORT || '3100'}`;
     const userCtx = await browser.newContext({ baseURL });
     const adminCtx = await browser.newContext({ baseURL });
 
@@ -82,7 +82,7 @@ test.describe('Phase 10 — Feature Requests, Admin Insights & AI Agent Export',
       expect(mdRes.ok()).toBeTruthy();
       expect(mdRes.headers()['content-type']).toContain('text/markdown');
       const mdText = await mdRes.text();
-      expect(mdText).toContain('# NabungYuk Feedback & Issue Triage Export (AI-Ready)');
+      expect(mdText).toContain('# Peeko Feedback & Issue Triage Export (AI-Ready)');
       expect(mdText).toContain(featureTitle);
       expect(mdText).toContain(featureNote);
 

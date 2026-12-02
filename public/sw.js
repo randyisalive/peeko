@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finsight-shell-v2';
+const CACHE_NAME = 'finsight-shell-v3';
 const APP_SHELL_URLS = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

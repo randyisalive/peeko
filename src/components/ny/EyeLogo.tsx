@@ -1,6 +1,43 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+
+/**
+ * Half-lidded "peek" eyelid shown briefly on hover (hidden under prefers-reduced-motion).
+ * Must be a direct child of the <svg> so `svg:hover > .ny-lid-group` can target it.
+ */
+function EyeLid({
+  cx,
+  cy,
+  r,
+  lineWidth = 4,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  lineWidth?: number;
+}) {
+  const clipId = useId().replace(/:/g, '');
+  return (
+    <g className="ny-lid-group" clipPath={`url(#${clipId})`} aria-hidden="true">
+      <clipPath id={clipId}>
+        <circle cx={cx} cy={cy} r={r} />
+      </clipPath>
+      <g className="ny-lid">
+        <rect x={cx - r} y={cy - 2 * r} width={r * 2} height={2 * r} fill="var(--ny-milk)" />
+        <line
+          x1={cx - r}
+          x2={cx + r}
+          y1={cy}
+          y2={cy}
+          stroke="var(--ny-ink)"
+          strokeWidth={lineWidth}
+          strokeLinecap="round"
+        />
+      </g>
+    </g>
+  );
+}
 
 function usePupilOffset(enabled: boolean, range = 8) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -33,7 +70,7 @@ function usePupilOffset(enabled: boolean, range = 8) {
   };
 }
 
-/** Eye-Coin logo mark. `tile` = guava app icon; `mark` = ring + pupil. */
+/** Peeko Eye-Coin logo mark. `tile` = guava app icon; `mark` = ring + pupil. */
 export function EyeLogo({
   size = 34,
   variant = 'tile',
@@ -54,14 +91,16 @@ export function EyeLogo({
         height={size}
         viewBox="0 0 100 100"
         role="img"
-        aria-label="NabungYuk"
+        aria-label="Peeko"
         className={className}
       >
         <rect width="100" height="100" rx="26" fill="var(--ny-guava)" />
         <circle cx="50" cy="50" r="36" fill="var(--ny-milk)" />
         <g style={transformStyle}>
           <circle className="ny-pupil" cx="57" cy="59" r="15" fill="var(--ny-ink)" />
+          <circle className="ny-pupil" cx="52" cy="54" r="4.5" fill="var(--ny-milk)" />
         </g>
+        <EyeLid cx={50} cy={50} r={36} />
       </svg>
     ) : (
       <svg
@@ -69,7 +108,7 @@ export function EyeLogo({
         height={size}
         viewBox="0 0 100 100"
         role="img"
-        aria-label="NabungYuk"
+        aria-label="Peeko"
         className={className}
       >
         <circle
@@ -82,7 +121,9 @@ export function EyeLogo({
         />
         <g style={transformStyle}>
           <circle className="ny-pupil" cx="58" cy="60" r="17" fill="var(--ny-guava)" />
+          <circle className="ny-pupil" cx="52" cy="54" r="4.5" fill="var(--ny-milk)" />
         </g>
+        <EyeLid cx={50} cy={50} r={38} lineWidth={5} />
       </svg>
     );
 
@@ -117,7 +158,7 @@ export function HeroEye({
         height={size}
         viewBox="0 0 150 150"
         role="img"
-        aria-label="NabungYuk Eye-Coin"
+        aria-label="Peeko Eye-Coin"
       >
         <circle
           cx="75"
@@ -135,7 +176,15 @@ export function HeroEye({
             r={isGuavaHero ? 24 : 34}
             fill={isGuavaHero ? 'var(--ny-ink)' : 'var(--ny-guava)'}
           />
+          <circle
+            className="ny-pupil"
+            cx={isGuavaHero ? 75 : 78}
+            cy={isGuavaHero ? 77 : 81}
+            r={isGuavaHero ? 7 : 9}
+            fill="var(--ny-milk)"
+          />
         </g>
+        <EyeLid cx={75} cy={75} r={isGuavaHero ? 63 : 70} lineWidth={7} />
       </svg>
     </span>
   );

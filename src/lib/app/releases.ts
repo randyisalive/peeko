@@ -1,5 +1,7 @@
-export const APP_VERSION = '1.7.3';
-export const DEFAULT_SUPPORT_EMAIL = 'support@nabungyuk.app';
+export const APP_VERSION = '1.8.1';
+// Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
+// set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
+export const DEFAULT_SUPPORT_EMAIL = 'support@peeko.app';
 
 export function getSupportEmail(): string {
   const configured = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
@@ -15,6 +17,29 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.8.1',
+    date: '2026-12-02',
+    title: 'No-Login Demo Account Mode',
+    summary:
+      'Explore Peeko right away without Google OAuth setup via a one-click Try Demo Account sandbox pre-loaded with sample accounts, transactions, budgets, loans, and savings goals.',
+    highlights: [
+      'Added a Try Demo Account (No Sign-In) action on /login (and /login?demo=1) backed by POST /api/auth/demo (toggleable via ENABLE_DEMO_MODE), issuing isolated 24-hour sandbox sessions with automatic cleanup of expired demo accounts',
+      'Added a compact Demo Mode banner with Reset Demo Data and Exit Demo / Sign In controls plus a Demo sidebar badge, while enforcing strict isolation, 403 admin blocks, and disabled Google Drive/outbound test webhook side effects in Demo Mode',
+    ],
+  },
+  {
+    version: '1.8.0',
+    date: '2026-12-02',
+    title: 'Hello, Peeko — New Name & Peeking Eye-Coin',
+    summary:
+      'The app is now Peeko: a friendly way to peek at what is left to spend. Same private ledger, same features, with a refreshed wordmark, a peeking Eye-Coin mascot, and updated icons and copy. Existing data, sign-in sessions, and older backups keep working.',
+    highlights: [
+      'Renamed the app to Peeko across the sidebar, mobile drawer, sign-in page, Settings, support email, PWA manifest, exports, and notifications, with a new Fredoka wordmark that accents the "ee"',
+      'Refreshed the Eye-Coin mascot with a catchlight and a half-lidded peek-a-boo blink on hover (disabled when reduced motion is preferred) and regenerated the favicon, app icons, and Apple touch icon',
+      'New exports are named peeko-backup-*; older nabungyuk-backup-* and finsight-backup-* files still import, and sessions, database, and stored settings are untouched',
+    ],
+  },
   {
     version: '1.7.3',
     date: '2026-12-02',

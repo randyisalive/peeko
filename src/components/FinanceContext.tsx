@@ -13,6 +13,7 @@ export interface AuthUser {
   name: string;
   avatarUrl: string;
   isAdmin?: boolean;
+  isDemo?: boolean;
 }
 
 export interface AppSettings {

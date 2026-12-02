@@ -9,7 +9,7 @@ test.describe('Authentication, Multi-Tenant Isolation & Sign Out', () => {
 
     await page.goto('/');
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { name: 'Sign in to NabungYuk' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to Peeko' })).toBeVisible();
     await expect(page.locator('aside')).toHaveCount(0);
     await expect(page.locator('header')).toHaveCount(0);
 
@@ -36,7 +36,7 @@ test.describe('Authentication, Multi-Tenant Isolation & Sign Out', () => {
   test('isolates all user data between User A and User B and invalidates session on Sign Out', async ({
     browser,
   }) => {
-    const baseURL = 'http://127.0.0.1:3100';
+    const baseURL = `http://127.0.0.1:${process.env.E2E_PORT || '3100'}`;
     const ctxA = await browser.newContext({ baseURL });
     const ctxB = await browser.newContext({ baseURL });
 

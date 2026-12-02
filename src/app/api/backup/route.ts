@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
-          'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.enc.json"`,
+          'Content-Disposition': `attachment; filename="peeko-backup-${dateTag}.enc.json"`,
         },
       });
     }
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="nabungyuk-backup-${dateTag}.json"`,
+        'Content-Disposition': `attachment; filename="peeko-backup-${dateTag}.json"`,
       },
     });
   } catch (err) {
@@ -46,6 +46,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Accepts JSON backup payloads regardless of filename, keeping legacy finsight-backup-* and
+// nabungyuk-backup-* imports compatible alongside new peeko-backup-* exports.
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req);

@@ -1,7 +1,7 @@
 {
-  "name": "NabungYuk — Personal Finance & AI Money Coach",
-  "short_name": "NabungYuk",
-  "description": "Know what's left to spend. Private personal finance tracker, debt simulator, and AI money coach.",
+  "name": "Peeko — Personal Finance & AI Money Coach",
+  "short_name": "Peeko",
+  "description": "Know what's left to spend. Peek at your money, stress-free with a private finance tracker, debt simulator, and AI money coach.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFF8F0",
