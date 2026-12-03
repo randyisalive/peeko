@@ -44,7 +44,7 @@ export function RadixSelect({
 
   const triggerSizeClass =
     size === 'sm'
-      ? 'h-9 px-2.5 text-base sm:text-xs'
+      ? 'h-11 px-2.5 text-base sm:h-9 sm:text-xs'
       : 'h-11 px-3 text-base sm:text-sm';
 
   return (

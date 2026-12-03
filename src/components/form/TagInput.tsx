@@ -41,7 +41,7 @@ export function TagInput({
   const unusedSuggestions = suggestions.filter(
     (s) => !tags.some((t) => t.toLowerCase() === s.toLowerCase())
   );
-  const fieldSize = size === 'sm' ? 'min-h-9 py-0.5' : 'min-h-11 py-1.5';
+  const fieldSize = size === 'sm' ? 'min-h-11 py-1 sm:min-h-9 sm:py-0.5' : 'min-h-11 py-1.5';
   const inputSize = size === 'sm' ? 'py-0.5 sm:text-xs' : 'py-1 sm:text-sm';
 
   return (

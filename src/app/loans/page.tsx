@@ -370,7 +370,7 @@ export default function LoansPage() {
       />
 
       {/* KPI Strip */}
-      <div className="ny-stagger grid gap-4 sm:grid-cols-3">
+      <div className="ny-stagger grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <NyStatCard
           label="Total Debt Left"
           value={format(Math.round(tweenDebt))}
@@ -395,6 +395,7 @@ export default function LoansPage() {
       {/* Loan Cards */}
       {loans.length === 0 ? (
         <NyEmptyState
+          perchedMascot
           title="No loans tracked"
           description='No loans added yet. Click "Add Loan / Debt" or load Sample Data in Settings.'
         />
@@ -433,13 +434,13 @@ export default function LoansPage() {
                 <div className="mt-4 flex items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-ny-muted">Left to Pay</div>
-                    <div className="break-words font-display text-xl font-semibold text-ny-text">
+                    <div className="break-words font-display text-xl font-semibold tabular-nums text-ny-text">
                       {format(loan.currentBalance)}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="text-xs font-medium text-ny-muted">Min. Monthly</div>
-                    <div className="font-display text-sm font-semibold text-ny-text">
+                    <div className="font-display text-sm font-semibold tabular-nums text-ny-text">
                       {format(loan.minimumPayment)}
                     </div>
                   </div>
@@ -540,7 +541,7 @@ export default function LoansPage() {
                 Move the slider to see how paying extra each month saves you money and gets you debt-free sooner.
               </p>
             </div>
-            <div className="w-full sm:w-80">
+            <div className="w-full sm:w-[390px] shrink-0">
               <RadixSlider
                 min={0}
                 max={2_000 * extraPaymentScale}
@@ -565,10 +566,11 @@ export default function LoansPage() {
               <div className="text-xs font-bold tracking-wider text-ny-muted uppercase">
                 Current Pace (Minimum payments only)
               </div>
-              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
-                {strategyComparison.baseline.monthsToPayoff} months
+              <div className="mt-2 font-display text-xl font-semibold tabular-nums text-ny-text">
+                {strategyComparison.baseline.monthsToPayoff}{' '}
+                {strategyComparison.baseline.monthsToPayoff === 1 ? 'month' : 'months'}
               </div>
-              <div className="mt-1 text-xs text-ny-muted">
+              <div className="mt-1 text-xs tabular-nums text-ny-muted">
                 Debt-free: {strategyComparison.baseline.projectedPayoffDate ?? 'Never'} · Total interest:{' '}
                 <span className="font-bold text-ny-text">
                   {format(strategyComparison.baseline.totalInterestPaid)}
@@ -590,10 +592,11 @@ export default function LoansPage() {
                   Saves Most
                 </span>
               </div>
-              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
-                {strategyComparison.avalanche.monthsToPayoff} months
+              <div className="mt-2 font-display text-xl font-semibold tabular-nums text-ny-text">
+                {strategyComparison.avalanche.monthsToPayoff}{' '}
+                {strategyComparison.avalanche.monthsToPayoff === 1 ? 'month' : 'months'}
               </div>
-              <div className="mt-1 text-xs text-ny-text">
+              <div className="mt-1 text-xs tabular-nums text-ny-text">
                 Saves{' '}
                 <span className="font-bold text-ny-mint-text">
                   {format(strategyComparison.avalancheSavings.interestSaved)}
@@ -612,10 +615,11 @@ export default function LoansPage() {
               <div className="text-[11px] font-medium text-ny-pink-text/85">
                 Smallest debt first
               </div>
-              <div className="mt-2 font-display text-xl font-semibold text-ny-text">
-                {strategyComparison.snowball.monthsToPayoff} months
+              <div className="mt-2 font-display text-xl font-semibold tabular-nums text-ny-text">
+                {strategyComparison.snowball.monthsToPayoff}{' '}
+                {strategyComparison.snowball.monthsToPayoff === 1 ? 'month' : 'months'}
               </div>
-              <div className="mt-1 text-xs text-ny-text">
+              <div className="mt-1 text-xs tabular-nums text-ny-text">
                 Saves{' '}
                 <span className="font-bold text-ny-pink-text">
                   {format(strategyComparison.snowballSavings.interestSaved)}
@@ -720,16 +724,16 @@ export default function LoansPage() {
               <tbody className="divide-y divide-ny-line">
                 {amortization.schedule.slice(0, 60).map((row) => (
                   <tr key={row.month} className="hover:bg-ny-bg/60">
-                    <td className="whitespace-nowrap px-3 py-2 text-ny-muted">{row.month}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-ny-text">{row.date}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-text">{format(row.payment)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-mint-text">
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-ny-muted">{row.month}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-ny-text">{row.date}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-ny-text">{format(row.payment)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-ny-mint-text">
                       {format(row.principal)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-ny-pink-text">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-ny-pink-text">
                       {format(row.interest)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-ny-text">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums text-ny-text">
                       {format(row.endingBalance)}
                     </td>
                   </tr>
@@ -767,19 +771,19 @@ export default function LoansPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="rounded-[16px] bg-ny-mint-soft p-3.5">
             <div className="text-[11px] font-bold text-ny-mint-text">Owed to You</div>
-            <div className="mt-0.5 font-display text-base font-semibold text-ny-mint-text">
+            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-mint-text">
               {format(iouSummary.totalOwedToMe)}
             </div>
           </div>
           <div className="rounded-[16px] bg-ny-pink-soft p-3.5">
             <div className="text-[11px] font-bold text-ny-pink-text">You Owe Others</div>
-            <div className="mt-0.5 font-display text-base font-semibold text-ny-pink-text">
+            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-pink-text">
               {format(iouSummary.totalIOwe)}
             </div>
           </div>
           <div className="rounded-[16px] bg-ny-bg/60 p-3.5">
             <div className="text-[11px] font-bold text-ny-muted">Net Balance</div>
-            <div className="mt-0.5 font-display text-base font-semibold text-ny-text">
+            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-text">
               {format(iouSummary.netReimbursable, { signed: true })}
             </div>
           </div>

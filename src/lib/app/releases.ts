@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.1';
+export const APP_VERSION = '1.8.2';
 // Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
 // set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
 export const DEFAULT_SUPPORT_EMAIL = 'support@peeko.app';
@@ -17,6 +17,20 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.8.2',
+    date: '2026-12-03',
+    title: 'UI, Placement & Mobile Ergonomics Polish',
+    summary:
+      'Fixes perched Peeko mascot overlap on mobile Dashboard and invisible mascot dome on /login, tightens above-the-fold layout across mobile and desktop, removes duplicate dashboard/CTA clutter, and adds consistent modal close buttons and sticky action footers.',
+    highlights: [
+      'Anchored the perched PeekoMascot by its bottom rim so speech bubbles never push the mascot down over Safe-to-Spend badges on mobile, and staged Peeko on a high-contrast ink preview card on /login while surfacing mobile sign-in CTAs immediately above the fold',
+      'Replaced the duplicate bottom-right Upcoming Due Dates widget on / with Recent Activity, streamlined overdue bill actions inside Bills due soon, removed the duplicate Add Transaction button on /transactions, and added a compact mobile Filters drawer + full-width search bar',
+      'Unified Settings goal steppers + inputs into single inline controls, moved Peeko Assistant Clear History next to the activity log, widened the Loans payoff preset row, fixed /admin/bugs export bar wrapping and action separation, and added X close buttons + sticky footers + 44px mobile touch targets across overlays and form controls',
+      'Fixed dark-mode surface contrast on the Safe-to-Spend hero, bulk-actions bar, and /login guava Peeko icon; prevented mobile KPI label truncation and mid-number IDR breaks on /loans and /analytics; eliminated modal sticky-footer overlap/bottom gaps; and expanded touch hit areas on info tooltips and checkboxes',
+      'Rebranded all AI Money Coach surfaces across the sidebar, Command Palette, Dashboard, /ai-advisor (Peeko Assistant), Transactions, Annual Review, Settings, and feedback options to Peeko as the app mascot and personal money assistant',
+    ],
+  },
   {
     version: '1.8.1',
     date: '2026-12-02',

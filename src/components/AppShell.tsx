@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ArrowLeftRight,
-  Bot,
   Bug,
   ChevronLeft,
   ChevronRight,
@@ -40,19 +39,26 @@ import { BugReportModal } from './BugReportModal';
 import { FeatureRequestModal } from './FeatureRequestModal';
 import { MotionButton, PageTransition } from './MotionPrimitives';
 import { MobileBottomBar } from './MobileBottomBar';
-import { EyeLogo } from './ny/EyeLogo';
+import { PeekoMascot } from './ny/PeekoMascot';
 import { Wordmark } from './ny/Wordmark';
 import { useGlobalBurst } from './ny/BurstProvider';
 
 const emptySubscribe = () => () => {};
 
-const NAV_ITEMS = [
+interface NavItem {
+  href: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  isPeeko?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/transactions', label: 'Spending & Budgets', icon: ArrowLeftRight },
   { href: '/loans', label: 'Loans & Debt', icon: Landmark },
   { href: '/savings', label: 'Savings & Accounts', icon: Coins },
   { href: '/analytics', label: 'Forecast & Planning', icon: LineChart },
-  { href: '/ai-advisor', label: 'AI Money Coach', icon: Bot },
+  { href: '/ai-advisor', label: 'Ask Peeko', isPeeko: true },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -71,7 +77,7 @@ function SidebarSupportFooter({
         <button
           type="button"
           onClick={onOpenBugReport}
-          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[14px] bg-ny-sidebar-hover px-2 py-2 text-xs font-medium text-ny-sidebar-text transition-colors hover:text-ny-milk"
+          className="inline-flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-[14px] bg-ny-sidebar-hover px-2 py-2 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:text-ny-milk"
         >
           <Bug className="h-3.5 w-3.5 shrink-0 text-ny-guava" />
           <span>Report Bug</span>
@@ -79,7 +85,7 @@ function SidebarSupportFooter({
         <button
           type="button"
           onClick={onOpenFeatureRequest}
-          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[14px] bg-ny-sidebar-hover px-2 py-2 text-xs font-medium text-ny-sidebar-text transition-colors hover:text-ny-milk"
+          className="inline-flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-[14px] bg-ny-sidebar-hover px-2 py-2 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:text-ny-milk"
         >
           <Lightbulb className="h-3.5 w-3.5 shrink-0 text-ny-mint" />
           <span>Feature Idea</span>
@@ -234,16 +240,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const navItems = user?.isAdmin
+  const navItems: NavItem[] = user?.isAdmin
     ? [...NAV_ITEMS, { href: '/admin/bugs', label: 'Admin Feedback', icon: ShieldAlert }]
     : NAV_ITEMS;
 
   return (
     <div className="flex min-h-dvh w-full overflow-x-clip bg-ny-bg text-ny-text">
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-[210px] shrink-0 flex-col border-r border-ny-sidebar-hover bg-ny-sidebar px-3.5 py-6 text-ny-sidebar-text lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[228px] shrink-0 flex-col border-r border-ny-sidebar-hover bg-ny-sidebar px-3.5 py-6 text-ny-sidebar-text lg:flex">
         <div className="mb-6 flex items-center gap-2.5 px-1.5">
-          <EyeLogo size={34} variant="tile" />
+          <PeekoMascot variant="icon" size={36} rimTone="sidebar" />
           <div className="text-[19px] text-ny-milk">
             <Wordmark tone="onDark" />
           </div>
@@ -257,6 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? 'page' : undefined}
                 data-active={active ? 'true' : undefined}
                 className={`ny-nav relative flex min-h-10 items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] transition-[transform,background-color,color] duration-200 ${
                   active
@@ -264,7 +271,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : 'font-semibold text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                {item.isPeeko ? (
+                  <PeekoMascot
+                    variant="icon"
+                    size={20}
+                    rimTone={active ? 'guava' : 'sidebar'}
+                    label=""
+                  />
+                ) : (
+                  Icon && <Icon className="h-4 w-4 shrink-0" />
+                )}
                 <span className="leading-tight">{item.label}</span>
               </Link>
             );
@@ -296,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
                 <div className="mb-5 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <EyeLogo size={32} variant="tile" />
+                    <PeekoMascot variant="icon" size={34} rimTone="sidebar" />
                     <span className="text-[19px] text-ny-milk">
                       <Wordmark tone="onDark" />
                     </span>
@@ -318,6 +334,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-current={active ? 'page' : undefined}
                         data-active={active ? 'true' : undefined}
                         onClick={() => setMobileNavOpen(false)}
                         className={`ny-nav flex min-h-[44px] items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm ${
@@ -326,7 +343,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             : 'font-semibold text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk'
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        {item.isPeeko ? (
+                          <PeekoMascot
+                            variant="icon"
+                            size={20}
+                            rimTone={active ? 'guava' : 'sidebar'}
+                            label=""
+                          />
+                        ) : (
+                          Icon && <Icon className="h-4 w-4 shrink-0" />
+                        )}
                         {item.label}
                       </Link>
                     );
@@ -373,19 +399,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 aria-label="Previous month"
                 onClick={() => shiftMonth(-1)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ny-text transition-colors hover:bg-ny-track"
+                className="flex h-10 w-9 items-center justify-center rounded-full text-ny-text transition-colors hover:bg-ny-track sm:h-9"
                 title="Previous month"
               >
                 <ChevronLeft className="h-4 w-4" />
               </MotionButton>
-              <span className="min-w-[68px] whitespace-nowrap px-1 text-center text-xs font-bold text-ny-text sm:min-w-[96px] sm:px-2 sm:text-sm">
+              <span className="min-w-[68px] whitespace-nowrap px-1 text-center text-xs font-bold tabular-nums text-ny-text sm:min-w-[96px] sm:px-2 sm:text-sm">
                 {formatMonthLabel(month)}
               </span>
               <MotionButton
                 type="button"
                 aria-label="Next month"
                 onClick={() => shiftMonth(1)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ny-text transition-colors hover:bg-ny-track"
+                className="flex h-10 w-9 items-center justify-center rounded-full text-ny-text transition-colors hover:bg-ny-track sm:h-9"
                 title="Next month"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -397,6 +423,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {(!isOnline || pendingOfflineCount > 0) && (
               <button
                 type="button"
+                aria-label={
+                  !isOnline
+                    ? pendingOfflineCount > 0
+                      ? `Offline (${pendingOfflineCount} pending)`
+                      : 'Offline'
+                    : `Sync ${pendingOfflineCount} offline transaction(s)`
+                }
                 onClick={() => {
                   if (isOnline && pendingOfflineCount > 0) void syncOfflineQueue();
                 }}
@@ -484,7 +517,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   disabled={demoResetting}
                   onClick={() => void handleResetDemoData()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ny-field bg-ny-card px-3 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${demoResetting ? 'animate-spin' : ''}`} />
                   <span>{demoResetting ? 'Resetting...' : 'Reset Demo Data'}</span>
@@ -492,7 +525,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-ny-ink px-3 py-1.5 text-xs font-bold text-ny-milk transition-opacity hover:opacity-90 dark:bg-ny-guava dark:text-ny-ink"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-ink px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-opacity hover:opacity-90 dark:bg-ny-guava dark:text-ny-ink"
                 >
                   <span>Exit Demo / Sign In</span>
                 </button>

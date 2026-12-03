@@ -152,13 +152,13 @@ export function DataHealthPanel() {
   return (
     <div className="space-y-6">
       {/* Data Health Check */}
-      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 shadow-(--ny-shadow-card) sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-mint-soft text-ny-mint-text">
               <Activity className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-base font-semibold text-ny-text">Data Health &amp; Database Check</h2>
               <p className="text-xs text-ny-muted">
                 Spot uncategorized items, orphaned transfer legs, stale FX rates, and verify database integrity.
@@ -170,7 +170,7 @@ export function DataHealthPanel() {
             type="button"
             disabled={maintBusy}
             onClick={() => void handleMaintenance()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-mint bg-ny-mint-soft px-4 py-1.5 text-xs font-bold text-ny-mint-text transition-colors hover:bg-ny-mint hover:text-ny-ink disabled:opacity-50"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border-[1.5px] border-ny-mint bg-ny-mint-soft px-4 py-1.5 text-xs font-bold text-ny-mint-text transition-colors hover:bg-ny-mint hover:text-ny-ink disabled:opacity-50 sm:self-auto"
           >
             <Database className="h-3.5 w-3.5" />
             {maintBusy ? 'Checking...' : 'Run Database Health Check'}
@@ -198,7 +198,7 @@ export function DataHealthPanel() {
                   <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.uncategorizedCount}</div>
+              <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-ny-text">{report.uncategorizedCount}</div>
               <Link
                 href="/transactions"
                 className="mt-1 inline-block text-[11px] font-bold text-ny-pink-text hover:underline"
@@ -218,7 +218,7 @@ export function DataHealthPanel() {
                   <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.orphanedTransferCount}</div>
+              <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-ny-text">{report.orphanedTransferCount}</div>
               <p className="mt-1 text-[11px] text-ny-muted">
                 Missing source or destination account
               </p>
@@ -235,7 +235,7 @@ export function DataHealthPanel() {
                   <AlertCircle className="h-4 w-4 text-ny-pink-text" />
                 )}
               </div>
-              <div className="mt-1 font-display text-2xl font-semibold text-ny-text">{report.staleFxCount}</div>
+              <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-ny-text">{report.staleFxCount}</div>
               <p className="mt-1 text-[11px] text-ny-muted">
                 {report.staleFxCount > 0
                   ? report.staleFxCurrencies.map((c) => c.currency).join(', ')
@@ -247,7 +247,7 @@ export function DataHealthPanel() {
       </div>
 
       {/* Opt-In Self-Hosted Webhook Notifications */}
-      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 sm:p-6">
+      <div className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-5 shadow-(--ny-shadow-card) sm:p-6">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
             <BellRing className="h-4 w-4" />

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Eye, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, Eye, FileText, Paperclip, Trash2, Upload, X } from 'lucide-react';
 import { fetchJson, invalidateAllFinanceQueries, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
 import { FileDropzone, FormField } from './form';
@@ -123,7 +123,7 @@ export function ReceiptVaultModal({
 
   return (
     <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-2xl">
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="mb-4 flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
             <Paperclip className="h-4 w-4" />
@@ -137,6 +137,14 @@ export function ReceiptVaultModal({
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          aria-label="Close receipt vault"
+          onClick={onClose}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
 
       <div className="space-y-4">

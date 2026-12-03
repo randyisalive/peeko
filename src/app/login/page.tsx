@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Contrast, Play, ShieldCheck, Sun } from 'lucide-react';
 import { useFinance } from '@/components/FinanceContext';
 import { MotionButton } from '@/components/MotionPrimitives';
-import { EyeLogo, HeroEye } from '@/components/ny/EyeLogo';
+import { PeekoMascot } from '@/components/ny/PeekoMascot';
 import { Wordmark } from '@/components/ny/Wordmark';
 import { useGlobalBurst } from '@/components/ny/BurstProvider';
 import { sanitizeNextPath } from '@/lib/auth/client-utils';
@@ -83,9 +83,9 @@ function LoginCard() {
       </div>
 
       {/* Left Guava Brand Hero */}
-      <section className="relative flex flex-col justify-between bg-ny-guava px-6 py-8 text-ny-ink sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+      <section className="relative order-2 flex flex-col justify-between bg-ny-guava px-6 py-8 text-ny-ink sm:px-10 sm:py-10 lg:order-1 lg:px-12 lg:py-12">
         <div className="flex items-center gap-2.5">
-          <EyeLogo size={36} variant="mark" />
+          <PeekoMascot variant="icon" size={38} rimTone="guava" />
           <span className="text-xl text-ny-ink">
             <Wordmark tone="plain" />
           </span>
@@ -95,7 +95,20 @@ function LoginCard() {
           <div className="rounded-full bg-ny-milk/90 px-3.5 py-1 text-xs font-bold tracking-wide text-ny-ink">
             Safe-to-spend clarity
           </div>
-          <HeroEye size={210} variant="guava" follow className="max-w-full" />
+          <div className="w-full max-w-xs rounded-[24px] bg-ny-milk p-3 pt-16 shadow-(--ny-shadow-card)">
+            <div className="relative rounded-[18px] bg-ny-ink px-4 py-3.5 text-ny-milk">
+              <PeekoMascot variant="stage" perched mood="curious" width={128} pawStroke="#1F1B3A" />
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-ny-sidebar-text">
+                <span>Safe to spend today</span>
+                <span className="rounded-full bg-ny-mint px-2.5 py-0.5 text-[10px] font-bold text-ny-ink">
+                  On Track
+                </span>
+              </div>
+              <div className="mt-1 font-display text-xl font-semibold text-ny-milk">
+                Bills &amp; goals covered
+              </div>
+            </div>
+          </div>
           <div className="max-w-md space-y-3">
             <h2 className="font-display text-3xl leading-[1.12] font-semibold tracking-tight text-ny-ink sm:text-[42px]">
               Know what&apos;s left to spend.
@@ -112,10 +125,10 @@ function LoginCard() {
       </section>
 
       {/* Right Sign-In Card Panel */}
-      <section className="flex items-center justify-center bg-ny-bg px-4 py-10 sm:px-8 lg:px-12">
+      <section className="order-1 flex items-center justify-center bg-ny-bg px-4 pt-16 pb-10 sm:px-8 lg:order-2 lg:py-12">
         <div className="ny-rise w-full max-w-md rounded-[26px] border border-ny-line bg-ny-card p-6 shadow-(--ny-shadow-card) sm:p-9">
           <div className="flex items-center gap-3">
-            <EyeLogo size={42} variant="tile" />
+            <PeekoMascot variant="icon" size={42} rimTone="card" />
             <span className="text-lg text-ny-text">
               <Wordmark tone="onLight" />
             </span>

@@ -421,34 +421,50 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
 
   return (
     <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-lg">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-ny-text">
-          {initialTx?.id ? 'Edit Transaction' : 'New Transaction'}
-        </h2>
-        <div className="flex items-center gap-2">
-          {!initialTx?.id && (
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink">
-              <Camera className="h-3.5 w-3.5 text-ny-guava" />
-              {scanningReceipt ? 'Reading receipt...' : 'Scan Receipt Photo'}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleReceiptUpload}
-                disabled={scanningReceipt}
-                className="hidden"
-              />
-            </label>
-          )}
-          <button
-            type="button"
-            aria-label="Close modal"
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      <div className="mb-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold text-ny-text">
+            {initialTx?.id ? 'Edit Transaction' : 'New Transaction'}
+          </h2>
+          <div className="flex items-center gap-2">
+            {!initialTx?.id && (
+              <label className="hidden min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink sm:inline-flex">
+                <Camera className="h-3.5 w-3.5 text-ny-guava" />
+                {scanningReceipt ? 'Reading receipt...' : 'Scan Receipt Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleReceiptUpload}
+                  disabled={scanningReceipt}
+                  className="hidden"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              aria-label="Close modal"
+              onClick={onClose}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
+        {!initialTx?.id && (
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink sm:hidden">
+            <Camera className="h-3.5 w-3.5 text-ny-guava" />
+            {scanningReceipt ? 'Reading receipt...' : 'Scan Receipt Photo'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleReceiptUpload}
+              disabled={scanningReceipt}
+              className="hidden"
+            />
+          </label>
+        )}
       </div>
 
       {ocrStatus && (
@@ -550,7 +566,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               />
               {splitEnabled && (
                 <span
-                  className={`text-xs font-bold ${
+                  className={`text-xs font-bold tabular-nums ${
                     remainingMinor === 0
                       ? 'text-ny-mint-text'
                       : 'text-ny-pink-text'
@@ -611,7 +627,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
                             prev.map((r, i) => (i === idx ? { ...r, note: e.target.value } : r))
                           )
                         }
-                        className="h-9 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 py-1.5 text-base text-ny-text outline-none focus:border-ny-guava sm:col-span-3 sm:w-full sm:text-xs"
+                        className="h-11 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 py-1.5 text-base text-ny-text outline-none focus:border-ny-guava sm:col-span-3 sm:h-9 sm:w-full sm:text-xs"
                       />
                       <button
                         type="button"
@@ -751,7 +767,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
               suggestions={['groceries', 'fixed', 'work', 'travel']}
             />
           </FormField>
-          <FormField label="Private Note" hint="Never shared with AI">
+          <FormField label="Private Note" hint="Never shared with Peeko">
             <input
               type="text"
               placeholder="Optional private note"
@@ -813,7 +829,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
           </div>
         )}
 
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        <div className="sticky -bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-ny-line bg-ny-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xs sm:-bottom-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6 sm:pb-4">
           <button
             type="button"
             onClick={onClose}

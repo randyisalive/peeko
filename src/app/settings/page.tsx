@@ -33,19 +33,18 @@ import {
   FileDropzone,
   FormField,
   PasswordInput,
-  PercentInput,
   RadixSegmentedControl,
   RadixSelect,
   RadixSwitch,
 } from '@/components/form';
 import { useGlobalBurst } from '@/components/ny/BurstProvider';
+import { PeekoMascot } from '@/components/ny/PeekoMascot';
 import {
   NyBanner,
   NyButton,
   NyCard,
   NyPageHeader,
   NyPill,
-  NyStepper,
 } from '@/components/ny/ui';
 import { CURRENCIES } from '@/lib/finance/currency';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
@@ -519,7 +518,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <NyPageHeader
         title="Settings"
-        subtitle="Choose your currency and theme, connect your AI assistant, set an app lock, and back up your data."
+        subtitle="Choose your currency and theme, set your money goals, connect Peeko Assistant, and back up your data."
         actions={
           <NyButton
             type="submit"
@@ -582,84 +581,152 @@ export default function SettingsPage() {
             </FormField>
 
             <FormField label="Emergency Backup Goal (Months)">
-              <div className="space-y-2">
-                <NyStepper
-                  valueDisplay={`${efMonths} mo`}
-                  onDecrement={() => setEfMonths((v) => Math.max(1, v - 1))}
-                  onIncrement={() => setEfMonths((v) => Math.min(36, v + 1))}
-                  disableDecrement={efMonths <= 1}
-                  disableIncrement={efMonths >= 36}
-                  decrementLabel="Decrease emergency backup months"
-                  incrementLabel="Increase emergency backup months"
-                  className="w-full justify-between"
-                />
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  aria-label="Emergency Backup Goal Months input"
-                  min={1}
-                  max={36}
-                  value={efMonths}
-                  onChange={(e) => setEfMonths(Number(e.target.value))}
-                  className="h-10 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-1.5 text-base tabular-nums text-ny-text outline-none focus:border-ny-guava sm:text-xs"
-                />
+              <div className="flex h-11 items-center gap-1.5 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-1 transition focus-within:border-ny-guava">
+                <button
+                  type="button"
+                  aria-label="Decrease emergency backup months"
+                  disabled={efMonths <= 1}
+                  onClick={() => setEfMonths((v) => Math.max(1, v - 1))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Emergency Backup Goal Months input"
+                    min={1}
+                    max={36}
+                    value={efMonths}
+                    onChange={(e) => setEfMonths(Number(e.target.value))}
+                    className="w-12 bg-transparent text-center font-display text-base font-semibold tabular-nums text-ny-text outline-none sm:text-sm"
+                  />
+                  <span className="text-xs font-semibold text-ny-muted">mo</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Increase emergency backup months"
+                  disabled={efMonths >= 36}
+                  onClick={() => setEfMonths((v) => Math.min(36, v + 1))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-mint-soft hover:text-ny-mint-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
             </FormField>
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-3 sm:items-end">
             <FormField label="Essentials Goal (%)">
-              <div className="space-y-2">
-                <NyStepper
-                  valueDisplay={`${needsPct}%`}
-                  onDecrement={() => setNeedsPct((v) => Math.max(0, v - 5))}
-                  onIncrement={() => setNeedsPct((v) => Math.min(100, v + 5))}
-                  disableDecrement={needsPct <= 0}
-                  disableIncrement={needsPct >= 100}
-                  decrementLabel="Decrease Essentials percentage"
-                  incrementLabel="Increase Essentials percentage"
-                  className="w-full justify-between"
-                />
-                <PercentInput
-                  value={String(needsPct)}
-                  onChange={(v) => setNeedsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-                />
+              <div className="flex h-11 items-center gap-1.5 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-1 transition focus-within:border-ny-guava">
+                <button
+                  type="button"
+                  aria-label="Decrease Essentials percentage"
+                  disabled={needsPct <= 0}
+                  onClick={() => setNeedsPct((v) => Math.max(0, v - 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Essentials Goal percentage"
+                    min={0}
+                    max={100}
+                    value={needsPct}
+                    onChange={(e) =>
+                      setNeedsPct(Math.min(100, Math.max(0, parseInt(e.target.value || '0', 10) || 0)))
+                    }
+                    className="w-12 bg-transparent text-center font-display text-base font-semibold tabular-nums text-ny-text outline-none sm:text-sm"
+                  />
+                  <span className="text-xs font-semibold text-ny-muted">%</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Increase Essentials percentage"
+                  disabled={needsPct >= 100}
+                  onClick={() => setNeedsPct((v) => Math.min(100, v + 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-mint-soft hover:text-ny-mint-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
             </FormField>
             <FormField label="Fun & Extras Goal (%)">
-              <div className="space-y-2">
-                <NyStepper
-                  valueDisplay={`${wantsPct}%`}
-                  onDecrement={() => setWantsPct((v) => Math.max(0, v - 5))}
-                  onIncrement={() => setWantsPct((v) => Math.min(100, v + 5))}
-                  disableDecrement={wantsPct <= 0}
-                  disableIncrement={wantsPct >= 100}
-                  decrementLabel="Decrease Fun and Extras percentage"
-                  incrementLabel="Increase Fun and Extras percentage"
-                  className="w-full justify-between"
-                />
-                <PercentInput
-                  value={String(wantsPct)}
-                  onChange={(v) => setWantsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-                />
+              <div className="flex h-11 items-center gap-1.5 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-1 transition focus-within:border-ny-guava">
+                <button
+                  type="button"
+                  aria-label="Decrease Fun and Extras percentage"
+                  disabled={wantsPct <= 0}
+                  onClick={() => setWantsPct((v) => Math.max(0, v - 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Fun and Extras Goal percentage"
+                    min={0}
+                    max={100}
+                    value={wantsPct}
+                    onChange={(e) =>
+                      setWantsPct(Math.min(100, Math.max(0, parseInt(e.target.value || '0', 10) || 0)))
+                    }
+                    className="w-12 bg-transparent text-center font-display text-base font-semibold tabular-nums text-ny-text outline-none sm:text-sm"
+                  />
+                  <span className="text-xs font-semibold text-ny-muted">%</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Increase Fun and Extras percentage"
+                  disabled={wantsPct >= 100}
+                  onClick={() => setWantsPct((v) => Math.min(100, v + 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-mint-soft hover:text-ny-mint-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
             </FormField>
             <FormField label="Savings & Debt Goal (%)">
-              <div className="space-y-2">
-                <NyStepper
-                  valueDisplay={`${savingsPct}%`}
-                  onDecrement={() => setSavingsPct((v) => Math.max(0, v - 5))}
-                  onIncrement={() => setSavingsPct((v) => Math.min(100, v + 5))}
-                  disableDecrement={savingsPct <= 0}
-                  disableIncrement={savingsPct >= 100}
-                  decrementLabel="Decrease Savings and Debt percentage"
-                  incrementLabel="Increase Savings and Debt percentage"
-                  className="w-full justify-between"
-                />
-                <PercentInput
-                  value={String(savingsPct)}
-                  onChange={(v) => setSavingsPct(Math.min(100, parseInt(v || '0', 10) || 0))}
-                />
+              <div className="flex h-11 items-center gap-1.5 rounded-[14px] border-[1.5px] border-ny-field bg-ny-card p-1 transition focus-within:border-ny-guava">
+                <button
+                  type="button"
+                  aria-label="Decrease Savings and Debt percentage"
+                  disabled={savingsPct <= 0}
+                  onClick={() => setSavingsPct((v) => Math.max(0, v - 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Savings and Debt Goal percentage"
+                    min={0}
+                    max={100}
+                    value={savingsPct}
+                    onChange={(e) =>
+                      setSavingsPct(Math.min(100, Math.max(0, parseInt(e.target.value || '0', 10) || 0)))
+                    }
+                    className="w-12 bg-transparent text-center font-display text-base font-semibold tabular-nums text-ny-text outline-none sm:text-sm"
+                  />
+                  <span className="text-xs font-semibold text-ny-muted">%</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Increase Savings and Debt percentage"
+                  disabled={savingsPct >= 100}
+                  onClick={() => setSavingsPct((v) => Math.min(100, v + 5))}
+                  className="ny-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ny-track text-sm font-bold text-ny-text transition-colors hover:bg-ny-mint-soft hover:text-ny-mint-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
             </FormField>
           </div>
@@ -712,14 +779,19 @@ export default function SettingsPage() {
           </div>
         </NyCard>
 
-        {/* AI Connection (9Router) */}
+        {/* Peeko Assistant Connection (9Router) */}
         <NyCard className={`p-4 sm:p-6 ${testShake ? 'ny-shake' : ''}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-base font-semibold text-ny-text">AI Connection (9Router)</h2>
-              <p className="text-xs text-ny-muted">
-                Connect your local 9Router AI service to unlock money checkups, chat, auto-sorting, and receipt scanning.
-              </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <PeekoMascot variant="icon" size={24} rimTone="card" label="" className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-base font-semibold text-ny-text">
+                  Peeko Assistant Connection (9Router)
+                </h2>
+                <p className="text-xs text-ny-muted">
+                  Connect your local 9Router service to power Peeko&apos;s money checkups, chat, auto-sorting, and receipt scanning.
+                </p>
+              </div>
             </div>
             <NyButton
               type="button"
@@ -727,6 +799,7 @@ export default function SettingsPage() {
               size="sm"
               onClick={handleTestConnection}
               disabled={testing}
+              className="shrink-0 self-start"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${testing ? 'animate-spin' : ''}`} />
               {testing ? 'Testing...' : 'Test Connection'}
@@ -766,7 +839,7 @@ export default function SettingsPage() {
             </div>
 
             {availableModels.length > 0 && (
-              <FormField label="Choose an Available AI Model">
+              <FormField label="Choose an Available Model">
                 <RadixSelect
                   value={availableModels.includes(model) ? model : ''}
                   onValueChange={(val) => {
@@ -781,7 +854,7 @@ export default function SettingsPage() {
               </FormField>
             )}
 
-            <FormField label="Default AI Model">
+            <FormField label="Default Peeko Model">
               <input
                 type="text"
                 placeholder="e.g., combo-smart"
@@ -802,7 +875,7 @@ export default function SettingsPage() {
                 ) : (
                   <ChevronDown className="h-4 w-4" />
                 )}
-                Advanced AI model settings
+                Advanced Peeko model settings
               </button>
 
               {showAdvancedAi && (
@@ -1406,7 +1479,7 @@ export default function SettingsPage() {
         <p className="mt-3 text-xs leading-relaxed text-ny-muted">
           Peeko helps you peek at what&apos;s left to spend — a multi-account personal finance workspace for everyday spending,
           monthly budgets, statement reconciliation, loans &amp; debt payoff, net worth, receipts
-          vault, and optional AI insights — isolated per Google account in PostgreSQL.
+          vault, and optional Peeko Assistant insights — isolated per Google account in PostgreSQL.
         </p>
 
         <div className="mt-4 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3">

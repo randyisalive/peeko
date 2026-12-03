@@ -37,7 +37,7 @@ export function RadixCheckbox({
       checked={checked}
       onCheckedChange={(val) => onCheckedChange(val === true)}
       disabled={disabled}
-      className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-ny-field bg-ny-card transition disabled:cursor-not-allowed disabled:opacity-50 ${CHECKED_CLASS[accent]} ${className}`}
+      className={`relative flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-ny-field bg-ny-card transition after:absolute after:-inset-2 after:content-[''] disabled:cursor-not-allowed disabled:opacity-50 ${CHECKED_CLASS[accent]} ${className}`}
     >
       <Checkbox.Indicator>
         <Check className="h-3.5 w-3.5 stroke-[2.5]" />

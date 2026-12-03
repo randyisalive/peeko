@@ -13,7 +13,7 @@ test.describe('v1.7.1 Triage — IDR Loan Payment Reduction, Paid-Off Bar & Mobi
     expect(resetRes.ok()).toBeTruthy();
 
     const settingsRes = await page.request.patch('/api/settings', {
-      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.1', onboardingCompleted: true },
+      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.2', onboardingCompleted: true },
     });
     expect(settingsRes.ok()).toBeTruthy();
 
@@ -210,7 +210,7 @@ test.describe('v1.7.1 Triage — IDR Loan Payment Reduction, Paid-Off Bar & Mobi
     const resetRes = await page.request.post('/api/seed', { data: { action: 'reset' } });
     expect(resetRes.ok()).toBeTruthy();
     await page.request.patch('/api/settings', {
-      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.1', onboardingCompleted: true },
+      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.2', onboardingCompleted: true },
     });
 
     const today = new Date().toISOString().slice(0, 10);
@@ -283,7 +283,7 @@ test.describe('v1.7.1 Triage — IDR Loan Payment Reduction, Paid-Off Bar & Mobi
     expect(resetRes.ok()).toBeTruthy();
 
     await page.request.patch('/api/settings', {
-      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.1', onboardingCompleted: true },
+      data: { currency: 'IDR', theme: 'light', lastSeenVersion: '1.8.2', onboardingCompleted: true },
     });
 
     const accRes = await page.request.post('/api/accounts', {

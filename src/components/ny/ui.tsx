@@ -3,6 +3,7 @@
 import React from 'react';
 import { useGlobalBurst } from './BurstProvider';
 import { NyInfoTooltip } from './InfoTooltip';
+import { PeekoMascot } from './PeekoMascot';
 
 export { NyInfoTooltip };
 
@@ -80,15 +81,15 @@ export function NyStatCard({
 
   return (
     <NyCard className={className}>
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-ny-muted">
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate">{label}</span>
+      <div className="flex items-start justify-between gap-2 text-xs font-medium text-ny-muted">
+        <span className="flex min-w-0 items-center gap-1 leading-snug">
+          <span className="min-w-0 break-words">{label}</span>
           {helpText && <NyInfoTooltip label={label} text={helpText} />}
         </span>
         {icon && <span className="shrink-0">{icon}</span>}
       </div>
       <div
-        className={`mt-1.5 break-words font-display text-2xl font-semibold tabular-nums ${valueToneClass}`}
+        className={`mt-1.5 break-words font-display text-xl font-semibold tabular-nums sm:text-2xl ${valueToneClass}`}
       >
         {value}
       </div>
@@ -146,7 +147,7 @@ export function NyButton({
       : variant === 'mint'
         ? 'bg-ny-mint-soft text-ny-mint-text font-bold border border-transparent'
         : variant === 'outline'
-          ? 'bg-ny-card text-ny-text font-bold border-[1.5px] border-ny-ink dark:border-ny-field'
+          ? 'bg-ny-card text-ny-text font-bold border-[1.5px] border-ny-field hover:border-ny-ink dark:border-ny-field dark:hover:border-ny-lilac'
           : 'bg-ny-track text-ny-text font-bold border border-transparent hover:bg-ny-pink-soft hover:text-ny-pink-text';
 
   const sizeClass =
@@ -190,7 +191,7 @@ export function NyTabs<T extends string>({
             className={`ny-press min-h-10 cursor-pointer whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold sm:text-sm ${
               active
                 ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
-                : 'border-ny-line bg-ny-card text-ny-muted hover:border-ny-field hover:bg-ny-bg hover:text-ny-text dark:hover:border-ny-lilac/60 dark:hover:bg-ny-sidebar-hover'
+                : 'border-ny-line bg-ny-card text-ny-muted hover:border-ny-field hover:bg-ny-bg hover:text-ny-text dark:hover:border-ny-lilac/60 dark:hover:bg-ny-track'
             }`}
           >
             {tab.label}
@@ -306,12 +307,14 @@ export function NyBanner({
 
 export function NyEmptyState({
   icon,
+  perchedMascot = false,
   title,
   description,
   action,
   className = '',
 }: {
   icon?: React.ReactNode;
+  perchedMascot?: boolean;
   title: string;
   description: string;
   action?: React.ReactNode;
@@ -319,8 +322,11 @@ export function NyEmptyState({
 }) {
   return (
     <div
-      className={`rounded-[22px] border-2 border-dashed border-ny-field bg-ny-card p-6 text-center sm:p-8 ${className}`}
+      className={`rounded-[22px] border-2 border-dashed border-ny-field bg-ny-card p-6 text-center sm:p-8 ${
+        perchedMascot ? 'relative mt-20 pt-8' : ''
+      } ${className}`}
     >
+      {perchedMascot && <PeekoMascot variant="stage" mood="curious" width={120} />}
       {icon && <div className="mx-auto mb-3 flex justify-center">{icon}</div>}
       <h2 className="font-display text-lg font-semibold text-ny-text">{title}</h2>
       <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ny-muted sm:text-sm">

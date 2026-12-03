@@ -4,12 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowDownRight,
+  ArrowLeftRight,
   ArrowUpRight,
-  Bot,
-  CalendarClock,
-  CheckCircle2,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -20,12 +17,10 @@ import {
   NetWorthTrendChart,
 } from '@/components/DashboardCharts';
 import { useFinance } from '@/components/FinanceContext';
-import { MotionButton } from '@/components/MotionPrimitives';
-import { EyeLogo, HeroEye } from '@/components/ny/EyeLogo';
+import { PeekoMascot, type PeekoMascotMood } from '@/components/ny/PeekoMascot';
 import { useGlobalBurst } from '@/components/ny/BurstProvider';
 import { useTween } from '@/components/ny/useTween';
 import {
-  NyBanner,
   NyButton,
   NyCard,
   NyCheckCircle,
@@ -193,6 +188,21 @@ export default function DashboardPage() {
 
   const overdueBills = data?.overdueRecurring ?? [];
 
+  let mascotMood: PeekoMascotMood = 'curious';
+  let mascotSpeech: string | undefined;
+  let mascotSpeechTone: 'neutral' | 'mint' | 'pink' = 'neutral';
+  if (sts) {
+    if (sts.remainingDaily < 0 || sts.remainingMonthly < 0) {
+      mascotMood = 'reassuring';
+      mascotSpeech = "Let's take it easy today";
+      mascotSpeechTone = 'pink';
+    } else if ((data?.cashFlow.savingsRate ?? 0) >= 20) {
+      mascotMood = 'happy';
+      mascotSpeech = 'Great savings pace!';
+      mascotSpeechTone = 'mint';
+    }
+  }
+
   return (
     <div className="space-y-6">
       <NyPageHeader
@@ -203,7 +213,7 @@ export default function DashboardPage() {
       {/* Empty State Onboarding Banner */}
       {data && !data.hasData && (
         <NyEmptyState
-          icon={<EyeLogo size={52} variant="mark" />}
+          perchedMascot
           title="Nothing tracked yet"
           description="Set up your starter accounts with the 1-minute wizard or add your first transaction below."
           action={
@@ -220,41 +230,21 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Overdue Recurring Bills Alert */}
-      {overdueBills.length > 0 && (
-        <div className="ny-fade-up overflow-hidden">
-          <NyBanner tone="pink">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-ny-pink-text">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>
-                  {overdueBills.length} upcoming bill(s) ready to mark as paid:
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {overdueBills.map((item) => (
-                  <MotionButton
-                    key={item.id}
-                    type="button"
-                    onClick={(e) => void handleLogOverdue(item.id, e)}
-                    className="inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-full border border-ny-blush bg-ny-card px-3.5 py-1.5 text-left text-xs font-bold text-ny-text transition-colors hover:border-ny-guava"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
-                    <span>
-                      Mark {item.name} paid ({format(item.amount)}) · due {item.nextDueDate}
-                    </span>
-                  </MotionButton>
-                ))}
-              </div>
-            </div>
-          </NyBanner>
-        </div>
-      )}
-
       {/* Safe-to-Spend Ink Hero Card + Bills Due Soon */}
       {sts && (
-        <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-          <section className="ny-rise min-w-0 rounded-[22px] border border-transparent bg-ny-ink p-5 text-ny-milk shadow-(--ny-shadow-card) dark:border-ny-line sm:p-6">
+        <div
+          className={`grid gap-5 lg:grid-cols-[1.55fr_1fr] ${
+            mascotSpeech ? 'pt-24' : 'pt-16'
+          }`}
+        >
+          <section className="ny-rise relative min-w-0 rounded-[22px] border border-transparent bg-ny-ink p-5 text-ny-milk shadow-(--ny-shadow-card) dark:border-ny-line sm:p-6">
+            <PeekoMascot
+              variant="stage"
+              mood={mascotMood}
+              speechText={mascotSpeech}
+              speechTone={mascotSpeechTone}
+              pawStroke="#1F1B3A"
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display text-sm font-semibold text-ny-milk/85">
@@ -283,15 +273,14 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/ai-advisor"
-                className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-guava hover:text-ny-ink"
+                className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-guava hover:text-ny-ink dark:bg-ny-track"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Get AI Money Tips
+                Ask Peeko
               </Link>
             </div>
 
             <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-center">
-              <HeroEye size={132} variant="ink" follow className="shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold tracking-wide text-ny-sidebar-text uppercase">
                   Safe to spend today
@@ -303,7 +292,7 @@ export default function DashboardPage() {
                 >
                   {format(Math.round(tweenDaily))}
                 </div>
-                <p className="mt-1 text-xs text-ny-sidebar-text">
+                <p className="mt-1 text-xs tabular-nums text-ny-sidebar-text">
                   Per week: <strong className="text-ny-milk">{format(Math.round(tweenWeekly))}</strong> ·
                   This month:{' '}
                   <strong className="text-ny-milk">{format(Math.round(tweenMonthly))}</strong> of{' '}
@@ -311,11 +300,11 @@ export default function DashboardPage() {
                 </p>
 
                 <div className="mt-4">
-                  <div className="mb-1.5 flex justify-between text-xs text-ny-sidebar-text">
+                  <div className="mb-1.5 flex justify-between text-xs tabular-nums text-ny-sidebar-text">
                     <span>Extra Spending Used: {format(sts.spentSoFar)}</span>
                     <span className="font-bold text-ny-milk">{sts.usedPct}% used</span>
                   </div>
-                  <div className="ny-bar h-2.5 w-full overflow-hidden rounded-[9px] bg-ny-sidebar-hover">
+                  <div className="ny-bar h-2.5 w-full overflow-hidden rounded-[9px] bg-ny-sidebar-hover dark:bg-ny-track">
                     <i
                       className="bg-ny-guava"
                       style={{ width: `${Math.min(100, Math.max(0, sts.usedPct))}%` }}
@@ -326,29 +315,29 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
-              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
                 <div className="text-ny-sidebar-text">Income</div>
-                <div className="truncate font-bold text-ny-mint">
+                <div className="truncate font-bold tabular-nums text-ny-mint">
                   +{format(sts.monthlyIncome)}
                 </div>
               </div>
-              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
                 <div className="text-ny-sidebar-text">Regular Bills</div>
-                <div className="truncate font-bold text-ny-milk">−{format(sts.fixedBills)}</div>
+                <div className="truncate font-bold tabular-nums text-ny-milk">−{format(sts.fixedBills)}</div>
               </div>
-              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
                 <div className="text-ny-sidebar-text">Loan Payments</div>
-                <div className="truncate font-bold text-ny-milk">
+                <div className="truncate font-bold tabular-nums text-ny-milk">
                   −{format(sts.minimumLoanPayments)}
                 </div>
               </div>
-              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2">
+              <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
                 <div className="text-ny-sidebar-text">Savings Goals</div>
-                <div className="truncate font-bold text-ny-milk">−{format(sts.savingsTargets)}</div>
+                <div className="truncate font-bold tabular-nums text-ny-milk">−{format(sts.savingsTargets)}</div>
               </div>
-              <div className="col-span-2 min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 sm:col-span-1">
+              <div className="col-span-2 min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90 sm:col-span-1">
                 <div className="text-ny-sidebar-text">Extra Spending</div>
-                <div className="truncate font-bold text-ny-blush">−{format(sts.spentSoFar)}</div>
+                <div className="truncate font-bold tabular-nums text-ny-blush">−{format(sts.spentSoFar)}</div>
               </div>
             </div>
           </section>
@@ -356,12 +345,17 @@ export default function DashboardPage() {
           <NyCard className="flex flex-col justify-between">
             <div>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <h2 className="truncate font-display text-lg font-semibold text-ny-text">Bills due soon</h2>
                   <NyInfoTooltip
                     label="Bills due soon"
                     text="Upcoming regular bills and loan payments due soon. Tap the check circle to record a payment and update Free-to-spend left."
                   />
+                  {overdueBills.length > 0 && (
+                    <NyPill tone="pink" className="shrink-0 text-[10px]">
+                      {overdueBills.length} due now
+                    </NyPill>
+                  )}
                 </div>
                 <Link
                   href="/transactions"
@@ -564,40 +558,58 @@ export default function DashboardPage() {
             <NyCard>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <CalendarClock className="h-4 w-4 shrink-0 text-ny-guava" />
+                  <ArrowLeftRight className="h-4 w-4 shrink-0 text-ny-guava" />
                   <h3 className="truncate font-display text-base font-semibold text-ny-text">
-                    Upcoming Due Dates
+                    Recent Activity
                   </h3>
                   <NyInfoTooltip
-                    label="Upcoming Due Dates"
-                    text="Scheduled regular bills and minimum loan payments due within the next 30 days."
+                    label="Recent Activity"
+                    text="Your latest logged income, expenses, and transfers for this month."
                   />
                 </div>
                 <Link
                   href="/transactions"
                   className="shrink-0 text-xs font-bold text-ny-pink-text hover:underline"
                 >
-                  View all
+                  View all →
                 </Link>
               </div>
-              {data.upcomingItems.length === 0 ? (
+              {data.recentTransactions.length === 0 ? (
                 <p className="text-xs text-ny-muted">
-                  No upcoming bills or loan due dates in the next 30 days.
+                  No transactions logged for {month} yet.
                 </p>
               ) : (
-                <ul className="space-y-2.5">
-                  {data.upcomingItems.map((item) => (
+                <ul className="space-y-2">
+                  {data.recentTransactions.slice(0, 5).map((tx) => (
                     <li
-                      key={`upcoming-${item.id}`}
+                      key={`recent-${tx.id}`}
                       className="flex items-center justify-between gap-3 rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2 text-xs"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-bold text-ny-text">{item.name}</div>
-                        <div className="text-[11px] text-ny-muted">
-                          {item.dueDate} · {item.kind === 'loan' ? 'Loan Payment' : 'Regular Bill'}
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: tx.categoryColor || 'var(--ny-guava)' }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-bold text-ny-text">{tx.description}</div>
+                          <div className="truncate text-[11px] text-ny-muted">
+                            {tx.date} · {tx.categoryName}
+                          </div>
                         </div>
                       </div>
-                      <div className="shrink-0 font-bold text-ny-text">{format(item.amount)}</div>
+                      <div
+                        className={`shrink-0 font-display text-xs font-semibold tabular-nums ${
+                          tx.type === 'income'
+                            ? 'text-ny-mint-text'
+                            : tx.type === 'transfer'
+                              ? 'text-ny-pink-text'
+                              : 'text-ny-text'
+                        }`}
+                      >
+                        {tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ '}
+                        {format(tx.amount)}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -607,20 +619,20 @@ export default function DashboardPage() {
             <NyCard>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Bot className="h-4 w-4 shrink-0 text-ny-guava" />
+                  <PeekoMascot variant="icon" size={22} rimTone="card" label="" />
                   <h3 className="truncate font-display text-base font-semibold text-ny-text">
-                    Latest AI Checkup
+                    Latest Peeko Checkup
                   </h3>
                   <NyInfoTooltip
-                    label="Latest AI Checkup"
-                    text="Your most recent AI Money Coach summary highlighting spending balance and recommended actions."
+                    label="Latest Peeko Checkup"
+                    text="Peeko's most recent money checkup summary highlighting spending balance and recommended actions."
                   />
                 </div>
                 <Link
                   href="/ai-advisor"
                   className="shrink-0 text-xs font-bold text-ny-pink-text hover:underline"
                 >
-                  Open AI Coach →
+                  Ask Peeko →
                 </Link>
               </div>
               {data.latestReport ? (
@@ -634,7 +646,7 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <p className="text-xs text-ny-muted">
-                  No AI checkup yet. Open AI Money Coach for a quick peek at your spending, debt, and savings.
+                  No checkup yet. Open Peeko Assistant for a quick peek at your spending, debt, and savings.
                 </p>
               )}
             </NyCard>

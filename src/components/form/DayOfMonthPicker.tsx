@@ -51,7 +51,9 @@ export function DayOfMonthPicker({
   const hasDay = Number.isFinite(numericDay) && numericDay >= 1 && numericDay <= 31;
 
   const sizeClass =
-    size === 'sm' ? 'h-9 px-2.5 text-base sm:text-xs' : 'h-11 px-3 text-base sm:text-sm';
+    size === 'sm'
+      ? 'h-11 px-3 text-base sm:h-9 sm:px-2.5 sm:text-xs'
+      : 'h-11 px-3 text-base sm:text-sm';
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -76,6 +78,7 @@ export function DayOfMonthPicker({
         <Popover.Content
           sideOffset={6}
           align="start"
+          collisionPadding={12}
           className="z-[70] w-64 rounded-[22px] border border-ny-line bg-ny-card p-3 shadow-(--ny-shadow-lift)"
         >
           <div className="mb-2 flex items-center justify-between">

@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import { CURRENCIES, toMinor } from '@/lib/finance/currency';
 import { useFinance } from './FinanceContext';
 import { AnimatedModal, MotionButton } from './MotionPrimitives';
+import { PeekoMascot } from './ny/PeekoMascot';
 import {
   CurrencyInput,
   FormField,
@@ -80,9 +81,7 @@ export function OnboardingWizard() {
     <AnimatedModal open={isOnboardingOpen} onClose={closeOnboarding} maxWidthClass="max-w-lg">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <PeekoMascot variant="icon" size={38} rimTone="card" label="" />
           <h2 className="font-display text-lg font-semibold text-ny-text">1-Minute Money Setup</h2>
         </div>
         <button
@@ -157,7 +156,7 @@ export function OnboardingWizard() {
                           prev.map((a, i) => (i === idx ? { ...a, name: e.target.value } : a))
                         )
                       }
-                      className="h-9 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 text-base text-ny-text outline-none focus:border-ny-guava sm:text-xs"
+                      className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-2.5 text-base text-ny-text outline-none focus:border-ny-guava sm:h-9 sm:text-xs"
                     />
                   </FormField>
                 </div>
@@ -265,7 +264,7 @@ export function OnboardingWizard() {
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+      <div className="sticky -bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-ny-line bg-ny-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xs sm:-bottom-4 sm:-mx-6 sm:px-6 sm:pb-4">
         <button
           type="button"
           onClick={() => void handleFinish(true)}

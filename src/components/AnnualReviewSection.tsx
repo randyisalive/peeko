@@ -30,6 +30,7 @@ import { useFinance } from './FinanceContext';
 import { DateInput, FormField, RadixSegmentedControl } from './form';
 import { MotionButton } from './MotionPrimitives';
 import { NyInfoTooltip } from './ny/InfoTooltip';
+import { PeekoMascot } from './ny/PeekoMascot';
 
 type PresetMode = 'yoy' | 'ytd' | 'custom';
 
@@ -129,12 +130,12 @@ export function AnnualReviewSection() {
         error?: string;
       };
       if (!res.ok || !json.markdown) {
-        setBriefError(json.error || 'Failed to generate AI annual brief.');
+        setBriefError(json.error || 'Failed to generate Peeko annual brief.');
         return;
       }
       setBriefMarkdown(json.markdown);
     } catch {
-      setBriefError('Could not connect to 9Router for the annual brief.');
+      setBriefError("Could not connect to 9Router for Peeko's annual brief.");
     } finally {
       setBriefLoading(false);
     }
@@ -253,17 +254,17 @@ export function AnnualReviewSection() {
       ) : (
         <>
           {/* Summary KPI Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card)">
               <div className="text-xs font-semibold text-ny-muted">Period Income</div>
-              <div className="mt-1 font-display text-xl font-semibold text-ny-mint-text">
+              <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ny-mint-text">
                 {format(review.current.incomeMinor)}
               </div>
-              <div className="mt-1 flex items-center gap-1 text-[11px] text-ny-muted">
+              <div className="mt-1 flex items-center gap-1 text-[11px] tabular-nums text-ny-muted">
                 {review.deltas.incomeDeltaMinor >= 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-ny-mint-text" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
                 ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5 text-ny-pink-text" />
+                  <ArrowDownRight className="h-3.5 w-3.5 shrink-0 text-ny-pink-text" />
                 )}
                 {review.deltas.incomeDeltaPct !== null
                   ? `${review.deltas.incomeDeltaPct > 0 ? '+' : ''}${review.deltas.incomeDeltaPct}% vs prior`
@@ -271,16 +272,16 @@ export function AnnualReviewSection() {
               </div>
             </div>
 
-            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card)">
               <div className="text-xs font-semibold text-ny-muted">Period Expenses</div>
-              <div className="mt-1 font-display text-xl font-semibold text-ny-text">
+              <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ny-text">
                 {format(review.current.expensesMinor)}
               </div>
-              <div className="mt-1 flex items-center gap-1 text-[11px] text-ny-muted">
+              <div className="mt-1 flex items-center gap-1 text-[11px] tabular-nums text-ny-muted">
                 {review.deltas.expensesDeltaMinor <= 0 ? (
-                  <ArrowDownRight className="h-3.5 w-3.5 text-ny-mint-text" />
+                  <ArrowDownRight className="h-3.5 w-3.5 shrink-0 text-ny-mint-text" />
                 ) : (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-ny-pink-text" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-ny-pink-text" />
                 )}
                 {review.deltas.expensesDeltaPct !== null
                   ? `${review.deltas.expensesDeltaPct > 0 ? '+' : ''}${review.deltas.expensesDeltaPct}% vs prior`
@@ -288,10 +289,10 @@ export function AnnualReviewSection() {
               </div>
             </div>
 
-            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card)">
               <div className="text-xs font-semibold text-ny-muted">Net Cash Flow</div>
               <div
-                className={`mt-1 font-display text-xl font-semibold ${
+                className={`mt-1 font-display text-xl font-semibold tabular-nums ${
                   review.current.netCashFlowMinor >= 0
                     ? 'text-ny-mint-text'
                     : 'text-ny-pink-text'
@@ -299,17 +300,17 @@ export function AnnualReviewSection() {
               >
                 {format(review.current.netCashFlowMinor)}
               </div>
-              <div className="mt-1 text-[11px] text-ny-muted">
+              <div className="mt-1 text-[11px] tabular-nums text-ny-muted">
                 Prior: {format(review.previous.netCashFlowMinor)}
               </div>
             </div>
 
-            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4">
+            <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card)">
               <div className="text-xs font-semibold text-ny-muted">Savings Rate</div>
-              <div className="mt-1 font-display text-xl font-semibold text-ny-text">
+              <div className="mt-1 font-display text-xl font-semibold tabular-nums text-ny-text">
                 {review.current.savingsRatePct}%
               </div>
-              <div className="mt-1 text-[11px] text-ny-muted">
+              <div className="mt-1 text-[11px] tabular-nums text-ny-muted">
                 {review.deltas.savingsRateDeltaPts >= 0 ? '+' : ''}
                 {review.deltas.savingsRateDeltaPts} pts vs prior ({review.previous.savingsRatePct}%)
               </div>
@@ -427,7 +428,7 @@ export function AnnualReviewSection() {
                       <span className="min-w-0 truncate font-semibold text-ny-text">
                         {m.merchant} <span className="text-ny-muted">({m.count}×)</span>
                       </span>
-                      <span className="shrink-0 font-bold text-ny-text">{format(m.totalMinor)}</span>
+                      <span className="shrink-0 font-bold tabular-nums text-ny-text">{format(m.totalMinor)}</span>
                     </li>
                   ))}
                 </ul>
@@ -456,7 +457,7 @@ export function AnnualReviewSection() {
                           {c.name}
                         </span>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="shrink-0 text-right tabular-nums">
                         <span className="font-bold text-ny-text">{format(c.currentMinor)}</span>
                         <span
                           className={`ml-2 text-[11px] font-bold ${
@@ -500,14 +501,14 @@ export function AnnualReviewSection() {
                       <td className="px-4 py-2.5 font-semibold text-ny-text">
                         {row.name}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right text-ny-muted">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ny-muted">
                         {format(row.budgetedMinor)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold text-ny-text">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-bold tabular-nums text-ny-text">
                         {format(row.actualMinor)}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-4 py-2.5 text-right font-bold ${
+                        className={`whitespace-nowrap px-4 py-2.5 text-right font-bold tabular-nums ${
                           row.varianceMinor >= 0
                             ? 'text-ny-mint-text'
                             : 'text-ny-pink-text'
@@ -526,11 +527,14 @@ export function AnnualReviewSection() {
           {/* Optional 9Router Annual Brief */}
           <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-sm font-semibold text-ny-text">Optional 9Router Annual Brief</h3>
-                <p className="text-xs text-ny-muted">
-                  Sends only aggregated sanitized period totals (no private notes or account numbers).
-                </p>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <PeekoMascot variant="icon" size={24} rimTone="card" label="" />
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm font-semibold text-ny-text">Peeko Annual Brief (Optional)</h3>
+                  <p className="text-xs text-ny-muted">
+                    Sends only aggregated sanitized period totals (no private notes or account numbers).
+                  </p>
+                </div>
               </div>
               <MotionButton
                 type="button"
@@ -539,7 +543,7 @@ export function AnnualReviewSection() {
                 className="no-print ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-1.5 text-xs font-bold text-ny-ink disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                {briefLoading ? 'Generating...' : 'Generate Annual AI Brief'}
+                {briefLoading ? 'Peeko is writing...' : 'Ask Peeko for Annual Brief'}
               </MotionButton>
             </div>
             {briefError && (

@@ -253,7 +253,7 @@ export default function AnalyticsPage() {
           <div className="space-y-5">
             <NyCard className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <TrendingUp className="h-5 w-5 shrink-0 text-ny-guava" />
                   <h2 className="font-display text-lg font-semibold text-ny-text">Where Your Cash Is Headed</h2>
                   <NyInfoTooltip
@@ -290,7 +290,7 @@ export default function AnalyticsPage() {
               </NyBanner>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
               <NyStatCard
                 label="Estimated Cash Left"
                 value={format(tweenedEndingBalance)}
@@ -655,7 +655,7 @@ export default function AnalyticsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <NyCard>
                   <div className="text-xs font-semibold text-ny-muted">Safe to Spend (Monthly)</div>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
                     <span className="font-display text-xl font-bold text-ny-text">
                       {format(scenarioResult.simulated.safeToSpendMonthly)}
                     </span>
@@ -663,7 +663,7 @@ export default function AnalyticsPage() {
                       {format(scenarioResult.deltas.safeToSpendMonthly, { signed: true })} vs now
                     </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-ny-muted">
+                  <div className="mt-1 text-xs tabular-nums text-ny-muted">
                     Now: {format(scenarioResult.baseline.safeToSpendMonthly)} · Per day:{' '}
                     {format(scenarioResult.simulated.safeToSpendDaily)}
                   </div>
@@ -671,7 +671,7 @@ export default function AnalyticsPage() {
 
                 <NyCard>
                   <div className="text-xs font-semibold text-ny-muted">Debt Load (Debt vs. Income)</div>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
                     <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.dtiPct}%
                     </span>
@@ -681,7 +681,7 @@ export default function AnalyticsPage() {
                         : `${scenarioResult.deltas.dtiPct}%`}
                     </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-ny-muted">
+                  <div className="mt-1 text-xs tabular-nums text-ny-muted">
                     Now: {scenarioResult.baseline.dtiPct}% · Saved:{' '}
                     {scenarioResult.simulated.savingsRatePct}%
                   </div>
@@ -689,7 +689,7 @@ export default function AnalyticsPage() {
 
                 <NyCard>
                   <div className="text-xs font-semibold text-ny-muted">Time Until Debt-Free</div>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
                     <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.debtPayoffMonths} mo
                     </span>
@@ -697,7 +697,7 @@ export default function AnalyticsPage() {
                       {scenarioResult.deltas.debtPayoffMonths} mo
                     </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-ny-muted">
+                  <div className="mt-1 text-xs tabular-nums text-ny-muted">
                     Interest change:{' '}
                     {format(scenarioResult.deltas.debtTotalInterest, { signed: true })}
                   </div>
@@ -705,7 +705,7 @@ export default function AnalyticsPage() {
 
                 <NyCard>
                   <div className="text-xs font-semibold text-ny-muted">Emergency Backup</div>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
                     <span className="font-display text-xl font-bold text-ny-text">
                       {scenarioResult.simulated.emergencyRunwayMonths} mo
                     </span>
@@ -714,7 +714,7 @@ export default function AnalyticsPage() {
                       {scenarioResult.deltas.emergencyRunwayMonths} mo
                     </NyPill>
                   </div>
-                  <div className="mt-1 text-xs text-ny-muted">
+                  <div className="mt-1 text-xs tabular-nums text-ny-muted">
                     Now: {scenarioResult.baseline.emergencyRunwayMonths} mo
                   </div>
                 </NyCard>
@@ -753,11 +753,12 @@ export default function AnalyticsPage() {
 
         {tab === 'subscriptions' && data && (
           <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <NyStatCard
                 label="Monthly Bills & Subscriptions"
                 value={format(data.anomalies.totalMonthlyRecurringCommitments)}
                 sub={`${data.anomalies.activeRecurringCount} active bills`}
+                className="col-span-2 sm:col-span-1"
               />
               <NyStatCard
                 label="Price Increases Found"

@@ -34,11 +34,13 @@ export function RadixSwitch({
 }: RadixSwitchProps) {
   const generatedId = useId();
   const switchId = id ?? generatedId;
+  const labelId = `${switchId}-label`;
 
   return (
-    <div className={`flex min-h-9 items-center justify-between gap-3 ${className}`}>
+    <div className={`flex min-h-11 items-center justify-between gap-3 sm:min-h-9 ${className}`}>
       <div className="min-w-0">
         <Label.Root
+          id={labelId}
           htmlFor={switchId}
           className="cursor-pointer text-xs font-bold text-ny-text"
         >
@@ -50,6 +52,7 @@ export function RadixSwitch({
       </div>
       <Switch.Root
         id={switchId}
+        aria-labelledby={labelId}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}

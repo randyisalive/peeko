@@ -48,7 +48,7 @@ export function NyInfoTooltip({
 
   const triggerToneClass =
     tone === 'ink'
-      ? 'text-ny-sidebar-text hover:bg-ny-sidebar-hover hover:text-ny-milk focus-visible:outline-ny-milk'
+      ? 'text-ny-sidebar-text hover:bg-ny-milk/15 hover:text-ny-milk focus-visible:outline-ny-milk'
       : 'text-ny-muted hover:bg-ny-track hover:text-ny-text';
 
   return (
@@ -57,10 +57,9 @@ export function NyInfoTooltip({
         <button
           type="button"
           aria-label={`About ${label}`}
-          title={text}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
-          className={`inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${triggerToneClass} ${className}`}
+          className={`relative inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors after:absolute after:-inset-2.5 after:content-[''] ${triggerToneClass} ${className}`}
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

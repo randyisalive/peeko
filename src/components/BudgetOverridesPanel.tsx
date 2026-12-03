@@ -132,7 +132,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
   }
 
   return (
-    <div className="rounded-[22px] border border-ny-line bg-ny-card p-5">
+    <div className="rounded-[22px] border border-ny-line bg-ny-card p-5 shadow-(--ny-shadow-card)">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
@@ -168,7 +168,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
           <MotionButton
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-ink px-4 py-1.5 text-xs font-bold text-ny-milk dark:bg-ny-guava dark:text-ny-ink"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-ink px-4 py-1.5 text-xs font-bold text-ny-milk transition-colors dark:border-[1.5px] dark:border-ny-field dark:bg-ny-track dark:text-ny-text dark:hover:border-ny-lilac"
           >
             {expanded ? 'Hide Overrides Editor' : 'Customize This Month'}
           </MotionButton>
@@ -208,7 +208,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-ny-muted">
+                  <div className="text-[11px] tabular-nums text-ny-muted">
                     Default: {formatMoney(cat.baseBudgetMinor ?? cat.monthlyBudget, currency)}
                     {(cat.carryOverMinor ?? 0) > 0 &&
                       ` · Rollover: +${formatMoney(cat.carryOverMinor ?? 0, currency)}`}
@@ -216,7 +216,7 @@ export function BudgetOverridesPanel({ month, categories }: BudgetOverridesPanel
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="w-36">
+                  <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
                     <CurrencyInput
                       ariaLabel={`${cat.name} override for ${month}`}
                       currency={currency}

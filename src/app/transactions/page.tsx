@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -178,6 +179,23 @@ export default function TransactionsPage() {
   const [filterAcc, setFilterAcc] = useState('all');
   const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt' | 'missing_tax_receipt'>('all');
   const [monthScope, setMonthScope] = useState<'month' | 'all'>('month');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeFilterCount =
+    (monthScope !== 'month' ? 1 : 0) +
+    (filterType !== 'all' ? 1 : 0) +
+    (filterCat !== 'all' ? 1 : 0) +
+    (filterAcc !== 'all' ? 1 : 0) +
+    (receiptFilter !== 'all' ? 1 : 0);
+
+  function resetAllFilters() {
+    setSearch('');
+    setMonthScope('month');
+    setFilterType('all');
+    setFilterCat('all');
+    setFilterAcc('all');
+    setReceiptFilter('all');
+  }
 
   // Modals & Phase 8 Drawers
   const [editTx, setEditTx] = useState<EditableTransaction | null>(null);
@@ -639,7 +657,7 @@ export default function TransactionsPage() {
       });
       const json = (await res.json()) as { updatedCount?: number; error?: string };
       if (!res.ok) {
-        setAiMessage(json.error || 'Could not sort transactions via AI.');
+        setAiMessage(json.error || 'Could not sort transactions via Peeko.');
       } else {
         if (e) burst(e);
         setAllSortedFlash(true);
@@ -895,7 +913,7 @@ export default function TransactionsPage() {
             </NyButton>
             <a
               href={exportUrl}
-              className="ny-press inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-ny-ink bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition dark:border-ny-field"
+              className="ny-press inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition hover:border-ny-ink dark:border-ny-field dark:hover:border-ny-lilac"
             >
               <Download className="h-3.5 w-3.5" />
               Download CSV
@@ -914,7 +932,7 @@ export default function TransactionsPage() {
               ) : (
                 <>
                   <Sparkles className="h-3.5 w-3.5 text-ny-guava" />
-                  <span>{allSortedFlash ? 'All sorted' : 'AI Auto-Sort'}</span>
+                  <span>{allSortedFlash ? 'All sorted' : 'Peeko Auto-Sort'}</span>
                 </>
               )}
             </NyButton>
@@ -928,18 +946,6 @@ export default function TransactionsPage() {
               {(trashData?.transactions.length ?? 0) > 0 && (
                 <NyPill tone="pink">{trashData?.transactions.length}</NyPill>
               )}
-            </NyButton>
-            <NyButton
-              variant="primary"
-              size="sm"
-              burstOnClick
-              onClick={() => {
-                setEditTx(null);
-                setTxModalOpen(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Transaction
             </NyButton>
           </>
         }
@@ -1029,81 +1035,128 @@ export default function TransactionsPage() {
         )}
         {tab === 'transactions' && (
           <div className="space-y-4">
-            <div className="grid items-center gap-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 sm:grid-cols-2 sm:p-4 lg:grid-cols-6">
-              <SearchInput
-                placeholder="Search description, tag..."
-                value={search}
-                onChange={setSearch}
-                className="sm:col-span-2 lg:col-span-1"
-              />
+            <div className="space-y-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 shadow-(--ny-shadow-card) sm:p-4">
+              <div className="flex items-center gap-2">
+                <SearchInput
+                  placeholder="Search description, merchant, or tag..."
+                  value={search}
+                  onChange={setSearch}
+                  className="min-w-0 flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 text-xs font-bold transition-colors md:hidden ${
+                    mobileFiltersOpen || activeFilterCount > 0
+                      ? 'border-ny-ink bg-ny-ink text-ny-milk dark:border-ny-guava dark:bg-ny-guava dark:text-ny-ink'
+                      : 'border-ny-field bg-ny-card text-ny-text'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="rounded-full bg-ny-guava px-1.5 py-0.5 text-[10px] font-bold text-ny-ink dark:bg-ny-ink dark:text-ny-milk">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+                {(activeFilterCount > 0 || search.trim()) && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="hidden h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-bold text-ny-pink-text transition-colors hover:bg-ny-pink-soft md:inline-flex"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
+                  </button>
+                )}
+              </div>
 
-              <RadixSelect
-                size="sm"
-                ariaLabel="Filter date range"
-                value={monthScope}
-                onValueChange={(v) => setMonthScope(v as 'month' | 'all')}
-                options={[
-                  { value: 'month', label: `Selected Month (${month})` },
-                  { value: 'all', label: 'All Dates' },
-                ]}
-              />
+              <div
+                className={`${
+                  mobileFiltersOpen ? 'grid' : 'hidden md:grid'
+                } grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5`}
+              >
+                <RadixSelect
+                  size="sm"
+                  ariaLabel="Filter date range"
+                  value={monthScope}
+                  onValueChange={(v) => setMonthScope(v as 'month' | 'all')}
+                  options={[
+                    { value: 'month', label: `Selected Month (${month})` },
+                    { value: 'all', label: 'All Dates' },
+                  ]}
+                />
 
-              <RadixSelect
-                size="sm"
-                ariaLabel="Filter by type"
-                value={filterType}
-                onValueChange={setFilterType}
-                options={[
-                  { value: 'all', label: 'All Types' },
-                  { value: 'expense', label: 'Expenses' },
-                  { value: 'income', label: 'Income' },
-                  { value: 'transfer', label: 'Transfers' },
-                ]}
-              />
+                <RadixSelect
+                  size="sm"
+                  ariaLabel="Filter by type"
+                  value={filterType}
+                  onValueChange={setFilterType}
+                  options={[
+                    { value: 'all', label: 'All Types' },
+                    { value: 'expense', label: 'Expenses' },
+                    { value: 'income', label: 'Income' },
+                    { value: 'transfer', label: 'Transfers' },
+                  ]}
+                />
 
-              <RadixSelect
-                size="sm"
-                ariaLabel="Filter by category"
-                value={filterCat}
-                onValueChange={setFilterCat}
-                options={[
-                  { value: 'all', label: 'All Categories' },
-                  { value: 'uncategorized', label: 'Uncategorized' },
-                  ...categories.map((c) => ({
-                    value: String(c.id),
-                    label: c.name,
-                    icon: <CategoryIcon name={c.name} icon={c.icon} />,
-                  })),
-                ]}
-              />
+                <RadixSelect
+                  size="sm"
+                  ariaLabel="Filter by category"
+                  value={filterCat}
+                  onValueChange={setFilterCat}
+                  options={[
+                    { value: 'all', label: 'All Categories' },
+                    { value: 'uncategorized', label: 'Uncategorized' },
+                    ...categories.map((c) => ({
+                      value: String(c.id),
+                      label: c.name,
+                      icon: <CategoryIcon name={c.name} icon={c.icon} />,
+                    })),
+                  ]}
+                />
 
-              <RadixSelect
-                size="sm"
-                ariaLabel="Filter by account"
-                value={filterAcc}
-                onValueChange={setFilterAcc}
-                options={[
-                  { value: 'all', label: 'All Accounts' },
-                  ...accounts.map((a) => ({
-                    value: String(a.id),
-                    label: a.name,
-                  })),
-                ]}
-              />
+                <RadixSelect
+                  size="sm"
+                  ariaLabel="Filter by account"
+                  value={filterAcc}
+                  onValueChange={setFilterAcc}
+                  options={[
+                    { value: 'all', label: 'All Accounts' },
+                    ...accounts.map((a) => ({
+                      value: String(a.id),
+                      label: a.name,
+                    })),
+                  ]}
+                />
 
-              <RadixSelect
-                size="sm"
-                ariaLabel="Filter by receipt"
-                value={receiptFilter}
-                onValueChange={(v) =>
-                  setReceiptFilter(v as 'all' | 'has_receipt' | 'missing_tax_receipt')
-                }
-                options={[
-                  { value: 'all', label: 'All Receipts' },
-                  { value: 'has_receipt', label: 'Has Receipt' },
-                  { value: 'missing_tax_receipt', label: 'Missing Receipt (Tax)' },
-                ]}
-              />
+                <RadixSelect
+                  size="sm"
+                  ariaLabel="Filter by receipt"
+                  value={receiptFilter}
+                  onValueChange={(v) =>
+                    setReceiptFilter(v as 'all' | 'has_receipt' | 'missing_tax_receipt')
+                  }
+                  options={[
+                    { value: 'all', label: 'All Receipts' },
+                    { value: 'has_receipt', label: 'Has Receipt' },
+                    { value: 'missing_tax_receipt', label: 'Missing Receipt (Tax)' },
+                  ]}
+                />
+
+                {(activeFilterCount > 0 || search.trim()) && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-ny-blush bg-ny-pink-soft/60 text-xs font-bold text-ny-pink-text md:hidden"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Clear all filters
+                  </button>
+                )}
+              </div>
             </div>
 
             {selectedIds.length > 0 && (
@@ -1118,7 +1171,7 @@ export default function TransactionsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="min-h-10 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk"
+                    className="min-h-10 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ny-sidebar-text transition-colors hover:bg-ny-sidebar-hover hover:text-ny-milk dark:hover:bg-ny-track"
                   >
                     Clear
                   </button>
@@ -1155,13 +1208,13 @@ export default function TransactionsPage() {
                     placeholder="Add tag..."
                     value={bulkTagInput}
                     onChange={(e) => setBulkTagInput(e.target.value)}
-                    className="h-10 w-28 rounded-full border border-ny-sidebar-hover bg-ny-sidebar px-3 text-base text-ny-milk placeholder:text-ny-sidebar-text/70 outline-none focus:border-ny-guava sm:text-xs"
+                    className="h-10 w-28 rounded-full border border-ny-sidebar-hover bg-ny-sidebar px-3 text-base text-ny-milk placeholder:text-ny-sidebar-text/70 outline-none focus:border-ny-guava dark:border-ny-field sm:text-xs"
                   />
                   <button
                     type="button"
                     disabled={bulkBusy || !bulkTagInput.trim()}
                     onClick={() => void handleBulkAction('tag')}
-                    className="min-h-10 rounded-full border border-ny-sidebar-hover bg-ny-sidebar-hover px-3 text-xs font-bold text-ny-milk disabled:opacity-50"
+                    className="min-h-10 rounded-full border border-ny-sidebar-hover bg-ny-sidebar-hover px-3 text-xs font-bold text-ny-milk disabled:opacity-50 dark:border-ny-field dark:bg-ny-track"
                   >
                     Add Tag
                   </button>
@@ -1185,7 +1238,7 @@ export default function TransactionsPage() {
               </div>
             )}
 
-            <div className="overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
+            <div className="overflow-hidden rounded-[22px] border border-ny-line bg-ny-card shadow-(--ny-shadow-card)">
               {/* Mobile Card List */}
               <div className="divide-y divide-ny-line md:hidden">
                 {transactions.length === 0 ? (
@@ -1292,7 +1345,7 @@ export default function TransactionsPage() {
                             onClick={() =>
                               setReceiptVaultTx({ id: tx.id, description: tx.description })
                             }
-                            className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-xs ${
+                            className={`inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2.5 text-xs ${
                               (tx.attachmentCount ?? 0) > 0
                                 ? 'bg-ny-pink-soft font-bold text-ny-pink-text'
                                 : 'text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text'
@@ -1507,7 +1560,7 @@ export default function TransactionsPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-2xl text-xs text-ny-muted">
-                AI uses recent spending, saved limits, and income to suggest monthly limits.
+                Peeko uses recent spending, saved limits, and income to suggest monthly limits.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {availableBudgetSuggestions.length > 0 && (
@@ -1531,7 +1584,7 @@ export default function TransactionsPage() {
                     ? 'Generating...'
                     : Object.keys(budgetSuggestions).length > 0
                       ? 'Regenerate Suggestions'
-                      : 'Suggest Budgets with AI'}
+                      : 'Suggest with Peeko'}
                 </MotionButton>
                 <MotionButton
                   type="button"
@@ -1652,7 +1705,7 @@ export default function TransactionsPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="text-[10px] font-bold tracking-wide text-ny-mint-text uppercase">
-                                  AI suggested monthly limit
+                                  Peeko suggested monthly limit
                                 </div>
                                 <div className="mt-0.5 break-words font-display text-sm font-semibold tabular-nums text-ny-text">
                                   {suggestedAmount == null ? 'No limit suggested' : format(toMinor(suggestedAmount))}
@@ -1661,7 +1714,7 @@ export default function TransactionsPage() {
                               {suggestedAmount != null && (
                                 <button
                                   type="button"
-                                  aria-label={`Use AI budget suggestion for ${cat.name}`}
+                                  aria-label={`Use Peeko budget suggestion for ${cat.name}`}
                                   disabled={applyingBudgetSuggestions}
                                   onClick={() =>
                                     setBudgetDrafts((prev) => ({
@@ -1729,20 +1782,20 @@ export default function TransactionsPage() {
                 <div className="grid grid-cols-2 gap-3 sm:col-span-8 sm:grid-cols-4">
                   <div className="rounded-[16px] bg-ny-bg/60 p-3">
                     <div className="text-[11px] font-semibold text-ny-muted">Fixed Bills</div>
-                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.bills)}</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold tabular-nums text-ny-text">{format(paycheckPlan.bills)}</div>
                   </div>
                   <div className="rounded-[16px] bg-ny-bg/60 p-3">
                     <div className="text-[11px] font-semibold text-ny-muted">Loans</div>
-                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.loans)}</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold tabular-nums text-ny-text">{format(paycheckPlan.loans)}</div>
                   </div>
                   <div className="rounded-[16px] bg-ny-bg/60 p-3">
                     <div className="text-[11px] font-semibold text-ny-muted">Savings</div>
-                    <div className="mt-0.5 font-display text-sm font-semibold text-ny-text">{format(paycheckPlan.savings)}</div>
+                    <div className="mt-0.5 font-display text-sm font-semibold tabular-nums text-ny-text">{format(paycheckPlan.savings)}</div>
                   </div>
                   <div className="rounded-[16px] bg-ny-mint-soft p-3">
                     <div className="text-[11px] font-bold text-ny-mint-text">Free to Spend</div>
                     <div
-                      className={`mt-0.5 font-display text-sm font-semibold ${
+                      className={`mt-0.5 font-display text-sm font-semibold tabular-nums ${
                         paycheckPlan.isDeficit
                           ? 'text-ny-pink-text'
                           : 'text-ny-mint-text'
@@ -1811,7 +1864,7 @@ export default function TransactionsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="mt-3 break-words font-display text-xl font-semibold text-ny-text">{format(r.amount)}</div>
+                    <div className="mt-3 break-words font-display text-xl font-semibold tabular-nums text-ny-text">{format(r.amount)}</div>
                     <div className="mt-1 text-xs text-ny-muted">
                       Next due: {r.nextDueDate}
                     </div>
@@ -1875,9 +1928,9 @@ export default function TransactionsPage() {
               className="space-y-4 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5"
             >
               <div>
-                <h2 className="font-display text-base font-semibold text-ny-text">Zero-AI Auto-Sort Rules</h2>
+                <h2 className="font-display text-base font-semibold text-ny-text">Instant Offline Auto-Sort Rules</h2>
                 <p className="text-xs text-ny-muted">
-                  Match store names or keywords automatically whenever you add a transaction or import a bank file — instant and works offline without using AI tokens.
+                  Match store names or keywords automatically whenever you add a transaction or import a bank file — instant and works offline without using Peeko tokens.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">

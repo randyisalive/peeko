@@ -17,11 +17,12 @@ import { useFinance } from '@/components/FinanceContext';
 import { AnimatedTabPanel, AnimatedTabs } from '@/components/MotionPrimitives';
 import { RadixCheckbox } from '@/components/form';
 import { useGlobalBurst } from '@/components/ny/BurstProvider';
-import { CoachEye } from '@/components/ny/EyeLogo';
+import { PeekoMascot } from '@/components/ny/PeekoMascot';
 import {
   NyBanner,
   NyButton,
   NyCard,
+  NyEmptyState,
   NyPageHeader,
   NyPill,
   NyStatCard,
@@ -304,31 +305,35 @@ export default function AiAdvisorPage() {
 
   const s = selectedReport?.structured;
   const isOffline = routerHealth.checked && !routerHealth.ok;
-  const coachState: 'asleep' | 'scanning' | 'awake' =
-    analyzing || streaming ? 'scanning' : isOffline ? 'asleep' : 'awake';
 
   return (
     <div className="space-y-6">
       <NyPageHeader
-        title="AI Money Coach"
+        title="Peeko Assistant"
         subtitle={
-          <span className="flex flex-wrap items-center gap-1.5 break-words">
-            <span>Connected to</span>
-            <span className="break-all font-mono text-xs">{settings?.nineRouterBaseUrl || 'http://localhost:20128/v1'}</span>
-            <span>· AI Model:</span>
-            <span className="break-all font-mono text-xs">
-              {settings?.nineRouterReasoningModel || settings?.nineRouterModel || 'Auto-detect'}
+          <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-medium text-ny-text">
+              <span className="text-ny-muted">Server</span>
+              <code className="truncate font-mono">{settings?.nineRouterBaseUrl || 'http://localhost:20128/v1'}</code>
+            </span>
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-medium text-ny-text">
+              <span className="text-ny-muted">Model</span>
+              <code className="truncate font-mono">
+                {settings?.nineRouterReasoningModel || settings?.nineRouterModel || 'Auto-detect'}
+              </code>
             </span>
           </span>
         }
         actions={
           <div className="flex items-center gap-3">
-            {!isOffline && <CoachEye state={coachState} size={44} />}
+            {!isOffline && <PeekoMascot variant="icon" size={40} rimTone="surface" label="" />}
             <Link
               href="/settings"
-              className="ny-press inline-flex min-h-10 shrink-0 items-center rounded-full border border-ny-line bg-ny-card px-4 py-2 text-xs font-semibold text-ny-text hover:bg-ny-bg"
+              className={`ny-press min-h-10 shrink-0 items-center rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink ${
+                isOffline ? 'hidden sm:inline-flex' : 'inline-flex'
+              }`}
             >
-              AI Settings
+              Peeko Settings
             </Link>
           </div>
         }
@@ -336,18 +341,33 @@ export default function AiAdvisorPage() {
 
       {isOffline && (
         <NyBanner tone="pink">
-          <div className="flex items-start gap-3">
-            <CoachEye state="asleep" size={56} />
-            <div className="min-w-0 text-xs">
-              <div className="font-display text-sm font-semibold text-ny-text">
-                AI Assistant is currently offline
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <PeekoMascot
+                variant="stage"
+                perched={false}
+                mood="shy"
+                width={72}
+                trackCursor={false}
+                className="shrink-0"
+              />
+              <div className="min-w-0 text-xs">
+                <div className="font-display text-sm font-semibold text-ny-text">
+                  Peeko is currently napping (offline)
+                </div>
+                <p className="mt-0.5 text-ny-muted">
+                  {routerHealth.error} Start{' '}
+                  <code className="rounded bg-ny-card px-1.5 py-0.5 font-mono text-ny-text">9router</code>{' '}
+                  on your computer and test the connection in Settings to wake Peeko up. You can still read past checkups below.
+                </p>
               </div>
-              <p className="mt-0.5 text-ny-muted">
-                {routerHealth.error} Start{' '}
-                <code className="rounded bg-ny-card px-1.5 py-0.5 font-mono text-ny-text">9router</code>{' '}
-                on your computer and test the connection in Settings. You can still read past checkups below.
-              </p>
             </div>
+            <Link
+              href="/settings"
+              className="ny-press inline-flex min-h-10 shrink-0 items-center justify-center self-start rounded-full bg-ny-card px-4 py-2 text-xs font-bold text-ny-text shadow-xs transition-colors hover:bg-ny-ink hover:text-ny-milk sm:self-center"
+            >
+              Open Peeko Settings →
+            </Link>
           </div>
         </NyBanner>
       )}
@@ -362,7 +382,7 @@ export default function AiAdvisorPage() {
           <span className="flex min-w-0 items-center gap-2 text-ny-text">
             <Eye className="h-4 w-4 shrink-0 text-ny-guava" />
             <span className="min-w-0">
-              See what data is shared with AI (notes &amp; bank names stay private · ~{estimatedTokens} tokens)
+              See what data Peeko sees (notes &amp; bank names stay private · ~{estimatedTokens} tokens)
             </span>
           </span>
           {previewOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-ny-muted" /> : <ChevronDown className="h-4 w-4 shrink-0 text-ny-muted" />}
@@ -376,7 +396,7 @@ export default function AiAdvisorPage() {
             {previewOpen && (
               <div className="p-4">
                 <p className="mb-2 text-xs text-ny-muted">
-                  Your private notes, bank names, and account numbers are never sent.
+                  Your private notes, bank names, and account numbers are never sent to Peeko.
                 </p>
                 <pre className="max-h-72 overflow-auto rounded-[16px] bg-ny-ink p-4 text-[11px] text-ny-mint">
                   {previewJson}
@@ -393,9 +413,9 @@ export default function AiAdvisorPage() {
         onChange={setTab}
         tabs={[
           { key: 'breakdown', label: 'Monthly Checkup' },
-          { key: 'chat', label: 'Ask AI' },
+          { key: 'chat', label: 'Chat with Peeko' },
           { key: 'reports', label: `Saved Checkups (${savedReports.length})` },
-          { key: 'usage', label: `AI Activity (${usageData?.summary.totalCalls ?? 0})` },
+          { key: 'usage', label: `Peeko Activity (${usageData?.summary.totalCalls ?? 0})` },
         ]}
       />
 
@@ -403,11 +423,16 @@ export default function AiAdvisorPage() {
         {tab === 'breakdown' && (
           <div className="space-y-5">
             <NyCard className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display text-base font-semibold text-ny-text">Run {month} Money Checkup</h2>
-                <p className="text-xs text-ny-muted">
-                  Gets personalized safe-to-spend limits, debt payoff advice, spending tips, and budget suggestions.
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <PeekoMascot variant="icon" size={40} rimTone="card" label="" />
+                <div className="min-w-0">
+                  <h2 className="font-display text-base font-semibold text-ny-text">
+                    Run {month} Peeko Checkup
+                  </h2>
+                  <p className="text-xs text-ny-muted">
+                    Peeko reviews your month for personalized safe-to-spend limits, debt payoff advice, spending tips, and budget caps.
+                  </p>
+                </div>
               </div>
               <NyButton
                 type="button"
@@ -420,7 +445,7 @@ export default function AiAdvisorPage() {
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                {analyzing ? 'Thinking...' : 'Run AI Checkup'}
+                {analyzing ? 'Peeko is thinking...' : 'Run Peeko Checkup'}
               </NyButton>
             </NyCard>
 
@@ -430,11 +455,22 @@ export default function AiAdvisorPage() {
               </NyBanner>
             )}
 
+            {!selectedReport && !analyzing && (
+              <NyEmptyState
+                perchedMascot
+                title="Ready for a quick money peek?"
+                description={`Run a ${month} checkup and Peeko will review your safe-to-spend balance, loans, and savings goals.`}
+              />
+            )}
+
             {selectedReport && s && (
               <div className="space-y-4">
                 <NyCard className="border-ny-guava/40 bg-ny-pink-soft/30">
-                  <div className="mb-1 break-words text-xs font-bold uppercase tracking-wider text-ny-pink-text">
-                    Summary ({selectedReport.month})
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <PeekoMascot variant="icon" size={22} rimTone="card" label="" />
+                    <div className="break-words text-xs font-bold uppercase tracking-wider text-ny-pink-text">
+                      Peeko&apos;s Summary ({selectedReport.month})
+                    </div>
                   </div>
                   <p className="text-sm leading-relaxed text-ny-text">
                     {s.executiveSummary}
@@ -608,7 +644,7 @@ export default function AiAdvisorPage() {
             {selectedReport && !s && (
               <NyCard>
                 <div className="mb-2 text-xs text-ny-muted">
-                  AI Response
+                  Peeko Response
                 </div>
                 <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-ny-text">
                   {selectedReport.rawMarkdown}
@@ -624,12 +660,19 @@ export default function AiAdvisorPage() {
               {chatHistory.length === 0 ? (
                 <div className="space-y-4 py-6 text-center">
                   <div className="flex justify-center">
-                    <CoachEye state={coachState} size={64} />
+                    <PeekoMascot
+                      variant="stage"
+                      perched={false}
+                      mood={isOffline ? 'shy' : 'curious'}
+                      width={120}
+                    />
                   </div>
                   <div>
-                    <h3 className="font-display text-base font-semibold text-ny-text">Ask About Your Money</h3>
+                    <h3 className="font-display text-base font-semibold text-ny-text">
+                      Ask Peeko About Your Money
+                    </h3>
                     <p className="text-xs text-ny-muted">
-                      Answers based on your {month} spending, loans, and savings goals.
+                      Peeko answers using your {month} spending, loans, and savings goals.
                     </p>
                   </div>
                   <div className="mx-auto grid max-w-2xl gap-2 sm:grid-cols-2">
@@ -649,8 +692,19 @@ export default function AiAdvisorPage() {
                 chatHistory.map((msg, idx) => (
                   <div
                     key={idx}
-                    className={`ny-fade-up flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    className={`ny-fade-up flex items-start gap-2.5 ${
+                      msg.role === 'user' ? 'justify-end' : 'justify-start'
+                    }`}
                   >
+                    {msg.role === 'assistant' && (
+                      <PeekoMascot
+                        variant="icon"
+                        size={30}
+                        rimTone="card"
+                        label=""
+                        className="mt-1 shrink-0"
+                      />
+                    )}
                     <div
                       className={`max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-xs leading-relaxed sm:max-w-[82%] sm:text-sm ${
                         msg.role === 'user'
@@ -659,8 +713,16 @@ export default function AiAdvisorPage() {
                       }`}
                     >
                       {msg.role === 'assistant'
-                        ? renderChatContent(msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : ''))
-                        : msg.content || (streaming && idx === chatHistory.length - 1 ? 'Thinking...' : '')}
+                        ? renderChatContent(
+                            msg.content ||
+                              (streaming && idx === chatHistory.length - 1
+                                ? 'Peeko is thinking...'
+                                : '')
+                          )
+                        : msg.content ||
+                          (streaming && idx === chatHistory.length - 1
+                            ? 'Peeko is thinking...'
+                            : '')}
                     </div>
                   </div>
                 ))
@@ -684,8 +746,8 @@ export default function AiAdvisorPage() {
                   type="text"
                   placeholder={
                     purchaseExample
-                      ? `Ask e.g. "Can I afford a ${purchaseExample} trip?" or "How can I save more?"`
-                      : 'Ask e.g. "Can I afford a trip?" or "How can I save more?"'
+                      ? `Ask Peeko e.g. "Can I afford a ${purchaseExample} trip?" or "How can I save more?"`
+                      : 'Ask Peeko e.g. "Can I afford a trip?" or "How can I save more?"'
                   }
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
@@ -710,7 +772,7 @@ export default function AiAdvisorPage() {
           <div className="space-y-3">
             {savedReports.length === 0 ? (
               <NyCard className="border-dashed p-8 text-center text-sm text-ny-muted">
-                No saved checkups yet. Run a Monthly Checkup to save it on this device.
+                No saved checkups yet. Run a Monthly Checkup with Peeko to save it on this device.
               </NyCard>
             ) : (
               savedReports.map((r) => (
@@ -755,11 +817,12 @@ export default function AiAdvisorPage() {
 
         {tab === 'usage' && usageData && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               <NyStatCard
-                label="Total AI Requests"
+                label="Total Peeko Requests"
                 value={String(usageData.summary.totalCalls)}
                 sub={`${usageData.summary.errorCount} failed`}
+                className="col-span-2 sm:col-span-1"
               />
               <NyStatCard
                 label="Total Tokens Used"
@@ -770,24 +833,26 @@ export default function AiAdvisorPage() {
                 label="Average Speed"
                 value={`${usageData.summary.avgLatencyMs} ms`}
               />
-              <NyCard className="col-span-2 flex items-center justify-start lg:col-span-1 lg:justify-end">
-                <NyButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClearUsageLogs}
-                  className="border-ny-guava/40 bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Clear History
-                </NyButton>
-              </NyCard>
             </div>
 
-            <div className="ny-rise overflow-hidden rounded-[22px] border border-ny-line bg-ny-card">
-              <div className="flex items-center gap-2 border-b border-ny-line px-4 py-3 font-display text-xs font-semibold text-ny-text">
-                <Activity className="h-4 w-4 text-ny-guava" />
-                Recent AI Activity
+            <div className="ny-rise overflow-hidden rounded-[22px] border border-ny-line bg-ny-card shadow-(--ny-shadow-card)">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ny-line px-4 py-3">
+                <div className="flex items-center gap-2 font-display text-xs font-semibold text-ny-text">
+                  <Activity className="h-4 w-4 text-ny-guava" />
+                  Recent Peeko Activity
+                </div>
+                {usageData.logs.length > 0 && (
+                  <NyButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClearUsageLogs}
+                    className="border-ny-blush bg-ny-pink-soft/60 text-ny-pink-text hover:bg-ny-pink-soft"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Clear History
+                  </NyButton>
+                )}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -804,7 +869,7 @@ export default function AiAdvisorPage() {
                     {usageData.logs.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-6 text-center text-ny-muted">
-                          No AI requests logged yet.
+                          No Peeko requests logged yet.
                         </td>
                       </tr>
                     ) : (

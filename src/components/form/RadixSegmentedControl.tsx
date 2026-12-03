@@ -32,9 +32,9 @@ export function RadixSegmentedControl<T extends string>({
   ariaLabel,
   className = '',
 }: RadixSegmentedControlProps<T>) {
-  const rootSizeClass = size === 'sm' ? 'min-h-10 p-0.5' : 'min-h-11 p-1';
+  const rootSizeClass = size === 'sm' ? 'min-h-11 p-0.5 sm:min-h-10' : 'min-h-11 p-1';
   const itemSizeClass =
-    size === 'sm' ? 'min-h-9 px-3 py-1 text-xs' : 'min-h-10 px-3.5 py-1.5 text-sm';
+    size === 'sm' ? 'min-h-10 px-3 py-1 text-xs sm:min-h-9' : 'min-h-10 px-3.5 py-1.5 text-sm';
 
   return (
     <RadioGroup.Root
@@ -42,7 +42,7 @@ export function RadixSegmentedControl<T extends string>({
       value={value}
       disabled={disabled}
       onValueChange={(next) => onValueChange(next as T)}
-      className={`flex flex-wrap gap-1 rounded-full border border-ny-line bg-ny-track ${rootSizeClass} ${
+      className={`flex flex-wrap gap-1 rounded-[22px] border border-ny-line bg-ny-track sm:rounded-full ${rootSizeClass} ${
         fullWidth ? 'w-full' : 'inline-flex'
       } ${className}`}
     >

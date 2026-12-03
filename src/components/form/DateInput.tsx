@@ -36,7 +36,7 @@ export function DateInput({
   className = '',
   ariaLabel,
 }: DateInputProps) {
-  const wrapperHeight = size === 'sm' ? 'h-9' : 'h-11';
+  const wrapperHeight = size === 'sm' ? 'h-11 sm:h-9' : 'h-11';
   const textClass = size === 'sm' ? 'text-base sm:text-xs' : 'text-base sm:text-sm';
   const todayStr = localIsoDate(0);
   const yesterdayStr = localIsoDate(-1);

@@ -14,10 +14,10 @@ test.describe('v1.8.0 Peeko rebrand', () => {
     await expect(page.getByText(/Peek at your money, stress-free/).first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText('NabungYuk');
 
-    // Eye-Coin logo is labelled "Peeko" and has a hover eyelid that respects reduced motion.
+    // Peeko mascot logo is labelled "Peeko" and has a blinking eyelid that respects reduced motion.
     const logo = page.getByRole('img', { name: 'Peeko', exact: true }).first();
     await expect(logo).toBeVisible();
-    await expect(logo.locator('.ny-lid')).toHaveCount(1);
+    await expect(logo.locator('.peeko-eyelid')).toHaveCount(1);
 
     const manifestRes = await request.get('/manifest.json');
     expect(manifestRes.ok()).toBeTruthy();
@@ -51,7 +51,7 @@ test.describe('v1.8.0 Peeko rebrand', () => {
           (await page.request.post('/api/seed', { data: { action: 'reset' } })).ok()
         ).toBeTruthy();
         await page.request.patch('/api/settings', {
-          data: { currency: 'IDR', theme, lastSeenVersion: '1.8.1', onboardingCompleted: true },
+          data: { currency: 'IDR', theme, lastSeenVersion: '1.8.2', onboardingCompleted: true },
         });
 
         // Desktop: sidebar wordmark + no horizontal overflow

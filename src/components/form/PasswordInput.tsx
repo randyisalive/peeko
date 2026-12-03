@@ -40,7 +40,7 @@ export function PasswordInput({
       ? 'border-ny-field bg-ny-ink text-ny-milk'
       : 'border-ny-field bg-ny-card text-ny-text';
 
-  const wrapperHeight = size === 'sm' ? 'h-9' : 'h-11';
+  const wrapperHeight = size === 'sm' ? 'h-11 sm:h-9' : 'h-11';
   const textClass = size === 'sm' ? 'text-base sm:text-xs' : 'text-base sm:text-sm';
 
   return (

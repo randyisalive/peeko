@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Peeko — Know what's left to spend.",
   description:
-    'Peek at your money, stress-free. Private personal finance workspace for spending, bills, loans, savings goals, and AI money coaching.',
+    'Peek at your money, stress-free. Private personal finance workspace for spending, bills, loans, savings goals, and Peeko money assistance.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

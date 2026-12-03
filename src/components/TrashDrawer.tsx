@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { RotateCcw, Trash2, X } from 'lucide-react';
 import { formatMoney } from '@/lib/finance/currency';
 import { fetchJson, invalidateAllFinanceQueries, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
@@ -92,12 +92,12 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
 
   return (
     <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-2xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
             <Trash2 className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-semibold text-ny-text">
               Deleted Transactions (Trash)
             </h2>
@@ -106,7 +106,31 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
             </p>
           </div>
         </div>
-        {items.length > 0 && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {items.length > 0 && (
+            <MotionButton
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => void handleRestore(items.map((i) => i.id))}
+              className="ny-press hidden min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-1.5 text-xs font-bold text-ny-ink disabled:opacity-50 sm:inline-flex"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restore All ({items.length})
+            </MotionButton>
+          )}
+          <button
+            type="button"
+            aria-label="Dismiss trash drawer"
+            onClick={onClose}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {items.length > 0 && (
+        <div className="mb-3 flex justify-end sm:hidden">
           <MotionButton
             type="button"
             disabled={busyId !== null}
@@ -116,8 +140,8 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
             <RotateCcw className="h-3.5 w-3.5" />
             Restore All ({items.length})
           </MotionButton>
-        )}
-      </div>
+        </div>
+      )}
 
       {message && (
         <div className="mb-3 rounded-[14px] bg-ny-mint-soft px-3 py-2 text-xs font-semibold text-ny-mint-text">
@@ -153,7 +177,7 @@ export function TrashDrawer({ open, onClose }: TrashDrawerProps) {
               </div>
 
               <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-                <span className="font-display font-semibold text-ny-text">
+                <span className="font-display font-semibold tabular-nums text-ny-text">
                   {formatMoney(item.amount, currency)}
                 </span>
                 <div className="flex items-center gap-1.5">

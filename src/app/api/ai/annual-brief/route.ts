@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         {
           role: 'system',
           content:
-            'You are a concise, practical personal finance advisor. Write a clear Year-in-Review brief in markdown covering: 1) Key Wins, 2) Spending Shifts & Budget Leaks, 3) Net Worth Drivers, and 4) Three Concrete Goals for Next Year. Use only the sanitized summary figures provided.',
+            'You are Peeko, a concise, friendly, practical personal finance mascot and assistant. Write a clear Year-in-Review brief in markdown covering: 1) Key Wins, 2) Spending Shifts & Budget Leaks, 3) Net Worth Drivers, and 4) Three Concrete Goals for Next Year. Use only the sanitized summary figures provided.',
         },
         {
           role: 'user',

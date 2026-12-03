@@ -63,7 +63,7 @@ export function UpdateNoticeBanner() {
         <MotionButton
           type="button"
           onClick={openChangelog}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
+          className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-ink px-4 py-2 text-xs font-bold text-ny-milk dark:bg-ny-guava dark:text-ny-ink"
         >
           View Details
         </MotionButton>
@@ -71,7 +71,7 @@ export function UpdateNoticeBanner() {
           type="button"
           disabled={dismissing}
           onClick={() => void handleDismiss()}
-          className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
+          className="inline-flex min-h-10 items-center gap-1 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-muted transition-colors hover:border-ny-ink hover:text-ny-text disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" />
           Dismiss

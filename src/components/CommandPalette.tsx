@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
-  Bot,
   Command,
   Landmark,
   LayoutDashboard,
@@ -15,11 +14,13 @@ import {
   Sparkles,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useFinance } from './FinanceContext';
 import { LenderIcon, TransactionIcon } from './FinanceIcons';
 import { AnimatedModal } from './MotionPrimitives';
 import { SearchInput } from './form';
+import { PeekoMascot } from './ny/PeekoMascot';
 
 interface SearchResults {
   transactions: Array<{ id: number; date: string; description: string; amount: number; type: string }>;
@@ -29,13 +30,21 @@ interface SearchResults {
   ious: Array<{ id: number; personName: string; description: string; amount: number; direction: string }>;
 }
 
-const QUICK_PAGES = [
+interface QuickPageItem {
+  href: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  isPeeko?: boolean;
+  keywords: string;
+}
+
+const QUICK_PAGES: QuickPageItem[] = [
   { href: '/', label: 'Overview Dashboard', icon: LayoutDashboard, keywords: 'home dashboard overview' },
   { href: '/transactions', label: 'Spending, Budgets & Rules', icon: ArrowLeftRight, keywords: 'transactions spending rules budgets' },
   { href: '/loans', label: 'Loans, Debt & IOUs', icon: Landmark, keywords: 'loans debt ious' },
   { href: '/savings', label: 'Savings, Accounts & Investments', icon: Coins, keywords: 'savings goals investments net worth' },
   { href: '/analytics', label: 'Forecast, Snapshots & Taxes', icon: LineChart, keywords: 'analytics forecast tax snapshots' },
-  { href: '/ai-advisor', label: 'AI Money Coach', icon: Bot, keywords: 'ai coach chat' },
+  { href: '/ai-advisor', label: 'Ask Peeko (Assistant)', isPeeko: true, keywords: 'peeko ai coach assistant chat tips' },
   { href: '/settings', label: 'Settings & Sync', icon: Settings, keywords: 'settings sync backup' },
 ];
 
@@ -149,9 +158,19 @@ export function CommandPalette() {
             <Command className="h-3.5 w-3.5" />
             <span>Quick Search &amp; Actions</span>
           </div>
-          <span className="rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-semibold text-ny-muted">
-            Shortcuts: Cmd/Ctrl+K search · N add
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="hidden rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-semibold text-ny-muted sm:inline">
+              Shortcuts: Cmd/Ctrl+K search · N add
+            </span>
+            <button
+              type="button"
+              aria-label="Close quick search"
+              onClick={closeCommandPalette}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <SearchInput
@@ -213,7 +232,11 @@ export function CommandPalette() {
                     onClick={() => navigateTo(page.href)}
                     className="flex min-h-10 w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-left text-sm font-medium text-ny-text transition-colors hover:bg-ny-track"
                   >
-                    <Icon className="h-4 w-4 text-ny-muted" />
+                    {page.isPeeko ? (
+                      <PeekoMascot variant="icon" size={18} rimTone="card" label="" />
+                    ) : (
+                      Icon && <Icon className="h-4 w-4 text-ny-muted" />
+                    )}
                     {page.label}
                   </button>
                 );

@@ -18,6 +18,7 @@ import {
 import { useFinance } from '@/components/FinanceContext';
 import { AnimatedModal, MotionButton } from '@/components/MotionPrimitives';
 import { FormField, RadixSelect } from '@/components/form';
+import { NyPageHeader } from '@/components/ny/ui';
 import type { FeatureInsights } from '@/lib/app/feedback-export';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
@@ -237,15 +238,7 @@ function AdminBugReportCard({
         </FormField>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          {savedNotice && (
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-ny-mint-text">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Saved update
-            </span>
-          )}
-        </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ny-line/60 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {!confirmDelete ? (
             <button
@@ -274,16 +267,21 @@ function AdminBugReportCard({
               </button>
             </div>
           )}
-
-          <MotionButton
-            type="button"
-            disabled={saving}
-            onClick={() => void handleSave()}
-            className="ny-press min-h-10 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
-          >
-            {saving ? 'Saving...' : 'Save Changes'}
-          </MotionButton>
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-ny-mint-text">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Saved update
+            </span>
+          )}
         </div>
+        <MotionButton
+          type="button"
+          disabled={saving}
+          onClick={() => void handleSave()}
+          className="ny-press min-h-10 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
+        >
+          {saving ? 'Saving...' : 'Save Changes'}
+        </MotionButton>
       </div>
     </div>
   );
@@ -405,15 +403,7 @@ function AdminFeatureRequestCard({
         </FormField>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          {savedNotice && (
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-ny-mint-text">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Saved feature update
-            </span>
-          )}
-        </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ny-line/60 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {!confirmDelete ? (
             <button
@@ -442,16 +432,21 @@ function AdminFeatureRequestCard({
               </button>
             </div>
           )}
-
-          <MotionButton
-            type="button"
-            disabled={saving}
-            onClick={() => void handleSave()}
-            className="ny-press min-h-10 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
-          >
-            {saving ? 'Saving...' : 'Save Changes'}
-          </MotionButton>
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-ny-mint-text">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Saved feature update
+            </span>
+          )}
         </div>
+        <MotionButton
+          type="button"
+          disabled={saving}
+          onClick={() => void handleSave()}
+          className="ny-press min-h-10 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
+        >
+          {saving ? 'Saving...' : 'Save Changes'}
+        </MotionButton>
       </div>
     </div>
   );
@@ -619,40 +614,35 @@ export default function AdminBugsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="font-display text-[30px] font-semibold tracking-tight text-ny-text">
-              Admin Feedback &amp; Insights Inbox
-            </h1>
-            <p className="text-sm text-ny-muted">
-              Triage bug reports, spot what features users want next, and export AI-ready context.
-            </p>
-          </div>
-
-          <MotionButton
-            type="button"
-            onClick={() => {
-              void bugsQuery.refetch();
-              void featuresQuery.refetch();
-            }}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${
-                bugsQuery.isFetching || featuresQuery.isFetching ? 'animate-spin' : ''
-              }`}
-            />
-            Refresh
-          </MotionButton>
-        </div>
+        <NyPageHeader
+          title="Admin Feedback & Insights Inbox"
+          subtitle="Triage bug reports, spot what features users want next, and export AI-ready context."
+          actions={
+            <MotionButton
+              type="button"
+              onClick={() => {
+                void bugsQuery.refetch();
+                void featuresQuery.refetch();
+              }}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  bugsQuery.isFetching || featuresQuery.isFetching ? 'animate-spin' : ''
+                }`}
+              />
+              Refresh
+            </MotionButton>
+          }
+        />
 
         {/* AI Agent Export Bar */}
-        <div className="flex flex-col gap-3 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
+        <div className="flex flex-col gap-3 rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card) xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-ink text-ny-milk dark:bg-ny-guava dark:text-ny-ink">
               <Bot className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="font-display text-xs font-semibold text-ny-text">
                 Export Bug &amp; Feature Reports for AI Agent
               </div>
@@ -662,8 +652,8 @@ export default function AdminBugsPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-44">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="w-full sm:w-52">
               <RadixSelect
                 size="sm"
                 ariaLabel="Export feedback scope"
@@ -681,7 +671,7 @@ export default function AdminBugsPage() {
               type="button"
               disabled={copyingMd}
               onClick={() => void handleCopyForAi()}
-              className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
+              className="ny-press inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink disabled:opacity-60"
             >
               {copiedMd ? (
                 <>
@@ -698,7 +688,7 @@ export default function AdminBugsPage() {
 
             <a
               href={buildExportUrl('md', true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
+              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               <Download className="h-3.5 w-3.5" />
               Export .md
@@ -706,7 +696,7 @@ export default function AdminBugsPage() {
 
             <a
               href={buildExportUrl('json', true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
+              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
             >
               <Download className="h-3.5 w-3.5" />
               Export .json
@@ -720,7 +710,7 @@ export default function AdminBugsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('bugs')}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${
             activeTab === 'bugs'
               ? 'bg-ny-ink text-ny-milk dark:bg-ny-guava dark:text-ny-ink'
               : 'border-[1.5px] border-ny-field bg-ny-card text-ny-text hover:border-ny-ink'
@@ -742,7 +732,7 @@ export default function AdminBugsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('features')}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${
             activeTab === 'features'
               ? 'bg-ny-ink text-ny-milk dark:bg-ny-guava dark:text-ny-ink'
               : 'border-[1.5px] border-ny-field bg-ny-card text-ny-text hover:border-ny-ink'
@@ -914,7 +904,7 @@ export default function AdminBugsPage() {
                   { value: 'budgeting', label: 'Budgets & Safe-to-Spend' },
                   { value: 'transactions', label: 'Transactions & Imports' },
                   { value: 'analytics', label: 'Analytics & Net Worth' },
-                  { value: 'ai_coach', label: 'AI Money Coach' },
+                  { value: 'ai_coach', label: 'Peeko Assistant' },
                   { value: 'mobile', label: 'Mobile Experience' },
                   { value: 'integrations', label: 'Backups & Integrations' },
                 ]}

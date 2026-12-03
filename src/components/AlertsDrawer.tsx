@@ -229,7 +229,7 @@ export function AlertsDrawer() {
               </div>
 
               {showRules && (
-                <div className="border-b border-ny-line bg-ny-bg/60 p-4">
+                <div className="max-h-[45dvh] overflow-y-auto overscroll-contain border-b border-ny-line bg-ny-bg/60 p-4">
                   <form onSubmit={handleCreateRule} className="space-y-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
                       <FormField label="Alert Rule Type">
@@ -320,7 +320,10 @@ export function AlertsDrawer() {
                 </div>
               )}
 
-              <div data-drawer-scroll="true" className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 sm:p-5">
+              <div
+                data-drawer-scroll="true"
+                className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5"
+              >
                 {alerts.length === 0 ? (
                   <div className="rounded-[22px] border border-dashed border-ny-field p-8 text-center">
                     <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-ny-mint-text" />
@@ -367,7 +370,7 @@ export function AlertsDrawer() {
                                 {alert.message}
                               </p>
                               {alert.amountMinor !== undefined && (
-                                <div className="mt-1 font-display text-xs font-semibold text-ny-text">
+                                <div className="mt-1 font-display text-xs font-semibold tabular-nums text-ny-text">
                                   {formatMoney(alert.amountMinor, currency)}
                                 </div>
                               )}

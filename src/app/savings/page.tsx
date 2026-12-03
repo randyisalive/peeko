@@ -544,21 +544,21 @@ export default function SavingsPage() {
         <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <div className="min-w-0 rounded-[16px] bg-ny-mint-soft p-3.5 sm:p-4">
             <div className="text-xs font-semibold text-ny-mint-text">Months Covered</div>
-            <div className="mt-1 font-display text-lg font-semibold text-ny-mint-text sm:text-2xl">
+            <div className="mt-1 font-display text-lg font-semibold tabular-nums text-ny-mint-text sm:text-2xl">
               {emergencyFund.monthsCovered} mo
             </div>
           </div>
           <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
             <div className="text-xs font-semibold text-ny-muted">Available Cash</div>
-            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(netWorth.liquidSavings)}</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold tabular-nums text-ny-text sm:text-2xl">{format(netWorth.liquidSavings)}</div>
           </div>
           <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
             <div className="text-xs font-semibold text-ny-muted">{targetMonths}-Month Goal</div>
-            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(emergencyFund.targetAmount)}</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold tabular-nums text-ny-text sm:text-2xl">{format(emergencyFund.targetAmount)}</div>
           </div>
           <div className="min-w-0 rounded-[16px] bg-ny-bg/60 p-3.5 sm:p-4">
             <div className="text-xs font-semibold text-ny-muted">Still Needed</div>
-            <div className="mt-1 break-words font-display text-lg font-semibold text-ny-text sm:text-2xl">{format(emergencyFund.shortfall)}</div>
+            <div className="mt-1 break-words font-display text-lg font-semibold tabular-nums text-ny-text sm:text-2xl">{format(emergencyFund.shortfall)}</div>
           </div>
         </div>
 
@@ -580,14 +580,15 @@ export default function SavingsPage() {
                 <CreditCard className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h2 className="font-display text-lg font-semibold text-ny-text">Credit Card Usage &amp; Due Dates</h2>
+                <div className="flex items-start gap-1.5">
+                  <h2 className="font-display text-lg leading-snug font-semibold text-ny-text">Credit Card Usage &amp; Due Dates</h2>
                   <NyInfoTooltip
                     label="Credit Card Usage & Due Dates"
                     text="Tracks how much of each credit card limit is used and upcoming payment due dates. Keeping usage under 30% helps credit health."
+                    className="mt-0.5"
                   />
                 </div>
-                <p className="text-xs text-ny-muted">
+                <p className="text-xs tabular-nums text-ny-muted">
                   Try to use under 30% of your card limit for a healthier credit score. Overall used: {creditUtil.overallPct}%
                 </p>
               </div>
@@ -616,9 +617,9 @@ export default function SavingsPage() {
               >
                 <div className="flex items-center justify-between gap-2 text-sm font-bold text-ny-text">
                   <span className="truncate">{card.name}</span>
-                  <span className="shrink-0">{card.utilizationPct}% used</span>
+                  <span className="shrink-0 tabular-nums">{card.utilizationPct}% used</span>
                 </div>
-                <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-ny-muted">
+                <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs tabular-nums text-ny-muted">
                   <span>Owed: {format(card.balance)}</span>
                   <span>Limit: {card.creditLimit > 0 ? format(card.creditLimit) : 'Not set'}</span>
                 </div>
@@ -652,7 +653,7 @@ export default function SavingsPage() {
             <div className="min-w-0">
               <h2 className="font-display text-lg font-semibold text-ny-text">Investments</h2>
               {portfolioSummary && (
-                <p className="text-xs text-ny-muted">
+                <p className="text-xs tabular-nums text-ny-muted">
                   Current Value: <span className="font-bold text-ny-text">{format(portfolioSummary.totalMarketValue)}</span> ·
                   Amount Invested: {format(portfolioSummary.totalCostBasis)} · Profit / Loss:{' '}
                   <span
@@ -751,10 +752,10 @@ export default function SavingsPage() {
                       <td className="whitespace-nowrap px-2 py-2.5 uppercase text-ny-muted">
                         {h.assetClass}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 text-right font-bold text-ny-text">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right font-bold tabular-nums text-ny-text">
                         {format(h.marketValue)}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-ny-text">{h.targetAllocationPct}%</td>
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-ny-text">{h.targetAllocationPct}%</td>
                       <td className="py-2.5 pl-2 text-right">
                         <button
                           type="button"
@@ -797,7 +798,7 @@ export default function SavingsPage() {
           {goals.map((g) => (
             <div
               key={g.id}
-              className="ny-lift flex min-w-0 flex-col justify-between rounded-[22px] border border-ny-line bg-ny-card p-5"
+              className="ny-lift flex min-w-0 flex-col justify-between rounded-[22px] border border-ny-line bg-ny-card p-5 shadow-(--ny-shadow-card)"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -810,13 +811,13 @@ export default function SavingsPage() {
                   {g.progressPct >= 100 ? (
                     <NyPill tone="mint" className="shrink-0">Done</NyPill>
                   ) : (
-                    <span className="shrink-0 font-display text-sm font-semibold text-ny-pink-text">
+                    <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-ny-pink-text">
                       {g.progressPct}%
                     </span>
                   )}
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 text-sm">
+                <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 text-sm tabular-nums">
                   <span className="font-display text-lg font-semibold text-ny-text">{format(g.currentAmount)}</span>
                   <span className="text-xs text-ny-muted">of {format(g.targetAmount)}</span>
                 </div>
@@ -825,7 +826,7 @@ export default function SavingsPage() {
                   <NyProgressBar pct={g.progressPct} fillTone={g.progressPct >= 100 ? 'mint' : 'guava'} />
                 </div>
 
-                <div className="mt-3 space-y-1 text-xs text-ny-muted">
+                <div className="mt-3 space-y-1 text-xs tabular-nums text-ny-muted">
                   {g.targetDate && <div>Target date: {g.targetDate}</div>}
                   {g.requiredMonthlyContribution !== null && (
                     <div>
@@ -880,7 +881,7 @@ export default function SavingsPage() {
                   text="Combines checking, savings, investments, and property assets minus credit cards and loans, converted to your display currency."
                 />
               </div>
-              <p className="text-xs text-ny-muted">
+              <p className="text-xs tabular-nums text-ny-muted">
                 What you own {format(netWorth.totalAssets)} − What you owe {format(netWorth.totalLiabilities)} ={' '}
                 <span className="font-bold text-ny-text">
                   {format(netWorth.netWorth)}
@@ -898,7 +899,7 @@ export default function SavingsPage() {
               Currency Rates
             </NyButton>
             <NyButton
-              variant="outline"
+              variant="primary"
               size="sm"
               onClick={openAddAccountModal}
             >
@@ -952,13 +953,13 @@ export default function SavingsPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 break-words font-display text-xl font-semibold text-ny-text">
+                <div className="mt-3 break-words font-display text-xl font-semibold tabular-nums text-ny-text">
                   {acc.type === 'credit_card'
                     ? `−${formatMoney(Math.abs(acc.balance), accCurr)}`
                     : formatMoney(acc.balance, accCurr)}
                 </div>
                 {isForeign && (
-                  <div className="text-xs text-ny-muted">
+                  <div className="text-xs tabular-nums text-ny-muted">
                     ≈ {format(converted)} in {currency}
                   </div>
                 )}
@@ -1118,7 +1119,7 @@ export default function SavingsPage() {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-ny-muted">
             Set how much 1 USD equals in each currency so foreign accounts convert cleanly into {currency}.
           </p>
@@ -1126,7 +1127,7 @@ export default function SavingsPage() {
             type="button"
             disabled={syncingFx}
             onClick={() => void handleRefreshLiveFx()}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-1.5 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:opacity-60 sm:self-auto"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncingFx ? 'animate-spin' : ''}`} />
             {syncingFx ? 'Refreshing...' : 'Refresh Live Rates'}

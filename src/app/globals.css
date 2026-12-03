@@ -394,6 +394,78 @@ svg:hover > .ny-lid-group .ny-lid,
   .ny-lid-group {
     display: none;
   }
+  .peeko-eyelid,
+  .mascot-stage-bob {
+    animation: none !important;
+  }
+  .peeko-logo-group:hover .peeko-head,
+  .peeko-logo-group:hover .peeko-pupil {
+    transform: none !important;
+  }
+}
+
+/* Peeko peeking mascot motion & surface helpers */
+@keyframes peekoBlink {
+  0%,
+  44%,
+  48%,
+  92%,
+  96%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+
+.peeko-eyelid {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: peekoBlink 6.4s infinite ease-in-out;
+}
+
+@keyframes mascotFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.mascot-stage-bob {
+  animation: mascotFloat 4.2s ease-in-out infinite;
+}
+
+.peeko-logo-group .peeko-head {
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.peeko-logo-group:hover .peeko-head {
+  transform: translateY(-3.5px);
+}
+
+.peeko-logo-group .peeko-pupil {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.peeko-logo-group:hover .peeko-pupil {
+  transform: translate(1.4px, -0.8px);
+}
+
+.peeko-rim {
+  fill: var(--ny-bg);
+}
+
+.peeko-paw-stroke {
+  stroke: #FFF8F0;
+}
+
+.dark .peeko-paw-stroke {
+  stroke: #14112A;
 }
 
 .ny-look {

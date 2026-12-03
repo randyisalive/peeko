@@ -41,7 +41,7 @@ type Action = ({ action: 'save' } & StatementBalances)
   | { action: 'remove'; rowKey: string }
   | { action: 'complete' };
 
-const panel = 'min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5';
+const panel = 'min-w-0 rounded-[22px] border border-ny-line bg-ny-card p-4 shadow-(--ny-shadow-card) sm:p-5';
 const primaryButton = 'ny-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-sm font-bold text-ny-ink disabled:opacity-50';
 const secondaryButton = 'inline-flex min-h-10 items-center justify-center rounded-full border-[1.5px] border-ny-field bg-ny-card px-3.5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink disabled:cursor-not-allowed disabled:border-ny-line disabled:bg-ny-bg/60 disabled:text-ny-muted';
 const muted = 'text-sm text-ny-muted';
@@ -181,7 +181,7 @@ export function StatementReview({
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[16px] bg-ny-bg/80 p-3.5 text-sm text-ny-text">
               <span>Balance from matched lines <strong className="ml-1 tabular-nums">{summary.clearedBalance === null ? 'Outside supported range' : formatMoney(summary.clearedBalance, review?.currency ?? selected.currency)}</strong></span>
               <span>Balance difference <strong className="ml-1 tabular-nums">{summary.difference === null ? 'Outside supported range' : formatMoney(summary.difference, review?.currency ?? selected.currency)}</strong></span>
-              <span>{summary.unmatched} unmatched{summary.changed > 0 && ` · ${summary.changed} changed or deleted`}</span>
+              <span className="tabular-nums">{summary.unmatched} unmatched{summary.changed > 0 && ` · ${summary.changed} changed or deleted`}</span>
               {completed ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-ny-mint-soft px-3 py-1 text-xs font-bold text-ny-mint-text"><Check aria-hidden="true" className="size-4" /> Review complete</span>
               ) : (
