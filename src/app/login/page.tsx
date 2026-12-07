@@ -25,6 +25,7 @@ function LoginCard() {
   const burst = useGlobalBurst();
   const [signingIn, setSigningIn] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [devAdminLoading, setDevAdminLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
   const autoDemoStartedRef = useRef(false);
 
@@ -56,6 +57,25 @@ function LoginCard() {
       setDemoLoading(false);
     }
   }, [demoLoading, nextPath, signingIn]);
+
+  const handleDevAdminLogin = useCallback(async () => {
+    if (signingIn || demoLoading || devAdminLoading) return;
+    setDemoError(null);
+    setDevAdminLoading(true);
+    try {
+      const res = await fetch('/api/auth/dev-admin', { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setDemoError(data.error || 'Could not sign in as admin. Please try again.');
+        setDevAdminLoading(false);
+        return;
+      }
+      window.location.assign(nextPath && nextPath !== '/' ? nextPath : '/');
+    } catch {
+      setDemoError('Could not sign in as admin. Please try again.');
+      setDevAdminLoading(false);
+    }
+  }, [demoLoading, devAdminLoading, nextPath, signingIn]);
 
   useEffect(() => {
     if (wantsDemo && !autoDemoStartedRef.current) {
@@ -197,7 +217,7 @@ function LoginCard() {
 
             <MotionButton
               type="button"
-              disabled={signingIn || demoLoading}
+              disabled={signingIn || demoLoading || devAdminLoading}
               onClick={(e) => {
                 burst(e);
                 void handleTryDemo();
@@ -216,6 +236,30 @@ function LoginCard() {
                 </>
               )}
             </MotionButton>
+
+            {process.env.NODE_ENV === 'development' && (
+              <MotionButton
+                type="button"
+                disabled={signingIn || demoLoading || devAdminLoading}
+                onClick={(e) => {
+                  burst(e);
+                  void handleDevAdminLogin();
+                }}
+                className="ny-press mt-3 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-ny-ink px-5 py-3 text-sm font-bold text-ny-milk transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {devAdminLoading ? (
+                  <>
+                    <span className="ny-spinner text-ny-guava" aria-hidden="true" />
+                    <span>Signing in as admin...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <span>Login as Admin (Development)</span>
+                  </>
+                )}
+              </MotionButton>
+            )}
           </div>
 
           <div className="mt-6 flex items-start gap-2.5 rounded-[16px] border border-ny-line bg-ny-bg/70 p-3.5 text-xs text-ny-muted">

@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   Sparkles,
   Sun,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -241,7 +242,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const navItems: NavItem[] = user?.isAdmin
-    ? [...NAV_ITEMS, { href: '/admin/bugs', label: 'Admin Feedback', icon: ShieldAlert }]
+    ? [
+        ...NAV_ITEMS,
+        { href: '/admin/users', label: 'Registered Users', icon: Users },
+        { href: '/admin/bugs', label: 'Admin Feedback', icon: ShieldAlert },
+      ]
     : NAV_ITEMS;
 
   return (
