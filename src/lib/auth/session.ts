@@ -35,6 +35,12 @@ export class ForbiddenError extends Error {
   }
 }
 
+export class InactiveAccountError extends ForbiddenError {
+  constructor() {
+    super('This account is inactive.');
+  }
+}
+
 export function isUnauthorizedError(err: unknown): err is UnauthorizedError {
   return err instanceof UnauthorizedError || (err instanceof Error && err.name === 'UnauthorizedError');
 }
@@ -102,14 +108,25 @@ export async function createSession(
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
 
-  await db.insert(sessions).values({
-    id: crypto.randomUUID(),
-    userId,
-    tokenHash,
-    userAgent: userAgent.slice(0, 300),
-    expiresAt,
-    lastSeenAt: now,
-    createdAt: now,
+  await db.transaction(async (tx) => {
+    // Hold the account lock through insertion so deactivation can revoke every session.
+    const [user] = await tx
+      .select({ isActive: users.isActive })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('share');
+    if (!user) throw new UnauthorizedError();
+    if (!user.isActive) throw new InactiveAccountError();
+
+    await tx.insert(sessions).values({
+      id: crypto.randomUUID(),
+      userId,
+      tokenHash,
+      userAgent: userAgent.slice(0, 300),
+      expiresAt,
+      lastSeenAt: now,
+      createdAt: now,
+    });
   });
 
   return rawToken;
@@ -154,7 +171,7 @@ export async function getSessionUser(req?: NextRequest): Promise<AuthUser | null
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), eq(users.isActive, true)));
 
   const match = rows[0];
   if (!match) return null;

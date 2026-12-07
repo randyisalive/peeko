@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady, provisionNewUser } from '@/db';
 import { users } from '@/db/schema';
-import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { createSession, handleApiError, setSessionCookie } from '@/lib/auth/session';
 
 const testLoginSchema = z.object({
   email: z.string().email().max(200),
@@ -61,7 +61,6 @@ export async function POST(req: NextRequest) {
     setSessionCookie(res, rawToken, req);
     return res;
   } catch (err) {
-    console.error('POST /api/auth/test-login error:', err);
-    return NextResponse.json({ error: 'Test login failed' }, { status: 500 });
+    return handleApiError(err, 'POST /api/auth/test-login', 'Test login failed');
   }
 }

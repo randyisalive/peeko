@@ -37,8 +37,10 @@ describe('versioned PostgreSQL migrations', () => {
 
   it('applies PostgreSQL schema idempotently, uses 64-bit bigint amounts, and provisions users safely', async () => {
     const firstRun = await runVersionedMigrations(testPool);
-    expect(firstRun.applied).toEqual(['0000_postgres_init', '0001_phase9', '0002_feature_requests']);
-    expect(firstRun.totalApplied).toBe(3);
+    expect(firstRun.applied).toEqual([
+      '0000_postgres_init', '0001_phase9', '0002_feature_requests', '0003_user_status',
+    ]);
+    expect(firstRun.totalApplied).toBe(4);
 
     const tablesRes = await testPool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
@@ -93,7 +95,7 @@ describe('versioned PostgreSQL migrations', () => {
 
     const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(3);
+    expect(secondRun.totalApplied).toBe(4);
 
     vi.stubEnv('DATABASE_URL', TEST_DB_URL);
     vi.resetModules();
@@ -103,7 +105,7 @@ describe('versioned PostgreSQL migrations', () => {
 
     const nowIso = new Date().toISOString();
     const userId = 'unit-test-user-1';
-    await db.insert(users).values({
+    const [user] = await db.insert(users).values({
       id: userId,
       googleSub: 'google-sub-unit-1',
       email: 'unit1@finsight.test',
@@ -111,7 +113,8 @@ describe('versioned PostgreSQL migrations', () => {
       avatarUrl: '',
       createdAt: nowIso,
       updatedAt: nowIso,
-    });
+    }).returning({ isActive: users.isActive });
+    expect(user.isActive).toBe(true);
 
     const firstProvision = await provisionNewUser(userId);
     const secondProvision = await provisionNewUser(userId);

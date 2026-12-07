@@ -438,6 +438,7 @@ const EMBEDDED_MIGRATIONS: Record<string, string> = {
   '0000_postgres_init': POSTGRES_INIT_SQL,
   '0001_phase9': PHASE9_SQL,
   '0002_feature_requests': PHASE10_SQL,
+  '0003_user_status': 'ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "is_active" boolean NOT NULL DEFAULT true;',
 };
 
 const MIGRATION_ADVISORY_LOCK_KEY = 73910421;

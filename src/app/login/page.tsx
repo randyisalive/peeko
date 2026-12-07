@@ -14,6 +14,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   oauth_denied: 'Google sign-in was canceled. Click Continue with Google to try again.',
   oauth_failed: 'Google authentication failed or expired. Please try signing in again.',
   unverified_email: 'Your Google account must have a verified email address to sign in.',
+  account_inactive: 'Your account is inactive. Contact an administrator to restore access.',
   not_configured:
     'Google Login is not configured on this server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
   session_expired: 'Your session expired. Please sign in again.',

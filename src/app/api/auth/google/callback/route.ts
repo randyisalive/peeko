@@ -11,7 +11,7 @@ import {
   OAUTH_STATE_COOKIE,
   verifyLoginOAuthState,
 } from '@/lib/auth/google';
-import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { createSession, InactiveAccountError, setSessionCookie } from '@/lib/auth/session';
 
 function redirectWithAuthError(origin: string, code: string): NextResponse {
   const url = new URL('/login', origin);
@@ -66,6 +66,7 @@ export async function GET(req: NextRequest) {
 
     let userId: string;
     if (existing) {
+      if (!existing.isActive) throw new InactiveAccountError();
       userId = existing.id;
       await db
         .update(users)
@@ -98,6 +99,9 @@ export async function GET(req: NextRequest) {
     res.cookies.set(OAUTH_STATE_COOKIE, '', { path: '/api/auth/google', maxAge: 0 });
     return res;
   } catch (err) {
+    if (err instanceof InactiveAccountError) {
+      return redirectWithAuthError(origin, 'account_inactive');
+    }
     console.error('GET /api/auth/google/callback error:', err);
     return redirectWithAuthError(origin, 'oauth_failed');
   }

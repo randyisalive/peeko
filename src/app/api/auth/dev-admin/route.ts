@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, ensureDbReady, provisionNewUser } from '@/db';
 import { users } from '@/db/schema';
 import { isAdminEmail, parseAdminEmails } from '@/lib/auth/admin';
-import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { createSession, handleApiError, setSessionCookie } from '@/lib/auth/session';
 
 export async function POST(req: NextRequest) {
   if (process.env.NODE_ENV !== 'development') {
@@ -41,7 +41,6 @@ export async function POST(req: NextRequest) {
     setSessionCookie(res, rawToken, req);
     return res;
   } catch (err) {
-    console.error('POST /api/auth/dev-admin error:', err);
-    return NextResponse.json({ error: 'Development admin login failed' }, { status: 500 });
+    return handleApiError(err, 'POST /api/auth/dev-admin', 'Development admin login failed');
   }
 }
