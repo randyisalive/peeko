@@ -321,6 +321,38 @@ Focus: Let visitors explore **Peeko** immediately with zero login or Google OAut
 
 ---
 
+## v1.8.2: UI, Placement & Mobile Ergonomics Polish (Completed)
+
+Focus: Improve the first-screen experience and make transaction review, settings, and overlays easier to use across desktop and mobile layouts.
+
+- [x] **Dashboard, Login & Transactions Layout Polish**
+  - Fixed mobile mascot placement and made sign-in actions visible sooner; replaced duplicate dashboard content with Recent Activity, removed the duplicate transaction action, and added a mobile Filters drawer with a full-width search field.
+- [x] **Consistent Overlay and Form Ergonomics**
+  - Added close buttons, sticky action footers, and larger touch targets across modals and form controls; aligned Settings goal controls and refined layouts on Loans and Admin Feedback.
+- [x] **Responsive Readability & Dark-Mode Contrast**
+  - Improved KPI label wrapping, large IDR amount display, modal footer spacing, and contrast across dashboard, login, transactions, loans, and analytics.
+
+---
+
+## v1.8.3: Daily Spending & Transaction Review (Completed)
+
+Focus: Let users review what happened on a specific day with the same clarity they currently get from monthly views, while keeping monthly budgeting and reporting intact.
+
+- [x] **Daily Spending Overview**
+  - Added a daily review mode to `/transactions` with a month calendar, date picker, Today/Yesterday shortcuts, previous/next-day navigation, and daily expense, income, refund, transaction-count, and category summaries.
+  - The calendar shows spending by day and opens the selected day's transaction list.
+- [x] **Daily Spending Preference**
+  - Added a per-user setting, enabled by default and saved in PostgreSQL. Users can turn daily review off or on in Settings; monthly spending and transaction records remain available either way.
+- [x] **Transactions for the Selected Day**
+  - The selected day's list uses the existing account, category, type, receipt, and search filters and supports the existing edit actions. New transactions inherit the selected date.
+  - Daily summaries respect the active profile and account currencies, exclude transfers from spending totals, count split expenses once, and show income/refunds separately.
+- [x] **Responsive Daily / Monthly Navigation**
+  - Added a Monthly/Daily review switch, retained date selection while moving between days and months, and checked the review at 360px and 412px in light and dark modes.
+
+Verification: daily-spending and migration tests pass; `npm run db:migrate`, TypeScript, and the production build pass; both v1.8.3 browser tests pass, including selected-date entry and the per-user preference. Daily summary tests cover minor-unit totals, split transactions, refunds, transfers, multiple currencies, leap-month boundaries, and date navigation.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

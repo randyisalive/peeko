@@ -39,8 +39,9 @@ describe('versioned PostgreSQL migrations', () => {
     const firstRun = await runVersionedMigrations(testPool);
     expect(firstRun.applied).toEqual([
       '0000_postgres_init', '0001_phase9', '0002_feature_requests', '0003_user_status',
+      '0004_daily_spending',
     ]);
-    expect(firstRun.totalApplied).toBe(4);
+    expect(firstRun.totalApplied).toBe(5);
 
     const tablesRes = await testPool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
@@ -84,6 +85,7 @@ describe('versioned PostgreSQL migrations', () => {
       `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'settings';`
     );
     expect(settingsColsRes.rows.some((c) => c.column_name === 'last_seen_version')).toBe(true);
+    expect(settingsColsRes.rows.some((c) => c.column_name === 'daily_spending_enabled')).toBe(true);
 
     const txColsRes = await testPool.query<{ column_name: string; data_type: string }>(
       `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions';`
@@ -95,7 +97,7 @@ describe('versioned PostgreSQL migrations', () => {
 
     const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(4);
+    expect(secondRun.totalApplied).toBe(5);
 
     vi.stubEnv('DATABASE_URL', TEST_DB_URL);
     vi.resetModules();
@@ -123,6 +125,7 @@ describe('versioned PostgreSQL migrations', () => {
     const userSettings = await db.select().from(settings).where(eq(settings.userId, userId));
     const userProfiles = await db.select().from(profiles).where(eq(profiles.userId, userId));
     const userCats = await db.select().from(categories).where(eq(categories.userId, userId));
+    expect(userSettings[0]?.dailySpendingEnabled).toBe(true);
     const userFx = await db.select().from(fxRates).where(eq(fxRates.userId, userId));
 
     expect(userSettings).toHaveLength(1);

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { BudgetOverridesPanel } from '@/components/BudgetOverridesPanel';
 import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
+import { DailySpendingReview } from '@/components/DailySpendingReview';
 import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { StatementReview } from '@/components/StatementReview';
 import { TrashDrawer } from '@/components/TrashDrawer';
@@ -53,6 +54,7 @@ import {
   type RecurringDateRule,
 } from '@/lib/finance/recurring-dates';
 import { calculatePaycheckAllocation } from '@/lib/finance/rollover';
+import { daysInMonth, getLocalIsoDate } from '@/lib/finance/daily-spending';
 import { parseOfx, parseQif, type ParsedStatementRow } from '@/lib/finance/statement-parsers';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 
@@ -159,9 +161,12 @@ function formatBucketLabel(bucket: string): string {
 }
 
 export default function TransactionsPage() {
-  const { month, format, bumpDataVersion, currency, activeProfileId } = useFinance();
+  const { month, setMonth, format, bumpDataVersion, currency, activeProfileId, settings } = useFinance();
   const burst = useGlobalBurst();
   const [allSortedFlash, setAllSortedFlash] = useState(false);
+  const [dailyView, setDailyView] = useState(false);
+  const [dailyDate, setDailyDate] = useState(getLocalIsoDate);
+  const dailySpendingEnabled = Boolean(settings?.dailySpendingEnabled);
   const formatTxAmount = (amount: number, txCurrency?: string) =>
     formatMoney(amount, txCurrency || currency);
   const [tab, setTab] = useState<'transactions' | 'budgets' | 'recurring' | 'rules' | 'review'>('transactions');
@@ -180,6 +185,19 @@ export default function TransactionsPage() {
   const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt' | 'missing_tax_receipt'>('all');
   const [monthScope, setMonthScope] = useState<'month' | 'all'>('month');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    setDailyDate((currentDate) => {
+      if (currentDate.startsWith(`${month}-`)) return currentDate;
+      const currentDay = Number(currentDate.slice(-2)) || 1;
+      const nextDay = Math.min(currentDay, daysInMonth(month));
+      return `${month}-${String(nextDay).padStart(2, '0')}`;
+    });
+  }, [month]);
+
+  useEffect(() => {
+    if (!dailySpendingEnabled) setDailyView(false);
+  }, [dailySpendingEnabled]);
 
   const activeFilterCount =
     (monthScope !== 'month' ? 1 : 0) +
@@ -298,6 +316,16 @@ export default function TransactionsPage() {
     placeholderData: keepPreviousData,
   });
 
+  const { data: dailyTxData, isLoading: dailyTxLoading } = useQuery({
+    queryKey: ['daily-transactions', month, activeProfileId],
+    queryFn: () =>
+      fetchJson<{ transactions: TxRow[] }>(
+        `/api/transactions?month=${encodeURIComponent(month)}&profileId=${activeProfileId}`
+      ),
+    enabled: dailySpendingEnabled,
+    placeholderData: keepPreviousData,
+  });
+
   const { data: trashData } = useQuery({
     queryKey: queryKeys.trash(activeProfileId),
     queryFn: () =>
@@ -343,6 +371,10 @@ export default function TransactionsPage() {
   });
 
   const transactions = txData?.transactions ?? [];
+  const dailyTransactions = dailyTxData?.transactions ?? [];
+  const displayedTransactions = dailyView
+    ? transactions.filter((transaction) => transaction.date === dailyDate)
+    : transactions;
   const categories = catData?.categories ?? [];
   const budgetScope = `${activeProfileId}:${month}:${currency}`;
   const budgetSuggestions = budgetSuggestionData?.scope === budgetScope
@@ -509,7 +541,7 @@ export default function TransactionsPage() {
   }
 
   function toggleSelectAllVisible(checked: boolean) {
-    setSelectedIds(checked ? transactions.map((t) => t.id) : []);
+    setSelectedIds(checked ? displayedTransactions.map((t) => t.id) : []);
   }
 
   async function handleBulkAction(
@@ -889,12 +921,13 @@ export default function TransactionsPage() {
       : '/api/transactions/export';
 
   const importCount = importKind === 'statement' ? statementRows.length : csvRows.length;
-  const selectedNetMinor = transactions
-    .filter((t) => selectedIds.includes(t.id))
-    .reduce(
-      (sum, t) => sum + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0),
-      0
-    );
+  const selectedNetTotals = new Map<string, number>();
+  for (const transaction of displayedTransactions) {
+    if (!selectedIds.includes(transaction.id) || transaction.type === 'transfer') continue;
+    const txCurrency = transaction.accountCurrency || currency;
+    const netAmount = transaction.type === 'income' ? transaction.amount : -transaction.amount;
+    selectedNetTotals.set(txCurrency, (selectedNetTotals.get(txCurrency) ?? 0) + netAmount);
+  }
 
   return (
     <div className="space-y-6">
@@ -1035,6 +1068,47 @@ export default function TransactionsPage() {
         )}
         {tab === 'transactions' && (
           <div className="space-y-4">
+            {dailySpendingEnabled && (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <RadixSegmentedControl
+                  layoutId="transaction-period-view"
+                  value={dailyView ? 'daily' : 'monthly'}
+                  onValueChange={(value) => {
+                    setSelectedIds([]);
+                    setDailyView(value === 'daily');
+                  }}
+                  options={[
+                    { value: 'monthly', label: 'Monthly' },
+                    { value: 'daily', label: 'Daily review' },
+                  ]}
+                />
+                <span className="text-[11px] text-ny-muted">
+                  {dailyView ? 'Review a day at a time' : 'Review the full selected month'}
+                </span>
+              </div>
+            )}
+
+            {dailyView && dailySpendingEnabled && (
+              <DailySpendingReview
+                month={month}
+                currency={currency}
+                transactions={dailyTransactions}
+                selectedDate={dailyDate}
+                loading={dailyTxLoading}
+                onDateChange={(date) => {
+                  setDailyDate(date);
+                  const dateMonth = date.slice(0, 7);
+                  if (/^\d{4}-\d{2}$/.test(dateMonth) && dateMonth !== month) {
+                    setMonth(dateMonth);
+                  }
+                }}
+                onAddTransaction={() => {
+                  setEditTx(null);
+                  setTxModalOpen(true);
+                }}
+              />
+            )}
+
             <div className="space-y-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 shadow-(--ny-shadow-card) sm:p-4">
               <div className="flex items-center gap-2">
                 <SearchInput
@@ -1166,7 +1240,11 @@ export default function TransactionsPage() {
                     {selectedIds.length} selected
                   </span>
                   <span className="tabular-nums text-ny-mint">
-                    Net {format(selectedNetMinor, { signed: true })}
+                    Net {selectedNetTotals.size > 0
+                      ? [...selectedNetTotals]
+                          .map(([txCurrency, amount]) => formatMoney(amount, txCurrency, { signed: true }))
+                          .join(' · ')
+                      : formatMoney(0, currency)}
                   </span>
                   <button
                     type="button"
@@ -1238,15 +1316,26 @@ export default function TransactionsPage() {
               </div>
             )}
 
+            {dailyView && (
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-ny-text">
+                  Transactions for {dailyDate}
+                </h3>
+                <span className="text-[11px] text-ny-muted">Current filters apply to this list.</span>
+              </div>
+            )}
+
             <div className="overflow-hidden rounded-[22px] border border-ny-line bg-ny-card shadow-(--ny-shadow-card)">
               {/* Mobile Card List */}
               <div className="divide-y divide-ny-line md:hidden">
-                {transactions.length === 0 ? (
+                {displayedTransactions.length === 0 ? (
                   <div className="px-4 py-8 text-center text-sm text-ny-muted">
-                    No transactions match your current filters.
+                    {dailyView
+                      ? 'No transactions on this day match your current filters.'
+                      : 'No transactions match your current filters.'}
                   </div>
                 ) : (
-                  transactions.map((tx) => {
+                  displayedTransactions.map((tx) => {
                     const isSelected = selectedIds.includes(tx.id);
                     return (
                     <div
@@ -1392,8 +1481,8 @@ export default function TransactionsPage() {
                       <th className="w-10 px-4 py-3">
                         <RadixCheckbox
                           checked={
-                            transactions.length > 0 &&
-                            selectedIds.length === transactions.length
+                            displayedTransactions.length > 0 &&
+                            selectedIds.length === displayedTransactions.length
                           }
                           onCheckedChange={toggleSelectAllVisible}
                           ariaLabel="Select all visible transactions"
@@ -1408,14 +1497,16 @@ export default function TransactionsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ny-line">
-                    {transactions.length === 0 ? (
+                    {displayedTransactions.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-8 text-center text-sm text-ny-muted">
-                          No transactions match your current filters.
+                          {dailyView
+                            ? 'No transactions on this day match your current filters.'
+                            : 'No transactions match your current filters.'}
                         </td>
                       </tr>
                     ) : (
-                      transactions.map((tx) => {
+                      displayedTransactions.map((tx) => {
                         const isSelected = selectedIds.includes(tx.id);
                         return (
                         <tr
@@ -2094,6 +2185,7 @@ export default function TransactionsPage() {
           setEditTx(null);
         }}
         initialTx={editTx}
+        defaultDate={dailyView ? dailyDate : undefined}
       />
 
       {/* Category Create/Edit Modal */}

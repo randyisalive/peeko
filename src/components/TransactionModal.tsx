@@ -62,6 +62,7 @@ interface TransactionModalProps {
   open: boolean;
   onClose: () => void;
   initialTx?: EditableTransaction | null;
+  defaultDate?: string;
   entryCurrency?: string;
   entryProfileId?: number;
   onSaved?: () => void;
@@ -73,7 +74,7 @@ interface SplitDraftRow {
   note: string;
 }
 
-export function TransactionModal({ open, onClose, initialTx, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
+export function TransactionModal({ open, onClose, initialTx, defaultDate, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
   const { bumpDataVersion, currency: workspaceCurrency, refreshOfflineCount } = useFinance();
   const burst = useGlobalBurst();
 
@@ -185,7 +186,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
       }
     } else {
       setType('expense');
-      setDate(new Date().toISOString().slice(0, 10));
+      setDate(defaultDate || new Date().toISOString().slice(0, 10));
       setAmountInput('');
       setDescription('');
       setNotes('');
@@ -199,7 +200,7 @@ export function TransactionModal({ open, onClose, initialTx, entryCurrency, entr
       setSplitEnabled(false);
       setSplitRows([]);
     }
-  }, [open, initialTx]);
+  }, [open, initialTx, defaultDate]);
 
   const filteredCategories = categories.filter((c) =>
     type === 'income' ? c.type === 'income' : c.type === 'expense'

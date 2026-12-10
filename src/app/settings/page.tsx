@@ -87,6 +87,7 @@ export default function SettingsPage() {
   const [needsPct, setNeedsPct] = useState(50);
   const [wantsPct, setWantsPct] = useState(30);
   const [savingsPct, setSavingsPct] = useState(20);
+  const [dailySpendingEnabled, setDailySpendingEnabled] = useState(true);
 
   const [baseUrl, setBaseUrl] = useState('http://localhost:20128/v1');
   const [apiKey, setApiKey] = useState('');
@@ -194,6 +195,7 @@ export default function SettingsPage() {
     setNeedsPct(settings.needsTargetPct);
     setWantsPct(settings.wantsTargetPct);
     setSavingsPct(settings.savingsTargetPct);
+    setDailySpendingEnabled(settings.dailySpendingEnabled);
     setBaseUrl(settings.nineRouterBaseUrl);
     setApiKey(settings.hasApiKey ? settings.maskedApiKey : '');
     setModel(settings.nineRouterModel);
@@ -268,6 +270,7 @@ export default function SettingsPage() {
           nineRouterFastModel: fastModel,
           nineRouterReasoningModel: reasoningModel,
           nineRouterVisionModel: visionModel,
+          dailySpendingEnabled,
         }),
       });
       if (res.ok) {
@@ -615,6 +618,16 @@ export default function SettingsPage() {
                 </button>
               </div>
             </FormField>
+          </div>
+
+          <div className="mt-5 border-t border-ny-line pt-4">
+            <RadixSwitch
+              checked={dailySpendingEnabled}
+              onCheckedChange={setDailySpendingEnabled}
+              label="Daily spending review"
+              description="Show day-by-day spending summaries and transaction review on the Spending page."
+              accent="indigo"
+            />
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-3 sm:items-end">

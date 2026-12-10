@@ -439,6 +439,7 @@ const EMBEDDED_MIGRATIONS: Record<string, string> = {
   '0001_phase9': PHASE9_SQL,
   '0002_feature_requests': PHASE10_SQL,
   '0003_user_status': 'ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "is_active" boolean NOT NULL DEFAULT true;',
+  '0004_daily_spending': 'ALTER TABLE "settings" ADD COLUMN IF NOT EXISTS "daily_spending_enabled" boolean NOT NULL DEFAULT true;',
 };
 
 const MIGRATION_ADVISORY_LOCK_KEY = 73910421;

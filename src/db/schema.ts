@@ -67,6 +67,7 @@ export const settings = pgTable(
     onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
     activeProfileId: integer('active_profile_id').notNull().default(1),
     lastSeenVersion: text('last_seen_version').notNull().default(''),
+    dailySpendingEnabled: boolean('daily_spending_enabled').notNull().default(true),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [uniqueIndex('settings_user_id_idx').on(table.userId)]

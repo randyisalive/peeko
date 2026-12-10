@@ -32,6 +32,7 @@ export interface AppSettings {
   onboardingCompleted?: boolean;
   activeProfileId?: number;
   lastSeenVersion?: string;
+  dailySpendingEnabled: boolean;
   hasApiKey: boolean;
   maskedApiKey: string;
 }

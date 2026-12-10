@@ -10,7 +10,7 @@ const drizzleDir = path.resolve(process.cwd(), 'drizzle');
 const journalPath = path.join(drizzleDir, 'meta', '_journal.json');
 const ADVISORY_LOCK_KEY = 73910421;
 
-function splitSqlStatements(sql: string): string[] {
+function splitSqlStatements(sql) {
   return sql
     .split(/;\s*(?:\r?\n|$)/)
     .map((s) =>

@@ -30,6 +30,7 @@ const patchSettingsSchema = z.object({
   onboardingCompleted: z.boolean().optional(),
   activeProfileId: z.number().int().min(1).optional(),
   lastSeenVersion: z.string().trim().max(40).optional(),
+  dailySpendingEnabled: z.boolean().optional(),
 });
 
 function formatSettingsResponse(row: typeof settings.$inferSelect) {
@@ -50,6 +51,7 @@ function formatSettingsResponse(row: typeof settings.$inferSelect) {
     onboardingCompleted: row.onboardingCompleted,
     activeProfileId: row.activeProfileId,
     lastSeenVersion: row.lastSeenVersion ?? '',
+    dailySpendingEnabled: row.dailySpendingEnabled,
     hasApiKey: plainKey.length > 0,
     maskedApiKey: maskApiKey(plainKey),
     updatedAt: row.updatedAt,
@@ -134,6 +136,9 @@ export async function PATCH(req: NextRequest) {
     }
     if (d.lastSeenVersion !== undefined) {
       updateData.lastSeenVersion = d.lastSeenVersion;
+    }
+    if (d.dailySpendingEnabled !== undefined) {
+      updateData.dailySpendingEnabled = d.dailySpendingEnabled;
     }
 
     const [updated] = await db
