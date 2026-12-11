@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
@@ -19,7 +19,10 @@ import {
 import { useFinance } from './FinanceContext';
 import { LenderIcon, TransactionIcon } from './FinanceIcons';
 import { AnimatedModal } from './MotionPrimitives';
-import { SearchInput } from './form';
+import { RecordsSearch } from './RecordsSearch';
+import { TransactionModal } from './TransactionModal';
+import type { RecordMatch } from '@/lib/records-search/interpretation';
+import { RadixSegmentedControl, SearchInput } from './form';
 import { PeekoMascot } from './ny/PeekoMascot';
 
 interface SearchResults {
@@ -59,8 +62,13 @@ export function CommandPalette() {
     isQuickAddOpen,
     isOnboardingOpen,
     format,
+    activeProfileId,
   } = useFinance();
 
+  const [mode, setMode] = useState<'search' | 'records'>('search');
+  const [initialQuestion, setInitialQuestion] = useState<string>();
+  const [editing, setEditing] = useState<RecordMatch | null>(null);
+  const resultFocus = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(false);
@@ -102,31 +110,41 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!isCommandPaletteOpen) {
+      setMode('search');
+      setInitialQuestion(undefined);
+      setEditing(null);
       setQuery('');
       setResults(null);
+      setLoading(false);
       return;
     }
 
+    if (mode !== 'search') return;
     const q = query.trim();
     if (!q) {
       setResults(null);
+      setLoading(false);
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { cache: 'no-store', signal: controller.signal });
         if (res.ok) {
-          setResults((await res.json()) as SearchResults);
+          const data = (await res.json()) as SearchResults;
+          if (!controller.signal.aborted) setResults(data);
         }
+      } catch {
+        if (!controller.signal.aborted) setResults(null);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 150);
 
-    return () => clearTimeout(timer);
-  }, [query, isCommandPaletteOpen]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, isCommandPaletteOpen, mode]);
 
   function navigateTo(href: string) {
     closeCommandPalette();
@@ -146,11 +164,23 @@ export function CommandPalette() {
       results.goals.length > 0 ||
       results.ious.length > 0);
 
+  function changeMode(value: 'search' | 'records', question?: string) {
+    setInitialQuestion(question);
+    setMode(value);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[aria-label="Search Peeko"] input[type="text"]')?.focus();
+    });
+  }
+
   return (
+    <>
     <AnimatedModal
       open={isCommandPaletteOpen}
       onClose={closeCommandPalette}
       maxWidthClass="max-w-lg"
+      label="Search Peeko"
+      manageFocus
+      suspended={editing !== null}
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -173,14 +203,36 @@ export function CommandPalette() {
           </div>
         </div>
 
+        <RadixSegmentedControl
+          ariaLabel="Search mode"
+          layoutId="quick-search-mode"
+          value={mode}
+          onValueChange={(value) => changeMode(value === 'records' ? 'records' : 'search')}
+          options={[{ value: 'search', label: 'Search' }, { value: 'records', label: 'Ask my records' }]}
+        />
+        {mode === 'records' ? (
+          <RecordsSearch initialQuestion={initialQuestion} onBack={() => changeMode('search')} onOpenRecord={(record) => {
+            resultFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setEditing(record);
+          }} />
+        ) : (
+          <>
         <SearchInput
           size="md"
+          ariaLabel="Regular search"
           placeholder="Jump to page or search transactions, accounts, loans..."
           value={query}
           onChange={setQuery}
         />
 
         <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+          {lowerQ && (
+            <button type="button" onClick={() => changeMode('records', query.trim())}
+              className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-ny-mint-soft px-3 py-2 text-left text-sm font-semibold text-ny-mint-text">
+              <Sparkles aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 break-words">Ask my records: {query.trim()}</span>
+            </button>
+          )}
           {/* Quick Actions */}
           {(!lowerQ || 'add transaction new expense'.includes(lowerQ)) && (
             <div className="space-y-1">
@@ -378,7 +430,16 @@ export function CommandPalette() {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </AnimatedModal>
+    {editing && (
+      <TransactionModal open initialTx={editing} entryProfileId={activeProfileId} showRefundLinks manageFocus onClose={() => {
+        setEditing(null);
+        requestAnimationFrame(() => resultFocus.current?.focus({ preventScroll: true }));
+      }} />
+    )}
+    </>
   );
 }

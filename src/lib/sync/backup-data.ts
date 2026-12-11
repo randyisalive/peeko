@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { lockRefundLinks, RefundLinkError, validateRefundLinks } from '@/lib/finance/refund-links';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, ensureDbReady, provisionNewUser } from '@/db';
 import {
@@ -217,6 +218,7 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
   }> = [];
 
   await db.transaction(async (tx) => {
+    await lockRefundLinks(tx, userId);
     const [existingCfg] = await tx.select().from(settings).where(eq(settings.userId, userId));
 
     await tx.delete(attachments).where(eq(attachments.userId, userId));
@@ -442,6 +444,18 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
         .returning({ id: transactions.id });
       if (oldId !== null) txIdMap.set(oldId, inserted.id);
     }
+
+    for (const row of d.transactions) {
+      if (row.refundOfTransactionId == null) continue;
+      const refundId = remapId(row.id, txIdMap);
+      const purchaseId = remapId(row.refundOfTransactionId, txIdMap);
+      if (refundId === null || purchaseId === null) {
+        throw new RefundLinkError('A refund link in this backup refers to a missing transaction.');
+      }
+      await tx.update(transactions).set({ refundOfTransactionId: purchaseId })
+        .where(and(eq(transactions.id, refundId), eq(transactions.userId, userId)));
+    }
+    await validateRefundLinks(tx, userId);
 
     for (const row of d.transactionSplits) {
       const mappedTxId = remapId(row.transactionId, txIdMap);

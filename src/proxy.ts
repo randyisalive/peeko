@@ -4,6 +4,9 @@ import { SESSION_COOKIE_NAME } from '@/lib/security/crypto';
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (process.env.NODE_ENV !== 'development' && pathname === '/dev/ai-search') {
+    return new NextResponse(null, { status: 404 });
+  }
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
   if (pathname === '/login' || pathname.startsWith('/login/')) {

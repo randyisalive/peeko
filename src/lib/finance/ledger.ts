@@ -34,8 +34,10 @@ function getLocalCurrentYearMonth(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export async function getFxRatesMap(userId: string): Promise<Map<string, number>> {
-  const rows = await db.select().from(fxRates).where(eq(fxRates.userId, userId));
+type LedgerDatabase = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function getFxRatesMap(userId: string, database: LedgerDatabase = db): Promise<Map<string, number>> {
+  const rows = await database.select().from(fxRates).where(eq(fxRates.userId, userId));
   return new Map(rows.map((r) => [r.currency.toUpperCase(), r.rateToBase]));
 }
 
@@ -46,7 +48,8 @@ export async function getFxRatesMap(userId: string): Promise<Map<string, number>
 export async function applyTransactionEffects(
   userId: string,
   tx: TransactionEffect,
-  direction: 1 | -1
+  direction: 1 | -1,
+  database: LedgerDatabase = db
 ): Promise<void> {
   const delta = tx.amount * direction;
   const nowIso = new Date().toISOString();
@@ -54,19 +57,19 @@ export async function applyTransactionEffects(
   let fxContextPromise: Promise<{ baseCurrency: string; fxMap: Map<string, number> }> | null = null;
   const loadFxContext = () => {
     if (!fxContextPromise) {
-      fxContextPromise = Promise.all([
-        db.select().from(settings).where(eq(settings.userId, userId)),
-        getFxRatesMap(userId),
-      ]).then(([[cfg], fxMap]) => ({
-        baseCurrency: (cfg?.currency || 'USD').trim().toUpperCase() || 'USD',
-        fxMap,
-      }));
+      fxContextPromise = (async () => {
+        const [cfg] = await database.select().from(settings).where(eq(settings.userId, userId));
+        return {
+          baseCurrency: (cfg?.currency || 'USD').trim().toUpperCase() || 'USD',
+          fxMap: await getFxRatesMap(userId, database),
+        };
+      })();
     }
     return fxContextPromise;
   };
 
   const [fromAcc] = tx.accountId
-    ? await db
+    ? await database
         .select()
         .from(accounts)
         .where(and(eq(accounts.id, tx.accountId), eq(accounts.userId, userId)))
@@ -79,14 +82,14 @@ export async function applyTransactionEffects(
     } else {
       balanceChange = tx.type === 'income' ? delta : -delta;
     }
-    await db
+    await database
       .update(accounts)
       .set({ balance: fromAcc.balance + balanceChange, updatedAt: nowIso })
       .where(and(eq(accounts.id, fromAcc.id), eq(accounts.userId, userId)));
   }
 
   if (tx.type === 'transfer' && tx.toAccountId) {
-    const [toAcc] = await db
+    const [toAcc] = await database
       .select()
       .from(accounts)
       .where(and(eq(accounts.id, tx.toAccountId), eq(accounts.userId, userId)));
@@ -109,7 +112,7 @@ export async function applyTransactionEffects(
       }
       const toDelta = creditMinor * direction;
       const toChange = toAcc.type === 'credit_card' ? -toDelta : toDelta;
-      await db
+      await database
         .update(accounts)
         .set({ balance: toAcc.balance + toChange, updatedAt: nowIso })
         .where(and(eq(accounts.id, toAcc.id), eq(accounts.userId, userId)));
@@ -131,13 +134,13 @@ export async function applyTransactionEffects(
   }
 
   if (hasLoanEffect && tx.loanId) {
-    const [loan] = await db
+    const [loan] = await database
       .select()
       .from(loans)
       .where(and(eq(loans.id, tx.loanId), eq(loans.userId, userId)));
     if (loan) {
       const nextBalance = Math.max(0, loan.currentBalance - baseDelta);
-      await db
+      await database
         .update(loans)
         .set({
           currentBalance: nextBalance,
@@ -149,13 +152,13 @@ export async function applyTransactionEffects(
   }
 
   if (hasGoalEffect && tx.goalId) {
-    const [goal] = await db
+    const [goal] = await database
       .select()
       .from(savingsGoals)
       .where(and(eq(savingsGoals.id, tx.goalId), eq(savingsGoals.userId, userId)));
     if (goal) {
       const nextAmount = Math.max(0, goal.currentAmount + baseDelta);
-      await db
+      await database
         .update(savingsGoals)
         .set({ currentAmount: nextAmount, updatedAt: nowIso })
         .where(and(eq(savingsGoals.id, goal.id), eq(savingsGoals.userId, userId)));

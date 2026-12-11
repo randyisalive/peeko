@@ -5,6 +5,7 @@ import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { ious } from '@/db/schema';
 import { validateOwnedReferences } from '@/lib/auth/ownership';
 import { handleApiError, requireUser } from '@/lib/auth/session';
+import { lockRefundLinks, RefundLinkError, validateRefundLinks } from '@/lib/finance/refund-links';
 import { computeIouSummary, deriveIouStatus } from '@/lib/finance/ious';
 
 const createIouSchema = z.object({
@@ -74,26 +75,32 @@ export async function POST(req: NextRequest) {
     const status = deriveIouStatus(d.amount, settledAmount);
     const nowIso = new Date().toISOString();
 
-    const [created] = await db
-      .insert(ious)
-      .values({
-        userId: user.id,
-        personName: d.personName.trim(),
-        direction: d.direction,
-        amount: d.amount,
-        settledAmount,
-        description: d.description.trim(),
-        dueDate: d.dueDate ?? null,
-        status,
-        transactionId: d.transactionId ?? null,
-        profileId: effectiveProfileId,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      await lockRefundLinks(tx, user.id);
+      const [created] = await tx
+        .insert(ious)
+        .values({
+          userId: user.id,
+          personName: d.personName.trim(),
+          direction: d.direction,
+          amount: d.amount,
+          settledAmount,
+          description: d.description.trim(),
+          dueDate: d.dueDate ?? null,
+          status,
+          transactionId: d.transactionId ?? null,
+          profileId: effectiveProfileId,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .returning();
+      if (d.transactionId) await validateRefundLinks(tx, user.id);
+      return created;
+    });
 
     return NextResponse.json({ iou: created }, { status: 201 });
   } catch (err) {
+    if (err instanceof RefundLinkError) return NextResponse.json({ error: err.message }, { status: 409 });
     return handleApiError(err, 'POST /api/ious', 'Failed to create IOU');
   }
 }

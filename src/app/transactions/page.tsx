@@ -16,8 +16,10 @@ import {
   X,
 } from 'lucide-react';
 import { BudgetOverridesPanel } from '@/components/BudgetOverridesPanel';
-import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
+import { CategoryIcon, DailyActivityIcon, TransactionIcon } from '@/components/FinanceIcons';
 import { DailySpendingReview } from '@/components/DailySpendingReview';
+import { SavedSpendingFilters } from '@/components/SavedSpendingFilters';
+import type { SpendingFilters } from '@/lib/finance/spending-filters';
 import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { StatementReview } from '@/components/StatementReview';
 import { TrashDrawer } from '@/components/TrashDrawer';
@@ -54,6 +56,7 @@ import {
   type RecurringDateRule,
 } from '@/lib/finance/recurring-dates';
 import { calculatePaycheckAllocation } from '@/lib/finance/rollover';
+import { spendingCategoryParts } from '@/lib/finance/spending-category';
 import { daysInMonth, getLocalIsoDate } from '@/lib/finance/daily-spending';
 import { parseOfx, parseQif, type ParsedStatementRow } from '@/lib/finance/statement-parsers';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
@@ -87,6 +90,7 @@ interface TxRow {
   toAccountName?: string | null;
   toAccountCurrency?: string;
   attachmentCount?: number;
+  refundOfTransactionId?: number | null;
 }
 
 interface CategoryRow {
@@ -179,7 +183,9 @@ export default function TransactionsPage() {
 
   // Filters
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState('all');
+  const [matchFilters, setMatchFilters] = useState(false);
+  const filteredCalendar = dailyView && matchFilters;
+  const [filterType, setFilterType] = useState<SpendingFilters['type']>('all');
   const [filterCat, setFilterCat] = useState('all');
   const [filterAcc, setFilterAcc] = useState('all');
   const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt' | 'missing_tax_receipt'>('all');
@@ -291,7 +297,7 @@ export default function TransactionsPage() {
   const [recAutoPost, setRecAutoPost] = useState(false);
 
   const txFilterParams = {
-    month: monthScope === 'month' ? month : 'all',
+    month: filteredCalendar || monthScope === 'month' ? month : 'all',
     search: search.trim(),
     type: filterType,
     categoryId: filterCat,
@@ -300,20 +306,11 @@ export default function TransactionsPage() {
     profileId: String(activeProfileId),
   };
 
-  const { data: txData } = useQuery({
+  const { data: txData, isPending: transactionsLoading } = useQuery({
     queryKey: queryKeys.transactions(txFilterParams),
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (monthScope === 'month') params.set('month', month);
-      if (search.trim()) params.set('search', search.trim());
-      if (filterType !== 'all') params.set('type', filterType);
-      if (filterCat !== 'all') params.set('categoryId', filterCat);
-      if (filterAcc !== 'all') params.set('accountId', filterAcc);
-      if (receiptFilter !== 'all') params.set('receiptFilter', receiptFilter);
-      params.set('profileId', activeProfileId > 0 ? String(activeProfileId) : 'all');
-      return fetchJson<{ transactions: TxRow[] }>(`/api/transactions?${params.toString()}`);
-    },
-    placeholderData: keepPreviousData,
+    queryFn: () =>
+      fetchJson<{ transactions: TxRow[] }>(`/api/transactions?${new URLSearchParams(txFilterParams)}`),
+    placeholderData: filteredCalendar ? undefined : keepPreviousData,
   });
 
   const { data: dailyTxData, isLoading: dailyTxLoading } = useQuery({
@@ -322,7 +319,7 @@ export default function TransactionsPage() {
       fetchJson<{ transactions: TxRow[] }>(
         `/api/transactions?month=${encodeURIComponent(month)}&profileId=${activeProfileId}`
       ),
-    enabled: dailySpendingEnabled,
+    enabled: dailySpendingEnabled && dailyView && !filteredCalendar,
     placeholderData: keepPreviousData,
   });
 
@@ -348,8 +345,8 @@ export default function TransactionsPage() {
   });
 
   const { data: accData } = useQuery({
-    queryKey: queryKeys.accounts,
-    queryFn: () => fetchJson<{ accounts: AccountRow[] }>('/api/accounts'),
+    queryKey: [...queryKeys.accounts, activeProfileId],
+    queryFn: () => fetchJson<{ accounts: AccountRow[] }>(`/api/accounts?profileId=${activeProfileId}`),
   });
 
   const { data: recData } = useQuery({
@@ -371,7 +368,18 @@ export default function TransactionsPage() {
   });
 
   const transactions = txData?.transactions ?? [];
-  const dailyTransactions = dailyTxData?.transactions ?? [];
+  const dailyTransactions = filteredCalendar ? transactions : dailyTxData?.transactions ?? [];
+  const dailyTotalsTransactions = filteredCalendar && filterCat !== 'all'
+    ? dailyTransactions.map((row) => {
+        if (!row.splits.length) return row;
+        const splits = spendingCategoryParts(
+          { categoryId: row.categoryId, amount: row.amount, categoryName: row.categoryName },
+          row.splits,
+          filterCat
+        );
+        return { ...row, splits: [...splits], amount: splits.reduce((sum, part) => sum + part.amount, 0) };
+      })
+    : dailyTransactions;
   const displayedTransactions = dailyView
     ? transactions.filter((transaction) => transaction.date === dailyDate)
     : transactions;
@@ -387,6 +395,18 @@ export default function TransactionsPage() {
       : [];
   });
   const categoriesById = new Map<number | null, CategoryRow>(categories.map((category) => [category.id, category]));
+  function openTransaction(tx: TxRow) {
+    setEditTx(tx);
+    setTxModalOpen(true);
+  }
+
+  function renderTransactionIcon(tx: TxRow) {
+    const categoryIcon = categoriesById.get(tx.categoryId)?.icon;
+    return dailyView
+      ? <DailyActivityIcon transaction={tx} categoryName={tx.categoryName} categoryIcon={categoryIcon} />
+      : <TransactionIcon description={tx.description} type={tx.type} categoryName={tx.categoryName} categoryIcon={categoryIcon} />;
+  }
+
   const rules = rulesData?.rules ?? [];
   const accounts = accData?.accounts ?? [];
   const recurring = recData?.recurring ?? [];
@@ -930,7 +950,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className={dailyView ? 'space-y-6 max-[431px]:pb-2' : 'space-y-6'}>
       <NyPageHeader
         title="Spending, Budgets & Bills"
         subtitle="Track everyday spending, set monthly budget limits, manage repeat bills, and import bank files."
@@ -1089,24 +1109,43 @@ export default function TransactionsPage() {
             )}
 
             {dailyView && dailySpendingEnabled && (
+              <>
+              <div className="rounded-2xl border border-ny-line bg-ny-card p-3">
+                <RadixSwitch label="Match filters" checked={matchFilters} onCheckedChange={setMatchFilters} />
+                {filteredCalendar && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ny-muted">
+                    <span>Calendar and totals match your transaction filters.</span>
+                    {!transactionsLoading && displayedTransactions.length === 0 && (activeFilterCount > 0 || search.trim()) && (
+                      <button type="button" onClick={resetAllFilters} className="min-h-9 font-bold text-ny-text underline">Clear filters</button>
+                    )}
+                  </div>
+                )}
+              </div>
               <DailySpendingReview
                 month={month}
                 currency={currency}
-                transactions={dailyTransactions}
+                transactions={dailyTotalsTransactions}
+                categoryIcons={categoriesById}
                 selectedDate={dailyDate}
-                loading={dailyTxLoading}
+                loading={filteredCalendar ? transactionsLoading : dailyTxLoading}
                 onDateChange={(date) => {
+                  if (date !== dailyDate) setSelectedIds([]);
                   setDailyDate(date);
                   const dateMonth = date.slice(0, 7);
                   if (/^\d{4}-\d{2}$/.test(dateMonth) && dateMonth !== month) {
                     setMonth(dateMonth);
                   }
                 }}
+                onOpenTransaction={(id) => {
+                  const transaction = dailyTransactions.find((tx) => tx.id === id);
+                  if (transaction) openTransaction(transaction);
+                }}
                 onAddTransaction={() => {
                   setEditTx(null);
                   setTxModalOpen(true);
                 }}
               />
+              </>
             )}
 
             <div className="space-y-3 rounded-[22px] border border-ny-line bg-ny-card p-3.5 shadow-(--ny-shadow-card) sm:p-4">
@@ -1167,7 +1206,7 @@ export default function TransactionsPage() {
                   size="sm"
                   ariaLabel="Filter by type"
                   value={filterType}
-                  onValueChange={setFilterType}
+                  onValueChange={(value) => setFilterType(value as SpendingFilters['type'])}
                   options={[
                     { value: 'all', label: 'All Types' },
                     { value: 'expense', label: 'Expenses' },
@@ -1231,6 +1270,20 @@ export default function TransactionsPage() {
                   </button>
                 )}
               </div>
+              <SavedSpendingFilters
+                key={activeProfileId}
+                profileId={activeProfileId}
+                filters={{ search, type: filterType, categoryId: filterCat, accountId: filterAcc, receiptFilter, matchFilters }}
+                onApply={(filters) => {
+                  setSelectedIds([]);
+                  setSearch(filters.search);
+                  setFilterType(filters.type);
+                  setFilterCat(filters.categoryId);
+                  setFilterAcc(filters.accountId);
+                  setReceiptFilter(filters.receiptFilter);
+                  setMatchFilters(filters.matchFilters);
+                }}
+              />
             </div>
 
             {selectedIds.length > 0 && (
@@ -1353,12 +1406,7 @@ export default function TransactionsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ny-text">
                             <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
-                              <TransactionIcon
-                                description={tx.description}
-                                type={tx.type}
-                                categoryName={tx.categoryName}
-                                categoryIcon={categoriesById.get(tx.categoryId)?.icon}
-                              />
+                              {renderTransactionIcon(tx)}
                               <span className="min-w-0 [overflow-wrap:anywhere]">{tx.description}</span>
                             </span>
                             {tx.isTaxDeductible && (
@@ -1447,10 +1495,7 @@ export default function TransactionsPage() {
                           <button
                             type="button"
                             aria-label="Edit transaction"
-                            onClick={() => {
-                              setEditTx(tx);
-                              setTxModalOpen(true);
-                            }}
+                            onClick={() => openTransaction(tx)}
                             className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                             title="Edit"
                           >
@@ -1528,12 +1573,7 @@ export default function TransactionsPage() {
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ny-text">
                               <span className="inline-flex min-w-0 items-center gap-1.5">
-                                <TransactionIcon
-                                  description={tx.description}
-                                  type={tx.type}
-                                  categoryName={tx.categoryName}
-                                  categoryIcon={categoriesById.get(tx.categoryId)?.icon}
-                                />
+                                {renderTransactionIcon(tx)}
                                 <span>{tx.description}</span>
                               </span>
                               {tx.isTaxDeductible && (
@@ -1616,10 +1656,7 @@ export default function TransactionsPage() {
                               <button
                                 type="button"
                                 aria-label="Edit transaction"
-                                onClick={() => {
-                                  setEditTx(tx);
-                                  setTxModalOpen(true);
-                                }}
+                                onClick={() => openTransaction(tx)}
                                 className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
                                 title="Edit"
                               >
@@ -2185,6 +2222,7 @@ export default function TransactionsPage() {
           setEditTx(null);
         }}
         initialTx={editTx}
+        showRefundLinks
         defaultDate={dailyView ? dailyDate : undefined}
       />
 

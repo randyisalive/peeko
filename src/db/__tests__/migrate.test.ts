@@ -39,9 +39,9 @@ describe('versioned PostgreSQL migrations', () => {
     const firstRun = await runVersionedMigrations(testPool);
     expect(firstRun.applied).toEqual([
       '0000_postgres_init', '0001_phase9', '0002_feature_requests', '0003_user_status',
-      '0004_daily_spending',
+      '0004_daily_spending', '0005_refund_links', '0006_saved_spending_filters',
     ]);
-    expect(firstRun.totalApplied).toBe(5);
+    expect(firstRun.totalApplied).toBe(7);
 
     const tablesRes = await testPool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
@@ -60,6 +60,7 @@ describe('versioned PostgreSQL migrations', () => {
       'recurring_transactions',
       'transactions',
       'transaction_splits',
+      'saved_spending_filters',
       'csv_presets',
       'fx_rates',
       'holdings',
@@ -90,6 +91,7 @@ describe('versioned PostgreSQL migrations', () => {
     const txColsRes = await testPool.query<{ column_name: string; data_type: string }>(
       `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions';`
     );
+    expect(txColsRes.rows).toContainEqual({ column_name: 'refund_of_transaction_id', data_type: 'integer' });
     const amountCol = txColsRes.rows.find((c) => c.column_name === 'amount');
     expect(amountCol?.data_type).toBe('bigint');
     expect(txColsRes.rows.some((c) => c.column_name === 'user_id')).toBe(true);
@@ -97,7 +99,7 @@ describe('versioned PostgreSQL migrations', () => {
 
     const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(5);
+    expect(secondRun.totalApplied).toBe(7);
 
     vi.stubEnv('DATABASE_URL', TEST_DB_URL);
     vi.resetModules();

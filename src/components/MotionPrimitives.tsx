@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { acquireScrollLock } from '@/lib/ui/scroll-lock';
 
@@ -94,27 +94,78 @@ export function AnimatedModal({
   open,
   onClose,
   maxWidthClass = 'max-w-md',
+  label,
+  manageFocus = false,
+  suspended = false,
   children,
 }: {
   open: boolean;
   onClose?: () => void;
   maxWidthClass?: string;
+  label?: string;
+  manageFocus?: boolean;
+  suspended?: boolean;
   children: React.ReactNode;
 }) {
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isClient) return;
     const releaseLock = acquireScrollLock();
+    return releaseLock;
+  }, [open, isClient]);
+
+  useEffect(() => {
+    if (!open || !isClient || !manageFocus) return;
+    const previous = document.activeElement;
+    return () => {
+      requestAnimationFrame(() => {
+        const activeDialog = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+          .filter((element) => element.getClientRects().length > 0).at(-1);
+        if (previous instanceof HTMLElement && previous.isConnected && (!activeDialog || activeDialog.contains(previous))) {
+          previous.focus({ preventScroll: true });
+        }
+      });
+    };
+  }, [open, isClient, manageFocus]);
+
+  useEffect(() => {
+    if (!open || !isClient || suspended) return;
+    const dialog = dialogRef.current;
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, summary, [tabindex]'
+    ) ?? []).filter((element) =>
+      (element.tabIndex >= 0 || element.tagName === 'SUMMARY') &&
+      !element.matches(':disabled') && !element.closest('[inert]') && element.getClientRects().length > 0
+    );
+    const frame = manageFocus ? requestAnimationFrame(() => {
+      if (!dialog?.contains(document.activeElement)) {
+        const elements = focusable();
+        (elements.find((element) => element.matches('[data-dialog-initial-focus], input[type="text"]')) ?? elements[0] ?? dialog)?.focus();
+      }
+    }) : undefined;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') closeRef.current?.();
+      if (e.key !== 'Tab' || !manageFocus || !dialog) return;
+      const elements = focusable();
+      const active = document.activeElement;
+      if (active instanceof Element && active.closest('[data-radix-popper-content-wrapper]')) return;
+      if (!elements.length || !dialog.contains(active) ||
+          (e.shiftKey ? active === elements[0] : active === elements.at(-1))) {
+        e.preventDefault();
+        (e.shiftKey ? elements.at(-1) ?? dialog : elements[0] ?? dialog).focus();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      releaseLock();
+      if (frame !== undefined) cancelAnimationFrame(frame);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, isClient, manageFocus, suspended]);
 
   if (!open || !isClient) return null;
 
@@ -123,10 +174,13 @@ export function AnimatedModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="ny-backdrop-in fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-ny-ink/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className={`ny-backdrop-in fixed inset-0 z-50 items-end justify-center overscroll-contain bg-ny-ink/60 p-0 backdrop-blur-xs sm:items-center sm:p-4 ${suspended ? 'hidden' : 'flex'}`}
     >
       <div
         role="dialog"
+        ref={dialogRef}
+        tabIndex={manageFocus ? -1 : undefined}
+        aria-label={label}
         aria-modal="true"
         className={`ny-modal-in w-full ${maxWidthClass} overflow-hidden rounded-t-[22px] border border-ny-line bg-ny-card py-2 text-ny-text shadow-(--ny-shadow-card) sm:rounded-[22px]`}
       >

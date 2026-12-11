@@ -1,17 +1,21 @@
 import {
   ArrowLeftRight,
+  ArrowDownLeft,
   Briefcase,
   Car,
+  CarTaxiFront,
   Coffee,
   Coins,
   CreditCard,
   Dumbbell,
   Film,
+  Fuel,
   GraduationCap,
   House,
   Landmark,
   ListTree,
   ReceiptText,
+  RotateCcw,
   Shield,
   ShoppingBag,
   ShoppingCart,
@@ -21,6 +25,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { isRefund, type DailySpendingTransaction } from '@/lib/finance/daily-spending';
 
 const categoryIcons = new Map<string, LucideIcon>([
   ['wallet', Wallet],
@@ -42,8 +47,10 @@ const categoryIcons = new Map<string, LucideIcon>([
 const nameIcons: Array<[RegExp, LucideIcon]> = [
   [/\b(gym|fitness|workout|pilates|yoga|olahraga)\b/i, Dumbbell],
   [/\b(coffee|kopi|cafe|café|starbucks)(?!\p{L})/iu, Coffee],
-  [/\b(grocer(?:y|ies)|supermarket|pasar|sembako)\b/i, ShoppingCart],
-  [/\b(dining|restaurant|makan|restoran)\b/i, Utensils],
+  [/\b(grocer(?:y|ies)|supermarket|pasar|sembako|minimarket|alfamart|indomaret)\b/i, ShoppingCart],
+  [/\b(dining|restaurant|meal|lunch|dinner|breakfast|makan|restoran|warung)\b/i, Utensils],
+  [/\b(fuel|bensin|pertalite|pertamax|diesel|gas station|spbu)\b/i, Fuel],
+  [/\b(ride|taxi|uber|lyft|grab(?:car|bike)?|gojek|goride|gocar|ojek)\b/i, CarTaxiFront],
   [/\b(rent|housing|sewa|kos)\b/i, House],
   [/\b(transport(?:ation)?|parking|fuel|bensin|parkir)\b/i, Car],
   [/\b(utilit(?:y|ies)|internet|electricity|listrik)\b/i, Zap],
@@ -72,6 +79,53 @@ function getCategoryIcon(name: string, icon?: string) {
 }
 
 const iconClassName = 'size-4 shrink-0 text-ny-muted';
+
+const dailyCategoryStyles: Record<string, [string, string]> = {
+  'Salary & Income': ['wallet', 'bg-emerald-100 text-emerald-950'],
+  'Freelance & Side Income': ['briefcase', 'bg-teal-100 text-teal-950'],
+  'Housing & Rent': ['home', 'bg-sky-100 text-sky-950'],
+  'Utilities & Internet': ['zap', 'bg-yellow-100 text-yellow-950'],
+  Groceries: ['shopping-cart', 'bg-lime-100 text-lime-950'],
+  Transportation: ['car', 'bg-indigo-100 text-indigo-950'],
+  'Insurance & Healthcare': ['shield', 'bg-cyan-100 text-cyan-950'],
+  'Dining & Coffee': ['utensils', 'bg-amber-100 text-amber-950'],
+  'Entertainment & Subscriptions': ['film', 'bg-violet-100 text-violet-950'],
+  'Shopping & Lifestyle': ['shopping-bag', 'bg-pink-100 text-pink-950'],
+  'Loan Payment': ['landmark', 'bg-rose-100 text-rose-950'],
+  'Savings & Investments': ['piggy-bank', 'bg-blue-100 text-blue-950'],
+  Other: ['tag', 'bg-slate-100 text-slate-950'],
+};
+
+export function getDailyActivityAppearance(
+  name: string,
+  icon?: string,
+  transaction?: DailySpendingTransaction
+) {
+  const [defaultIcon, color] = Object.hasOwn(dailyCategoryStyles, name)
+    ? dailyCategoryStyles[name]
+    : dailyCategoryStyles.Other;
+  const categoryIcon = categoryIcons.get(icon ?? defaultIcon) ?? getCategoryIcon(name, defaultIcon) ?? Tag;
+  if (transaction?.type === 'transfer') return { Icon: ArrowLeftRight, color };
+  if (transaction?.type === 'income') return { Icon: isRefund(transaction) ? RotateCcw : ArrowDownLeft, color };
+  return { Icon: (transaction && getNameIcon(transaction.description)) ?? categoryIcon, color };
+}
+
+export function DailyActivityIcon({
+  categoryName,
+  categoryIcon,
+  transaction,
+}: {
+  categoryName: string;
+  categoryIcon?: string;
+  transaction?: DailySpendingTransaction;
+}) {
+  const { Icon, color } = getDailyActivityAppearance(categoryName, categoryIcon, transaction);
+  return (
+    <span className={`inline-flex size-5 shrink-0 items-center justify-center rounded-md ${color}`}>
+      <Icon aria-hidden="true" className="size-3.5" />
+    </span>
+  );
+}
 
 export function CategoryIcon({ name, icon, split }: { name: string; icon?: string; split?: boolean }) {
   const Icon = split ? ListTree : getCategoryIcon(name, icon) ?? Tag;

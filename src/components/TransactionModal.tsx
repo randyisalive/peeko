@@ -13,6 +13,7 @@ import {
 import { enqueueOfflineTransaction } from '@/lib/offline/queue';
 import { fetchJson, queryKeys } from '@/lib/query/keys';
 import { useFinance } from './FinanceContext';
+import { TransactionRefundPanel } from './TransactionRefundPanel';
 import { CategoryIcon } from './FinanceIcons';
 import { AnimatedModal, MotionButton } from './MotionPrimitives';
 import { useGlobalBurst } from './ny/BurstProvider';
@@ -65,6 +66,9 @@ interface TransactionModalProps {
   defaultDate?: string;
   entryCurrency?: string;
   entryProfileId?: number;
+  showRefundLinks?: boolean;
+  previewOnly?: boolean;
+  manageFocus?: boolean;
   onSaved?: () => void;
 }
 
@@ -74,30 +78,30 @@ interface SplitDraftRow {
   note: string;
 }
 
-export function TransactionModal({ open, onClose, initialTx, defaultDate, entryCurrency, entryProfileId, onSaved }: TransactionModalProps) {
+export function TransactionModal({ open, onClose, initialTx, defaultDate, entryCurrency, entryProfileId, showRefundLinks, previewOnly = false, manageFocus = false, onSaved }: TransactionModalProps) {
   const { bumpDataVersion, currency: workspaceCurrency, refreshOfflineCount } = useFinance();
   const burst = useGlobalBurst();
 
   const { data: catData } = useQuery({
     queryKey: queryKeys.categories,
     queryFn: () => fetchJson<{ categories: TxOptionItem[] }>('/api/categories'),
-    enabled: open,
+    enabled: open && !previewOnly,
   });
   const { data: accData } = useQuery({
     queryKey: queryKeys.accounts,
     queryFn: () => fetchJson<{ accounts: TxOptionItem[] }>('/api/accounts'),
-    enabled: open,
+    enabled: open && !previewOnly,
   });
   const { data: loanData } = useQuery({
     queryKey: queryKeys.loans,
     queryFn: () =>
       fetchJson<{ loans: Array<TxOptionItem & { currentBalance: number }> }>('/api/loans'),
-    enabled: open,
+    enabled: open && !previewOnly,
   });
   const { data: goalData } = useQuery({
     queryKey: queryKeys.goals,
     queryFn: () => fetchJson<{ goals: TxOptionItem[] }>('/api/goals'),
-    enabled: open,
+    enabled: open && !previewOnly,
   });
 
   const categories = catData?.categories ?? [];
@@ -253,6 +257,7 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (previewOnly) return;
     setError(null);
     if (totalMinor <= 0) {
       setError('Please enter an amount greater than 0.');
@@ -421,7 +426,8 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
   }
 
   return (
-    <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-lg">
+    <AnimatedModal open={open} onClose={onClose} maxWidthClass="max-w-lg" manageFocus={manageFocus}
+      label={initialTx?.id ? 'Edit Transaction' : 'New Transaction'}>
       <div className="mb-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-semibold text-ny-text">
@@ -474,7 +480,9 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
         </div>
       )}
 
+      {previewOnly && <p className="mb-3 text-sm text-ny-muted">Sample transaction. Changes are disabled in this preview.</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
+        <fieldset disabled={previewOnly} className="min-w-0 space-y-4">
         <RadixSegmentedControl
           layoutId="tx-type-seg"
           fullWidth
@@ -824,12 +832,16 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
           />
         </div>
 
+        {open && showRefundLinks && initialTx?.id && (initialTx.type === 'income' || initialTx.type === 'expense') && (
+          <TransactionRefundPanel key={initialTx.id} transactionId={initialTx.id} type={initialTx.type} />
+        )}
         {error && (
           <div className="rounded-[14px] bg-ny-pink-soft px-3 py-2 text-xs font-semibold text-ny-pink-text">
             {error}
           </div>
         )}
 
+        </fieldset>
         <div className="sticky -bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-ny-line bg-ny-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xs sm:-bottom-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6 sm:pb-4">
           <button
             type="button"
@@ -840,7 +852,7 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
           </button>
           <MotionButton
             type="submit"
-            disabled={submitting}
+            disabled={submitting || previewOnly}
             onClick={(e) => {
               if (!submitting) burst(e);
             }}

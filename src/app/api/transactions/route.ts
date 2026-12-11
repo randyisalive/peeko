@@ -13,6 +13,7 @@ import {
 import { validateOwnedReferences } from '@/lib/auth/ownership';
 import { handleApiError, requireUser } from '@/lib/auth/session';
 import { insertTransactionWithEffects, parseTagsJson } from '@/lib/finance/ledger';
+import { spendingCategoryParts } from '@/lib/finance/spending-category';
 import { matchCategorizationRule } from '@/lib/finance/rules';
 
 const splitItemSchema = z.object({
@@ -146,18 +147,9 @@ export async function GET(req: NextRequest) {
 
     let filtered = rows;
     if (categoryId && categoryId !== 'all') {
-      if (categoryId === 'uncategorized') {
-        filtered = rows.filter((r) => r.categoryId === null && !splitsByTx.get(r.id)?.length);
-      } else {
-        const cid = parseInt(categoryId, 10);
-        if (Number.isFinite(cid)) {
-          filtered = rows.filter(
-            (r) =>
-              r.categoryId === cid ||
-              (splitsByTx.get(r.id)?.some((s) => s.categoryId === cid) ?? false)
-          );
-        }
-      }
+      filtered = rows.filter((row) =>
+        spendingCategoryParts({ categoryId: row.categoryId, amount: row.amount }, splitsByTx.get(row.id) ?? [], categoryId).length > 0
+      );
     }
 
     if (receiptFilter === 'has_receipt') {

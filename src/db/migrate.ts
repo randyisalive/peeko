@@ -440,6 +440,16 @@ const EMBEDDED_MIGRATIONS: Record<string, string> = {
   '0002_feature_requests': PHASE10_SQL,
   '0003_user_status': 'ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "is_active" boolean NOT NULL DEFAULT true;',
   '0004_daily_spending': 'ALTER TABLE "settings" ADD COLUMN IF NOT EXISTS "daily_spending_enabled" boolean NOT NULL DEFAULT true;',
+  '0005_refund_links': `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS refund_of_transaction_id integer REFERENCES transactions(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS transactions_refund_of_idx ON transactions(refund_of_transaction_id);`,
+  '0006_saved_spending_filters': `CREATE TABLE IF NOT EXISTS saved_spending_filters (
+  id serial PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  profile_id integer NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  filters jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS saved_spending_filters_scope_idx ON saved_spending_filters(user_id, profile_id);`,
 };
 
 const MIGRATION_ADVISORY_LOCK_KEY = 73910421;

@@ -12,6 +12,7 @@ export interface DailySpendingTransaction {
   amount: number;
   type: DailySpendingType;
   description: string;
+  refundOfTransactionId?: number | null;
   notes?: string | null;
   tags?: string[];
   categoryId: number | null;
@@ -49,8 +50,9 @@ function addMoney(totals: Map<string, number>, currency: string, amount: number)
   totals.set(currency, (totals.get(currency) ?? 0) + Math.round(amount));
 }
 
-function isRefund(transaction: DailySpendingTransaction): boolean {
+export function isRefund(transaction: DailySpendingTransaction): boolean {
   if (transaction.type !== 'income') return false;
+  if (transaction.refundOfTransactionId != null) return true;
   const searchable = [
     transaction.description,
     transaction.notes ?? '',

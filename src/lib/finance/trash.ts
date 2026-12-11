@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { db } from '@/db';
 import { accounts, attachments, statementReviews, transactions } from '@/db/schema';
 import { applyTransactionEffects, syncCurrentNetWorthSnapshot } from '@/lib/finance/ledger';
+import { lockRefundLinks } from './refund-links';
 import { deleteAttachmentFile } from '@/lib/sync/attachments-storage';
 
 export const TRASH_RETENTION_DAYS = 30;
@@ -100,33 +101,39 @@ export async function softDeleteTransactionsByIds(
     return { softDeletedIds: [], impactedStatementReviews: [] };
   }
 
-  const rows = await db
-    .select()
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        inArray(transactions.id, ids),
-        isNull(transactions.deletedAt)
-      )
-    );
+  const rows = await db.transaction(async (tx) => {
+    await lockRefundLinks(tx, userId);
+    const rows = await tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.id, ids),
+          isNull(transactions.deletedAt)
+        )
+      );
 
-  if (rows.length === 0) {
-    return { softDeletedIds: [], impactedStatementReviews: [] };
-  }
+    if (rows.length === 0) {
+      return [];
+    }
 
-  const nowIso = new Date().toISOString();
-  const targetIds = rows.map((r) => r.id);
+    const nowIso = new Date().toISOString();
+    const targetIds = rows.map((r) => r.id);
 
-  for (const row of rows) {
-    await applyTransactionEffects(userId, row, -1);
-  }
+    for (const row of rows) {
+      await applyTransactionEffects(userId, row, -1, tx);
+    }
 
-  await db
-    .update(transactions)
-    .set({ deletedAt: nowIso })
-    .where(and(eq(transactions.userId, userId), inArray(transactions.id, targetIds)));
+    await tx
+      .update(transactions)
+      .set({ deletedAt: nowIso })
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, targetIds)));
 
+    return rows;
+  });
+  if (!rows.length) return { softDeletedIds: [], impactedStatementReviews: [] };
+  const targetIds = rows.map((row) => row.id);
   await syncCurrentNetWorthSnapshot(userId);
   const impactedStatementReviews = await findImpactedStatementReviews(userId, rows);
 
@@ -149,31 +156,37 @@ export async function restoreTransactionsByIds(
     return { restoredIds: [] };
   }
 
-  const rows = await db
-    .select()
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        inArray(transactions.id, ids),
-        isNotNull(transactions.deletedAt)
-      )
-    );
+  const rows = await db.transaction(async (tx) => {
+    await lockRefundLinks(tx, userId);
+    const rows = await tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.id, ids),
+          isNotNull(transactions.deletedAt)
+        )
+      );
 
-  if (rows.length === 0) {
-    return { restoredIds: [] };
-  }
+    if (rows.length === 0) {
+      return [];
+    }
 
-  const targetIds = rows.map((r) => r.id);
-  await db
-    .update(transactions)
-    .set({ deletedAt: null })
-    .where(and(eq(transactions.userId, userId), inArray(transactions.id, targetIds)));
+    const targetIds = rows.map((r) => r.id);
+    await tx
+      .update(transactions)
+      .set({ deletedAt: null })
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, targetIds)));
 
-  for (const row of rows) {
-    await applyTransactionEffects(userId, row, 1);
-  }
+    for (const row of rows) {
+      await applyTransactionEffects(userId, row, 1, tx);
+    }
 
+    return rows;
+  });
+  if (!rows.length) return { restoredIds: [] };
+  const targetIds = rows.map((row) => row.id);
   await syncCurrentNetWorthSnapshot(userId);
   return { restoredIds: targetIds };
 }

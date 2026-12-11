@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   doublePrecision,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
+import type { SpendingFilters } from '@/lib/finance/spending-filters';
 import type { StoredStatementEntry } from '@/lib/finance/statement-review';
 
 export const users = pgTable('users', {
@@ -86,6 +88,18 @@ export const profiles = pgTable(
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('profiles_user_id_idx').on(table.userId)]
+);
+
+export const savedSpendingFilters = pgTable(
+  'saved_spending_filters',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    profileId: integer('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    filters: jsonb('filters').$type<SpendingFilters>().notNull(),
+  },
+  (table) => [index('saved_spending_filters_scope_idx').on(table.userId, table.profileId)]
 );
 
 export const accounts = pgTable(
@@ -247,10 +261,13 @@ export const transactions = pgTable(
       onDelete: 'set null',
     }),
     profileId: integer('profile_id').notNull().default(1),
+    refundOfTransactionId: integer('refund_of_transaction_id')
+      .references((): AnyPgColumn => transactions.id, { onDelete: 'set null' }),
     deletedAt: text('deleted_at'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
+    index('transactions_refund_of_idx').on(table.refundOfTransactionId),
     index('transactions_user_date_idx').on(table.userId, table.date),
     index('transactions_user_deleted_idx').on(table.userId, table.deletedAt),
   ]

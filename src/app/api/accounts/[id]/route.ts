@@ -1,3 +1,4 @@
+import { lockRefundLinks, RefundLinkError, validateRefundLinks } from '@/lib/finance/refund-links';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -42,11 +43,16 @@ export async function PATCH(
       payload.currency = payload.currency.trim().toUpperCase();
     }
 
-    const [updated] = await db
-      .update(accounts)
-      .set({ ...payload, updatedAt: new Date().toISOString() })
-      .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
-      .returning();
+    const [updated] = await db.transaction(async (tx) => {
+      await lockRefundLinks(tx, user.id);
+      const rows = await tx
+        .update(accounts)
+        .set({ ...payload, updatedAt: new Date().toISOString() })
+        .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
+        .returning();
+      if (payload.currency !== undefined) await validateRefundLinks(tx, user.id);
+      return rows;
+    });
 
     if (!updated) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
@@ -54,6 +60,7 @@ export async function PATCH(
     await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ account: updated });
   } catch (err) {
+    if (err instanceof RefundLinkError) return NextResponse.json({ error: err.message }, { status: 409 });
     return handleApiError(err, 'PATCH /api/accounts/[id]', 'Failed to update account');
   }
 }
@@ -70,16 +77,22 @@ export async function DELETE(
     if (!Number.isFinite(accId)) {
       return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
     }
-    const deleted = await db
-      .delete(accounts)
-      .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
-      .returning({ id: accounts.id });
+    const deleted = await db.transaction(async (tx) => {
+      await lockRefundLinks(tx, user.id);
+      const rows = await tx
+        .delete(accounts)
+        .where(and(eq(accounts.id, accId), eq(accounts.userId, user.id)))
+        .returning({ id: accounts.id });
+      if (rows.length > 0) await validateRefundLinks(tx, user.id);
+      return rows;
+    });
     if (deleted.length === 0) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
     await syncCurrentNetWorthSnapshot(user.id);
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    if (err instanceof RefundLinkError) return NextResponse.json({ error: err.message }, { status: 409 });
     return handleApiError(err, 'DELETE /api/accounts/[id]', 'Failed to delete account');
   }
 }

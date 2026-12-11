@@ -353,6 +353,27 @@ Verification: daily-spending and migration tests pass; `npm run db:migrate`, Typ
 
 ---
 
+## v1.9.0: Spending Filters & Linked Refunds (Completed)
+
+- **Match filters.** The daily calendar, day summary, and list share the same filters for the viewed month when this option is on. Split totals include only the matching portions.
+- **Link refunds to purchases.** Link one or more incoming transactions to a purchase in the same profile and currency. The purchase shows its original amount, refunded amount, and net paid. Links survive Trash and backup restore without changing posted ledger amounts.
+- **Saved Spending filters.** Save, apply, rename, and delete filter sets for each profile. Saved filters carry no date and flag unavailable categories or accounts.
+
+Verified with 83 unit and migration tests, five Spending browser tests, TypeScript, and the production build. Browser coverage includes desktop, 360px, and 412px in light and dark modes.
+
+---
+
+## v1.10.0 (Proposed): AI Search — Ask My Records
+
+- [x] **Quick Search entry.** Regular search remains the default. Switch to Ask my records or send typed text using the suggestion in regular search. The live interpreter currently reports that AI Search is unavailable.
+- [x] **Development preview.** Try example questions, clarification choices, editable filter chips, and results with separate totals by currency and type. Transfers stay out of spending totals. Results open the read-only transaction editor and return focus to the same result when closed. The preview also covers cancellation, stale responses, empty results, errors, and the return to regular search.
+- [ ] **Live interpretation and results.** Connect the typed interpreter to the configured AI provider and validate its output against supported filters. Query only the active profile’s records, define what data is sent to the provider, and keep regular search available when AI is unavailable. Keep the receipt filter labeled **Missing receipt (tax-deductible)**.
+- [ ] **Live partial-refund filter.** Sum active linked refunds for each purchase and match purchases where the sum is greater than zero and below the original amount. This filter currently appears only in the development preview.
+
+UI verification: Playwright covered desktop, 360px, and 412px in light and dark modes. The production preview route returned HTTP 404. The UI work required no migration or app version bump.
+
+---
+
 ## Contributing / Picking Up Next Items
 
 1. Keep financial math pure and unit-tested under `src/lib/finance/`.

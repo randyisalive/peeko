@@ -1,3 +1,4 @@
+import { RefundLinkError } from '@/lib/finance/refund-links';
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError, requireUser } from '@/lib/auth/session';
 import {
@@ -92,6 +93,7 @@ export async function POST(req: NextRequest) {
     const restored = await restoreBackupSnapshotObject(user.id, parsed.data);
     return NextResponse.json({ ok: true, restored });
   } catch (err) {
+    if (err instanceof RefundLinkError) return NextResponse.json({ error: err.message }, { status: 400 });
     return handleApiError(err, 'POST /api/backup', 'Failed to restore backup');
   }
 }

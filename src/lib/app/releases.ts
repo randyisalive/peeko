@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.8.3";
+export const APP_VERSION = "1.9.0";
 // Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
 // set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
 export const DEFAULT_SUPPORT_EMAIL = "support@peeko.app";
@@ -22,6 +22,41 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "1.9.0",
+    date: "2026-12-10",
+    title: "Spending Filters & Linked Refunds",
+    summary: "Use the same filters in the daily calendar and transaction list, link refunds to purchases, and save Spending filters for each profile.",
+    highlights: [
+      "Daily review reuses the transaction query when Match filters is enabled and totals only the matching portions of split transactions.",
+      "Refund links support partial refunds in the same profile and currency, preserve Trash and backup relationships, and leave ledger amounts unchanged.",
+      "Saved Spending filters retain the filter settings without a fixed date and report deleted categories or accounts.",
+    ],
+    userCopy: {
+      title: "Find spending faster and keep track of refunds",
+      summary: "Filter the daily calendar, save the filters you use often, and see how much you paid after refunds.",
+      highlights: [
+        "Turn on Match filters to show the same activity in the daily calendar and transaction list.",
+        "Link money you got back to the original purchase, even when it comes back in parts.",
+        "Save your favorite Spending filters and reuse them on any date.",
+      ],
+    },
+  },
+  {
+    version: "1.8.4",
+    date: "2026-12-10",
+    title: "Daily Spending Calendar on Phones",
+    summary: "The daily calendar fits narrow screens and keeps transaction icons and totals readable when a day is selected.",
+    highlights: [
+      "Shortened mobile calendar rows and reduced spacing around the seven-column grid.",
+      "Added compact currency totals, a single tap target per date, and full totals for screen readers.",
+    ],
+    userCopy: {
+      title: "See daily spending more clearly on your phone",
+      summary: "Tap a date to see its activity. The calendar shows shorter amounts and keeps different currencies on separate lines.",
+      highlights: ["Today is underlined, and the selected day keeps its icons and totals visible."],
+    },
+  },
   {
     version: "1.8.3",
     date: "2026-12-09",

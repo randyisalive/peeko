@@ -1,3 +1,4 @@
+import { lockRefundLinks, RefundLinkError, validateRefundLinks } from '@/lib/finance/refund-links';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -141,14 +142,20 @@ export async function PATCH(req: NextRequest) {
       updateData.dailySpendingEnabled = d.dailySpendingEnabled;
     }
 
-    const [updated] = await db
-      .update(settings)
-      .set(updateData)
-      .where(eq(settings.userId, user.id))
-      .returning();
+    const [updated] = await db.transaction(async (tx) => {
+      await lockRefundLinks(tx, user.id);
+      const rows = await tx
+        .update(settings)
+        .set(updateData)
+        .where(eq(settings.userId, user.id))
+        .returning();
+      if (d.currency !== undefined) await validateRefundLinks(tx, user.id);
+      return rows;
+    });
 
     return NextResponse.json({ settings: formatSettingsResponse(updated) });
   } catch (err) {
+    if (err instanceof RefundLinkError) return NextResponse.json({ error: err.message }, { status: 409 });
     return handleApiError(err, 'PATCH /api/settings', 'Failed to update settings');
   }
 }
