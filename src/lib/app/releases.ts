@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.9.0";
+export const APP_VERSION = "1.9.1";
 // Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
 // set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
 export const DEFAULT_SUPPORT_EMAIL = "support@peeko.app";
@@ -22,6 +22,21 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "1.9.1",
+    date: "2026-12-11",
+    title: "Safer test sign-in",
+    summary: "Restricted test sign-in to local development and dedicated test accounts.",
+    highlights: [
+      "Test sign-in is unavailable in production, even if test flags are enabled.",
+      "Only @finsight.test addresses and existing test identities can use the local test sign-in.",
+    ],
+    userCopy: {
+      title: "Safer test sign-in",
+      summary: "Test sign-in is limited to local development and dedicated test accounts.",
+      highlights: ["Real accounts can no longer be opened through test sign-in."],
+    },
+  },
   {
     version: "1.9.0",
     date: "2026-12-10",

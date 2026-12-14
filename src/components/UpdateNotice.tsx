@@ -144,7 +144,7 @@ export function ChangelogModal() {
       </div>
 
       <div className="space-y-4">
-        {RELEASES.map((release, idx) => (
+        {RELEASES.filter((release) => release.version !== '1.9.1').map((release, idx) => (
           <ReleaseCard key={release.version} release={release} index={idx} isAdmin={isAdmin} />
         ))}
       </div>

@@ -5,6 +5,11 @@ import { z } from 'zod';
 import { db, ensureDbReady, provisionNewUser } from '@/db';
 import { users } from '@/db/schema';
 import { createSession, handleApiError, setSessionCookie } from '@/lib/auth/session';
+import {
+  isAllowedExistingTestUser,
+  isAllowedTestLoginEmail,
+  isTestLoginEnabled,
+} from '@/lib/auth/test-login';
 
 const testLoginSchema = z.object({
   email: z.string().email().max(200),
@@ -12,15 +17,11 @@ const testLoginSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const testBypassAllowed =
-    process.env.AUTH_TEST_BYPASS === 'true' &&
-    (process.env.NODE_ENV !== 'production' || process.env.E2E_ALLOW_TEST_LOGIN === '1');
-  if (!testBypassAllowed) {
+  if (!isTestLoginEnabled()) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   try {
-    await ensureDbReady();
     const json = await req.json().catch(() => ({}));
     const parsed = testLoginSchema.safeParse(json);
     if (!parsed.success) {
@@ -28,11 +29,20 @@ export async function POST(req: NextRequest) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
+    if (!isAllowedTestLoginEmail(email)) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
     const name = parsed.data.name || email.split('@')[0] || 'Test User';
     const googleSub = `test:${email}`;
     const nowIso = new Date().toISOString();
 
+    await ensureDbReady();
     let [user] = await db.select().from(users).where(eq(users.email, email));
+    if (user && !isAllowedExistingTestUser(user.googleSub)) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
     if (!user) {
       const userId = crypto.randomUUID();
       await db.insert(users).values({
