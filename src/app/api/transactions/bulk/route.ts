@@ -10,10 +10,9 @@ import { softDeleteTransactionsByIds } from '@/lib/finance/trash';
 
 const bulkSchema = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(200),
-  action: z.enum(['categorize', 'tag', 'tax_deductible', 'delete']),
+  action: z.enum(['categorize', 'tag', 'delete']),
   categoryId: z.number().int().positive().nullable().optional(),
   tag: z.string().max(40).optional(),
-  isTaxDeductible: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -56,17 +55,6 @@ export async function POST(req: NextRequest) {
       await db
         .update(transactions)
         .set({ categoryId: d.categoryId ?? null })
-        .where(
-          and(
-            eq(transactions.userId, user.id),
-            inArray(transactions.id, d.ids),
-            isNull(transactions.deletedAt)
-          )
-        );
-    } else if (d.action === 'tax_deductible') {
-      await db
-        .update(transactions)
-        .set({ isTaxDeductible: Boolean(d.isTaxDeductible ?? true) })
         .where(
           and(
             eq(transactions.userId, user.id),

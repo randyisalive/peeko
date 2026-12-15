@@ -25,6 +25,7 @@ export type RecordMatch = Omit<EditableTransaction, 'splits'> & {
   accountName: string;
   categoryName: string;
   accountCurrency: string;
+  isTaxDeductible?: boolean;
   splits?: Array<NonNullable<EditableTransaction['splits']>[number] & { categoryName: string }>;
   refundOfTransactionId?: number | null;
 };

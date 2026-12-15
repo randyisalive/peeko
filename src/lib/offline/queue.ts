@@ -6,7 +6,7 @@ export interface OfflineTransactionPayload {
   description: string;
   notes: string;
   tags: string[];
-  isTaxDeductible: boolean;
+  isTaxDeductible?: boolean;
   categoryId: number | null;
   accountId: number | null;
   toAccountId: number | null;

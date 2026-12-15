@@ -17,10 +17,6 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
-  Archive,
-  Download,
-  FileSpreadsheet,
-  Printer,
   RefreshCw,
   RotateCcw,
   Sliders,
@@ -28,7 +24,6 @@ import {
 } from 'lucide-react';
 import { AnnualReviewSection } from '@/components/AnnualReviewSection';
 import { useFinance } from '@/components/FinanceContext';
-import { CategoryIcon, TransactionIcon } from '@/components/FinanceIcons';
 import {
   AnimatedTabPanel,
   AnimatedTabs,
@@ -53,33 +48,14 @@ import {
   FormField,
   PercentInput,
   RadixSegmentedControl,
-  RadixSelect,
   RadixSlider,
 } from '@/components/form';
-
-interface TaxSummary {
-  year: string;
-  totalDeductible: number;
-  count: number;
-  byCategory: Array<{ category: string; total: number; count: number }>;
-  transactions: Array<{
-    id: number;
-    date: string;
-    description: string;
-    amount: number;
-    type: string;
-    categoryName: string;
-    notes: string;
-  }>;
-}
 
 interface AnalyticsPayload {
   currency: string;
   month: string;
-  year: string;
   forecast: CashFlowForecastResult;
   anomalies: SubscriptionAnomalyReport;
-  taxSummary: TaxSummary;
   scenarioBaseline: ScenarioBaseline;
 }
 
@@ -108,10 +84,9 @@ function amountFromIncomePercent(monthlyIncomeMinor: number, incomePct: number):
 }
 
 export default function AnalyticsPage() {
-  const { month, format, currency, bumpDataVersion, activeProfileId } = useFinance();
-  const [tab, setTab] = useState<'forecast' | 'annual' | 'scenario' | 'subscriptions' | 'tax'>('forecast');
+  const { month, format, currency, bumpDataVersion } = useFinance();
+  const [tab, setTab] = useState<'forecast' | 'annual' | 'scenario' | 'subscriptions'>('forecast');
   const [horizon, setHorizon] = useState<3 | 6 | 12>(6);
-  const [taxYear, setTaxYear] = useState<string>(() => String(new Date().getFullYear()));
   const [savingSnapshot, setSavingSnapshot] = useState(false);
 
   const [incomePct, setIncomePct] = useState(0);
@@ -123,10 +98,10 @@ export default function AnalyticsPage() {
   const [newLoanTerm, setNewLoanTerm] = useState(36);
 
   const { data, isLoading } = useQuery({
-    queryKey: queryKeys.analytics(horizon, taxYear, month, currency),
+    queryKey: queryKeys.analytics(horizon, month, currency),
     queryFn: () =>
       fetchJson<AnalyticsPayload>(
-        `/api/analytics?months=${horizon}&year=${encodeURIComponent(taxYear)}&month=${encodeURIComponent(month)}`
+        `/api/analytics?months=${horizon}&month=${encodeURIComponent(month)}`
       ),
     placeholderData: (previousData) =>
       previousData?.currency === currency ? previousData : undefined,
@@ -227,7 +202,7 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <NyPageHeader
         title="Forecast & Planning"
-        subtitle="Look ahead at your cash, test big decisions before you make them, spot subscription price hikes, and view tax-ready items."
+        subtitle="Look ahead at your cash, test big decisions before you make them, and spot subscription price hikes."
       />
 
       <AnimatedTabs
@@ -239,7 +214,6 @@ export default function AnalyticsPage() {
           { key: 'annual', label: 'Year-in-Review' },
           { key: 'scenario', label: 'What-If Calculator' },
           { key: 'subscriptions', label: 'Subscriptions & Price Increases' },
-          { key: 'tax', label: 'Tax & Reimbursement List' },
         ]}
       />
 
@@ -840,123 +814,6 @@ export default function AnalyticsPage() {
           </div>
         )}
 
-        {tab === 'tax' && data && (
-          <div className="space-y-5">
-            <NyCard className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <FileSpreadsheet className="h-5 w-5 shrink-0 text-ny-mint-text" />
-                <div className="min-w-0">
-                  <h2 className="font-display text-lg font-semibold text-ny-text">
-                    {data.taxSummary.year} Tax &amp; Work Reimbursement List
-                  </h2>
-                  <p className="text-xs text-ny-muted">
-                    Total marked: <span className="font-bold text-ny-mint-text">{format(data.taxSummary.totalDeductible)}</span> across{' '}
-                    {data.taxSummary.count} item(s).
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="w-24">
-                  <RadixSelect
-                    size="sm"
-                    ariaLabel="Select year"
-                    value={taxYear}
-                    onValueChange={setTaxYear}
-                    options={[0, 1, 2].map((offset) => {
-                      const y = String(new Date().getFullYear() - offset);
-                      return { value: y, label: y };
-                    })}
-                  />
-                </div>
-                <a
-                  href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&profileId=${activeProfileId}`}
-                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-guava px-4 py-2 text-xs font-bold text-ny-ink hover:brightness-95"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Download CSV
-                </a>
-                <a
-                  href={`/api/analytics/tax?year=${encodeURIComponent(taxYear)}&format=zip&profileId=${activeProfileId}`}
-                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ny-mint/40 bg-ny-mint-soft px-4 py-2 text-xs font-bold text-ny-mint-text hover:brightness-95"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  Year-End Tax ZIP
-                </a>
-                <NyButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => window.print()}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Print / PDF
-                </NyButton>
-              </div>
-            </NyCard>
-
-            <div className="grid gap-6 lg:grid-cols-3">
-              <NyCard>
-                <h3 className="mb-3 font-display text-sm font-semibold text-ny-text">By Category</h3>
-                {data.taxSummary.byCategory.length === 0 ? (
-                  <p className="text-xs text-ny-muted">No tax or work items marked in {taxYear}.</p>
-                ) : (
-                  <ul className="space-y-2 text-xs">
-                    {data.taxSummary.byCategory.map((c) => (
-                      <li
-                        key={c.category}
-                        className="flex items-center justify-between gap-2 rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2"
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5 text-ny-text">
-                          <CategoryIcon name={c.category} />
-                          <span className="truncate">{c.category} ({c.count})</span>
-                        </span>
-                        <span className="shrink-0 font-semibold tabular-nums text-ny-text">{format(c.total)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </NyCard>
-
-              <div className="ny-rise min-w-0 overflow-hidden rounded-[22px] border border-ny-line bg-ny-card lg:col-span-2">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-ny-line bg-ny-bg/70 font-semibold text-ny-muted">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3">Date</th>
-                        <th className="px-4 py-3">Description</th>
-                        <th className="px-4 py-3">Category</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ny-line">
-                      {data.taxSummary.transactions.map((t) => (
-                        <tr key={t.id} className="transition-colors hover:bg-ny-bg/40">
-                          <td className="whitespace-nowrap px-4 py-2.5 text-ny-muted">{t.date}</td>
-                          <td className="px-4 py-2.5 font-medium text-ny-text">
-                            <span className="flex items-center gap-1.5">
-                              <TransactionIcon description={t.description} categoryName={t.categoryName} type={t.type} />
-                              <span>{t.description}</span>
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-ny-text">
-                            <span className="flex items-center gap-1.5">
-                              <CategoryIcon name={t.categoryName} />
-                              {t.categoryName}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-ny-text">
-                            {format(t.amount)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </AnimatedTabPanel>
     </div>
   );

@@ -128,6 +128,7 @@ export default function SettingsPage() {
   const [gdriveMode, setGdriveMode] = useState<'oauth' | 'service_account'>('oauth');
   const [gdrivePassphrase, setGdrivePassphrase] = useState('');
   const [connectingGdrive, setConnectingGdrive] = useState(false);
+  const [confirmDeleteSyncId, setConfirmDeleteSyncId] = useState<number | null>(null);
   const [copiedGdriveRedirect, setCopiedGdriveRedirect] = useState(false);
   const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const syncSectionRef = useRef<HTMLElement | null>(null);
@@ -510,8 +511,11 @@ export default function SettingsPage() {
   }
 
   async function handleDeleteSync(id: number) {
-    await fetch(`/api/sync/${id}`, { method: 'DELETE' });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    const response = await fetch(`/api/sync/${id}`, { method: 'DELETE' });
+    if (response.ok) {
+      setConfirmDeleteSyncId(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncTargets });
+    }
   }
 
   const totalSplitPct = needsPct + wantsPct + savingsPct;
@@ -1457,14 +1461,26 @@ export default function SettingsPage() {
                   >
                     {runningSyncId === t.id ? 'Backing up...' : 'Back Up Now'}
                   </NyButton>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${t.name}`}
-                    onClick={() => handleDeleteSync(t.id)}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {confirmDeleteSyncId === t.id ? (
+                    <div className="flex items-center gap-2" role="group" aria-label={`Confirm deletion of ${t.name}`}>
+                      <span className="text-xs font-semibold text-ny-pink-text">Remove this backup account?</span>
+                      <NyButton type="button" variant="primary" size="sm" onClick={() => void handleDeleteSync(t.id)}>
+                        Confirm
+                      </NyButton>
+                      <NyButton type="button" variant="outline" size="sm" onClick={() => setConfirmDeleteSyncId(null)}>
+                        Cancel
+                      </NyButton>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${t.name}`}
+                      onClick={() => setConfirmDeleteSyncId(t.id)}
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

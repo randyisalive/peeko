@@ -12,7 +12,6 @@ import {
   Plus,
   Settings,
   Sparkles,
-  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -30,7 +29,6 @@ interface SearchResults {
   accounts: Array<{ id: number; name: string; type: string; balance: number }>;
   loans: Array<{ id: number; name: string; lender: string; currentBalance: number }>;
   goals: Array<{ id: number; name: string; currentAmount: number; targetAmount: number }>;
-  ious: Array<{ id: number; personName: string; description: string; amount: number; direction: string }>;
 }
 
 interface QuickPageItem {
@@ -44,9 +42,9 @@ interface QuickPageItem {
 const QUICK_PAGES: QuickPageItem[] = [
   { href: '/', label: 'Overview Dashboard', icon: LayoutDashboard, keywords: 'home dashboard overview' },
   { href: '/transactions', label: 'Spending, Budgets & Rules', icon: ArrowLeftRight, keywords: 'transactions spending rules budgets' },
-  { href: '/loans', label: 'Loans, Debt & IOUs', icon: Landmark, keywords: 'loans debt ious' },
+  { href: '/loans', label: 'Loans & Debt', icon: Landmark, keywords: 'loans debt' },
   { href: '/savings', label: 'Savings, Accounts & Investments', icon: Coins, keywords: 'savings goals investments net worth' },
-  { href: '/analytics', label: 'Forecast, Snapshots & Taxes', icon: LineChart, keywords: 'analytics forecast tax snapshots' },
+  { href: '/analytics', label: 'Forecast & Planning', icon: LineChart, keywords: 'analytics forecast snapshots planning' },
   { href: '/ai-advisor', label: 'Ask Peeko (Assistant)', isPeeko: true, keywords: 'peeko ai coach assistant chat tips' },
   { href: '/settings', label: 'Settings & Sync', icon: Settings, keywords: 'settings sync backup' },
 ];
@@ -161,8 +159,7 @@ export function CommandPalette() {
     (results.transactions.length > 0 ||
       results.accounts.length > 0 ||
       results.loans.length > 0 ||
-      results.goals.length > 0 ||
-      results.ious.length > 0);
+      results.goals.length > 0);
 
   function changeMode(value: 'search' | 'records', question?: string) {
     setInitialQuestion(question);
@@ -392,30 +389,6 @@ export function CommandPalette() {
                       <span className="truncate font-medium text-ny-text">{g.name}</span>
                       <span className="shrink-0 font-semibold tabular-nums text-ny-mint-text">
                         {format(g.currentAmount)} / {format(g.targetAmount)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {results.ious.length > 0 && (
-                <div>
-                  <div className="px-1 text-[10px] font-bold tracking-wider text-ny-muted uppercase">
-                    IOUs &amp; Reimbursements
-                  </div>
-                  {results.ious.map((i) => (
-                    <button
-                      key={`iou-${i.id}`}
-                      type="button"
-                      onClick={() => navigateTo('/loans')}
-                      className="flex min-h-10 w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-1.5 text-xs transition-colors hover:bg-ny-track"
-                    >
-                      <span className="flex items-center gap-2 truncate font-medium text-ny-text">
-                        <Users className="h-3.5 w-3.5 text-ny-lilac" />
-                        {i.personName} — {i.description}
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums text-ny-text">
-                        {format(i.amount)}
                       </span>
                     </button>
                   ))}

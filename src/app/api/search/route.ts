@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { db, ensureDbReady } from '@/db';
-import { accounts, ious, loans, savingsGoals, transactions } from '@/db/schema';
+import { accounts, loans, savingsGoals, transactions } from '@/db/schema';
 import { handleApiError, requireUser } from '@/lib/auth/session';
 
 export async function GET(req: NextRequest) {
@@ -15,12 +15,11 @@ export async function GET(req: NextRequest) {
         accounts: [],
         loans: [],
         goals: [],
-        ious: [],
       });
     }
 
     const pat = `%${q}%`;
-    const [txRows, accRows, loanRows, goalRows, iouRows] = await Promise.all([
+    const [txRows, accRows, loanRows, goalRows] = await Promise.all([
       db
         .select({
           id: transactions.id,
@@ -84,24 +83,6 @@ export async function GET(req: NextRequest) {
         .from(savingsGoals)
         .where(and(eq(savingsGoals.userId, user.id), ilike(savingsGoals.name, pat)))
         .limit(5),
-      db
-        .select({
-          id: ious.id,
-          personName: ious.personName,
-          description: ious.description,
-          amount: ious.amount,
-          settledAmount: ious.settledAmount,
-          direction: ious.direction,
-          status: ious.status,
-        })
-        .from(ious)
-        .where(
-          and(
-            eq(ious.userId, user.id),
-            or(ilike(ious.personName, pat), ilike(ious.description, pat))
-          )
-        )
-        .limit(5),
     ]);
 
     return NextResponse.json({
@@ -109,7 +90,6 @@ export async function GET(req: NextRequest) {
       accounts: accRows,
       loans: loanRows,
       goals: goalRows,
-      ious: iouRows,
     });
   } catch (err) {
     return handleApiError(err, 'GET /api/search', 'Search failed');

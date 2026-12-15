@@ -24,11 +24,10 @@ export type RecordsSearchPreviewData = {
 
 type State = { kind: 'start' | 'loading' | 'error' | 'cancelled' } | Interpretation;
 
-const examples = ['Show bookstore purchases from last week', 'Find travel expenses missing a tax receipt', 'Show my income this month'];
+const examples = ['Show bookstore purchases from last week', 'Show dining expenses with a receipt', 'Show my income this month'];
 const receiptOptions = [
   { value: 'all', label: 'Any receipt status' },
   { value: 'has_receipt', label: 'Has receipt' },
-  { value: 'missing_tax_receipt', label: 'Missing receipt (tax-deductible)' },
 ];
 const typeOptions = [
   { value: 'all', label: 'Any type' },

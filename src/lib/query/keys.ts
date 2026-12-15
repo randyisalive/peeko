@@ -16,8 +16,8 @@ export const queryKeys = {
   goals: ['goals'] as const,
   holdings: ['holdings'] as const,
   fxRates: ['fxRates'] as const,
-  analytics: (horizon: number, year: string, month: string, currency: string) =>
-    ['analytics', horizon, year, month, currency] as const,
+  analytics: (horizon: number, month: string, currency: string) =>
+    ['analytics', horizon, month, currency] as const,
   aiPayloadPreview: (month: string, currency: string) => ['aiPayloadPreview', month, currency] as const,
   aiReports: ['aiReports'] as const,
   aiUsage: ['aiUsage'] as const,
@@ -25,7 +25,6 @@ export const queryKeys = {
   rules: ['rules'] as const,
   snapshots: ['snapshots'] as const,
   profiles: ['profiles'] as const,
-  ious: ['ious'] as const,
   attachments: (scope: { profileId?: number; transactionId?: number; loanId?: number }) =>
     ['attachments', scope] as const,
   budgetOverrides: (profileId: number, month: string) =>

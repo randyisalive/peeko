@@ -50,7 +50,6 @@ export interface EditableTransaction {
   description: string;
   notes: string;
   tags: string[];
-  isTaxDeductible?: boolean;
   categoryId: number | null;
   accountId: number | null;
   toAccountId: number | null;
@@ -114,7 +113,6 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [isTaxDeductible, setIsTaxDeductible] = useState(false);
   const [categoryId, setCategoryId] = useState<string>('');
   const [accountId, setAccountId] = useState<string>('');
   const [toAccountId, setToAccountId] = useState<string>('');
@@ -169,7 +167,6 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
       setDescription(initialTx.description);
       setNotes(initialTx.notes || '');
       setTags(initialTx.tags || []);
-      setIsTaxDeductible(Boolean(initialTx.isTaxDeductible));
       setCategoryId(initialTx.categoryId ? String(initialTx.categoryId) : '');
       setAccountId(initialTx.accountId ? String(initialTx.accountId) : '');
       setToAccountId(initialTx.toAccountId ? String(initialTx.toAccountId) : '');
@@ -195,7 +192,6 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
       setDescription('');
       setNotes('');
       setTags([]);
-      setIsTaxDeductible(false);
       setCategoryId('');
       setAccountId('');
       setToAccountId('');
@@ -305,7 +301,6 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
         description: description.trim(),
         notes: notes.trim(),
         tags,
-        isTaxDeductible,
         categoryId: categoryId ? parseInt(categoryId, 10) : null,
         accountId: accountId ? parseInt(accountId, 10) : null,
         toAccountId: type === 'transfer' && toAccountId ? parseInt(toAccountId, 10) : null,
@@ -821,15 +816,6 @@ export function TransactionModal({ open, onClose, initialTx, defaultDate, entryC
               />
             </label>
           </div>
-        </div>
-
-        <div className="rounded-[14px] border border-ny-line bg-ny-bg/60 px-3 py-2">
-          <RadixSwitch
-            accent="emerald"
-            checked={isTaxDeductible}
-            onCheckedChange={setIsTaxDeductible}
-            label="Save for tax time or work reimbursement"
-          />
         </div>
 
         {open && showRefundLinks && initialTx?.id && (initialTx.type === 'income' || initialTx.type === 'expense') && (

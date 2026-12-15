@@ -15,7 +15,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Archive,
   ArrowDownRight,
   ArrowUpRight,
   CalendarRange,
@@ -183,8 +182,6 @@ export function AnnualReviewSection() {
       netCashFlow: fromMinor(m.netCashFlowMinor),
     })) ?? [];
 
-  const reviewYear = endDate.slice(0, 4);
-
   return (
     <div className="space-y-5">
       {/* Header & Controls */}
@@ -214,13 +211,6 @@ export function AnnualReviewSection() {
               { value: 'custom', label: 'Custom Range' },
             ]}
           />
-          <a
-            href={`/api/analytics/tax?year=${encodeURIComponent(reviewYear)}&format=zip&profileId=${activeProfileId}`}
-            className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-mint px-4 py-1.5 text-xs font-bold text-ny-ink"
-          >
-            <Archive className="h-3.5 w-3.5" />
-            Year-End Tax ZIP
-          </a>
           <button
             type="button"
             onClick={() => window.print()}

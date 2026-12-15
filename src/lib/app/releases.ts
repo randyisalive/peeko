@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.9.1";
+export const APP_VERSION = "1.9.3";
 // Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
 // set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
 export const DEFAULT_SUPPORT_EMAIL = "support@peeko.app";
@@ -22,6 +22,38 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "1.9.3",
+    date: "2026-12-14",
+    title: "Daily and weekly Peeko PDF reports",
+    summary: "Export a selected day or Monday-to-Sunday week of transactions as a real React-PDF document with vector charts, bar graphs, category breakdowns, and transaction tables.",
+    highlights: [
+      "Daily and weekly PDF reports include KPI cards, category donut and horizontal breakdown bars, cash-flow/7-day trend bar charts, and a detailed transaction ledger.",
+      "Live in-modal PDF preview with one-click Download PDF and Open PDF actions.",
+    ],
+    userCopy: {
+      title: "Daily and weekly PDF reports",
+      summary: "Download a polished Peeko spending report with charts, bar graphs, and tables for any day or full week.",
+      highlights: [
+        "Open Daily review in Spending, choose Daily PDF or Weekly PDF, preview your report, and click Download PDF.",
+      ],
+    },
+  },
+  {
+    version: "1.9.2",
+    date: "2026-12-14",
+    title: "Confirm backup account removal",
+    summary: "Added a confirmation step before removing a Google Drive backup destination.",
+    highlights: [
+      "Removing a backup destination now requires a clear confirmation, reducing accidental deletion.",
+      "The destination stays listed if the delete request fails.",
+    ],
+    userCopy: {
+      title: "Safer backup account removal",
+      summary: "Peeko asks before removing a connected backup destination.",
+      highlights: ["Cancel the confirmation to keep your Google Drive backup connected."],
+    },
+  },
   {
     version: "1.9.1",
     date: "2026-12-11",

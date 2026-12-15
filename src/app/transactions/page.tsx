@@ -18,6 +18,8 @@ import {
 import { BudgetOverridesPanel } from '@/components/BudgetOverridesPanel';
 import { CategoryIcon, DailyActivityIcon, TransactionIcon } from '@/components/FinanceIcons';
 import { DailySpendingReview } from '@/components/DailySpendingReview';
+import { SpendingPdfModal } from '@/components/SpendingPdfModal';
+import type { SpendingReportPeriod } from '@/lib/finance/spending-report';
 import { SavedSpendingFilters } from '@/components/SavedSpendingFilters';
 import type { SpendingFilters } from '@/lib/finance/spending-filters';
 import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
@@ -77,7 +79,6 @@ interface TxRow {
   description: string;
   notes: string;
   tags: string[];
-  isTaxDeductible: boolean;
   categoryId: number | null;
   accountId: number | null;
   toAccountId: number | null;
@@ -85,6 +86,7 @@ interface TxRow {
   goalId: number | null;
   splits: SplitItem[];
   categoryName: string;
+  categoryColor?: string;
   accountName: string;
   accountCurrency?: string;
   toAccountName?: string | null;
@@ -135,6 +137,7 @@ interface RecurringRow {
   categoryId: number | null;
   accountId: number | null;
   categoryName: string;
+  categoryColor?: string;
   accountName: string;
   autoPost: boolean;
   isActive: boolean;
@@ -165,11 +168,12 @@ function formatBucketLabel(bucket: string): string {
 }
 
 export default function TransactionsPage() {
-  const { month, setMonth, format, bumpDataVersion, currency, activeProfileId, settings } = useFinance();
+  const { month, setMonth, format, bumpDataVersion, currency, activeProfileId, settings, user } = useFinance();
   const burst = useGlobalBurst();
   const [allSortedFlash, setAllSortedFlash] = useState(false);
   const [dailyView, setDailyView] = useState(false);
   const [dailyDate, setDailyDate] = useState(getLocalIsoDate);
+  const [pdfReport, setPdfReport] = useState<SpendingReportPeriod | null>(null);
   const dailySpendingEnabled = Boolean(settings?.dailySpendingEnabled);
   const formatTxAmount = (amount: number, txCurrency?: string) =>
     formatMoney(amount, txCurrency || currency);
@@ -188,7 +192,7 @@ export default function TransactionsPage() {
   const [filterType, setFilterType] = useState<SpendingFilters['type']>('all');
   const [filterCat, setFilterCat] = useState('all');
   const [filterAcc, setFilterAcc] = useState('all');
-  const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt' | 'missing_tax_receipt'>('all');
+  const [receiptFilter, setReceiptFilter] = useState<'all' | 'has_receipt'>('all');
   const [monthScope, setMonthScope] = useState<'month' | 'all'>('month');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -565,7 +569,7 @@ export default function TransactionsPage() {
   }
 
   async function handleBulkAction(
-    action: 'categorize' | 'tag' | 'tax_deductible' | 'delete'
+    action: 'categorize' | 'tag' | 'delete'
   ) {
     if (selectedIds.length === 0) return;
     if (action === 'tag' && !bulkTagInput.trim()) return;
@@ -584,7 +588,6 @@ export default function TransactionsPage() {
                 : null
               : undefined,
           tag: action === 'tag' ? bulkTagInput.trim() : undefined,
-          isTaxDeductible: action === 'tax_deductible' ? true : undefined,
         }),
       });
       if (res.ok) {
@@ -951,6 +954,18 @@ export default function TransactionsPage() {
 
   return (
     <div className={dailyView ? 'space-y-6 max-[431px]:pb-2' : 'space-y-6'}>
+      {pdfReport && (
+        <SpendingPdfModal
+          period={pdfReport}
+          selectedDate={dailyDate}
+          activeProfileId={activeProfileId}
+          currency={currency}
+          categories={categories}
+          ownerName={user?.name}
+          onPeriodChange={setPdfReport}
+          onClose={() => setPdfReport(null)}
+        />
+      )}
       <NyPageHeader
         title="Spending, Budgets & Bills"
         subtitle="Track everyday spending, set monthly budget limits, manage repeat bills, and import bank files."
@@ -1102,9 +1117,15 @@ export default function TransactionsPage() {
                     { value: 'daily', label: 'Daily review' },
                   ]}
                 />
-                <span className="text-[11px] text-ny-muted">
-                  {dailyView ? 'Review a day at a time' : 'Review the full selected month'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 no-print">
+                  <span className="text-[11px] text-ny-muted">
+                    {dailyView ? 'Review a day at a time' : 'Review the full selected month'}
+                  </span>
+                  {dailyView && <>
+                    <NyButton type="button" variant="outline" size="sm" onClick={() => setPdfReport('daily')}><Download className="h-3.5 w-3.5" />Daily PDF</NyButton>
+                    <NyButton type="button" variant="outline" size="sm" onClick={() => setPdfReport('weekly')}><Download className="h-3.5 w-3.5" />Weekly PDF</NyButton>
+                  </>}
+                </div>
               </div>
             )}
 
@@ -1250,12 +1271,11 @@ export default function TransactionsPage() {
                   ariaLabel="Filter by receipt"
                   value={receiptFilter}
                   onValueChange={(v) =>
-                    setReceiptFilter(v as 'all' | 'has_receipt' | 'missing_tax_receipt')
+                    setReceiptFilter(v as 'all' | 'has_receipt')
                   }
                   options={[
                     { value: 'all', label: 'All Receipts' },
                     { value: 'has_receipt', label: 'Has Receipt' },
-                    { value: 'missing_tax_receipt', label: 'Missing Receipt (Tax)' },
                   ]}
                 />
 
@@ -1280,7 +1300,9 @@ export default function TransactionsPage() {
                   setFilterType(filters.type);
                   setFilterCat(filters.categoryId);
                   setFilterAcc(filters.accountId);
-                  setReceiptFilter(filters.receiptFilter);
+                  setReceiptFilter(
+                    filters.receiptFilter === 'missing_tax_receipt' ? 'all' : filters.receiptFilter
+                  );
                   setMatchFilters(filters.matchFilters);
                 }}
               />
@@ -1352,14 +1374,6 @@ export default function TransactionsPage() {
                   <button
                     type="button"
                     disabled={bulkBusy}
-                    onClick={() => void handleBulkAction('tax_deductible')}
-                    className="min-h-10 rounded-full bg-ny-mint px-3 text-xs font-bold text-ny-ink disabled:opacity-50"
-                  >
-                    Mark Tax
-                  </button>
-                  <button
-                    type="button"
-                    disabled={bulkBusy}
                     onClick={() => void handleBulkAction('delete')}
                     className="min-h-10 rounded-full bg-ny-pink-soft px-3.5 text-xs font-bold text-ny-pink-text disabled:opacity-50"
                   >
@@ -1409,11 +1423,6 @@ export default function TransactionsPage() {
                               {renderTransactionIcon(tx)}
                               <span className="min-w-0 [overflow-wrap:anywhere]">{tx.description}</span>
                             </span>
-                            {tx.isTaxDeductible && (
-                              <span className="rounded-full bg-ny-mint-soft px-2 py-0.5 text-[10px] font-bold text-ny-mint-text">
-                                Tax
-                              </span>
-                            )}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ny-muted">
                             <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-bold text-ny-text">
@@ -1576,11 +1585,6 @@ export default function TransactionsPage() {
                                 {renderTransactionIcon(tx)}
                                 <span>{tx.description}</span>
                               </span>
-                              {tx.isTaxDeductible && (
-                                <span className="rounded-full bg-ny-mint-soft px-2 py-0.5 text-[10px] font-bold text-ny-mint-text">
-                                  Tax
-                                </span>
-                              )}
                             </div>
                             {tx.splits && tx.splits.length > 0 && (
                               <div className="mt-1 space-y-0.5 text-[11px] text-ny-muted">

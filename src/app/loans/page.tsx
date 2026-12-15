@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calculator, CheckCircle2, DollarSign, Paperclip, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
+import { Calculator, DollarSign, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { LenderIcon } from '@/components/FinanceIcons';
 import { ReceiptVaultModal } from '@/components/ReceiptVaultModal';
 import { useFinance } from '@/components/FinanceContext';
@@ -44,7 +44,6 @@ import {
   DayOfMonthPicker,
   FormField,
   PercentInput,
-  RadixSegmentedControl,
   RadixSelect,
   RadixSlider,
 } from '@/components/form';
@@ -73,24 +72,6 @@ interface AccountOption {
   id: number;
   name: string;
   currency?: string;
-}
-
-interface IouItem {
-  id: number;
-  personName: string;
-  direction: 'owed_to_me' | 'i_owe';
-  amount: number;
-  settledAmount: number;
-  description: string;
-  dueDate: string | null;
-  status: 'open' | 'partial' | 'settled';
-}
-
-interface IouSummaryData {
-  totalOwedToMe: number;
-  totalIOwe: number;
-  netReimbursable: number;
-  openCount: number;
 }
 
 function formatCompactAxis(val: number): string {
@@ -129,14 +110,6 @@ export default function LoansPage() {
   const [payAccId, setPayAccId] = useState('');
   const [vaultLoan, setVaultLoan] = useState<LoanItem | null>(null);
 
-  // IOUs & Reimbursements state
-  const [iouOpen, setIouOpen] = useState(false);
-  const [iouPerson, setIouPerson] = useState('');
-  const [iouDir, setIouDir] = useState<'owed_to_me' | 'i_owe'>('owed_to_me');
-  const [iouAmount, setIouAmount] = useState('');
-  const [iouDesc, setIouDesc] = useState('');
-  const [iouDueDate, setIouDueDate] = useState('');
-
   const { data: loansData } = useQuery({
     queryKey: queryKeys.loans,
     queryFn: () => fetchJson<{ loans: LoanItem[] }>('/api/loans'),
@@ -144,10 +117,6 @@ export default function LoansPage() {
   const { data: accountsData } = useQuery({
     queryKey: queryKeys.accounts,
     queryFn: () => fetchJson<{ accounts: AccountOption[] }>('/api/accounts'),
-  });
-  const { data: iousData } = useQuery({
-    queryKey: queryKeys.ious,
-    queryFn: () => fetchJson<{ ious: IouItem[]; summary: IouSummaryData }>('/api/ious'),
   });
 
   const loans = useMemo(() => loansData?.loans ?? [], [loansData]);
@@ -157,13 +126,6 @@ export default function LoansPage() {
     accountCurrency: selectedPayAccount?.currency,
     workspaceCurrency: currency,
   });
-  const ious = iousData?.ious ?? [];
-  const iouSummary = iousData?.summary ?? {
-    totalOwedToMe: 0,
-    totalIOwe: 0,
-    netReimbursable: 0,
-    openCount: 0,
-  };
 
   const activeLoans = useMemo(() => loans.filter((l) => l.currentBalance > 0), [loans]);
 
@@ -315,45 +277,6 @@ export default function LoansPage() {
       setPayLoan(null);
       bumpDataVersion();
     }
-  }
-
-  async function handleCreateIou(e: React.FormEvent) {
-    e.preventDefault();
-    const minor = toMinor(iouAmount);
-    if (minor <= 0 || !iouPerson.trim() || !iouDesc.trim()) return;
-    const res = await fetch('/api/ious', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        personName: iouPerson.trim(),
-        direction: iouDir,
-        amount: minor,
-        description: iouDesc.trim(),
-        dueDate: iouDueDate || null,
-      }),
-    });
-    if (res.ok) {
-      setIouOpen(false);
-      setIouPerson('');
-      setIouAmount('');
-      setIouDesc('');
-      setIouDueDate('');
-      bumpDataVersion();
-    }
-  }
-
-  async function handleSettleIou(id: number) {
-    await fetch(`/api/ious/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ markSettled: true }),
-    });
-    bumpDataVersion();
-  }
-
-  async function handleDeleteIou(id: number) {
-    await fetch(`/api/ious/${id}`, { method: 'DELETE' });
-    bumpDataVersion();
   }
 
   return (
@@ -743,195 +666,6 @@ export default function LoansPage() {
           </div>
         </NyCard>
       )}
-
-      {/* IOUs & Reimbursements */}
-      <NyCard className="sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-ny-pink-soft text-ny-pink-text">
-              <Users className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-ny-text">IOUs &amp; Reimbursements</h2>
-              <p className="text-xs text-ny-muted">
-                Track split bills or work expenses owed to you separately from your loans.
-              </p>
-            </div>
-          </div>
-          <MotionButton
-            type="button"
-            onClick={() => setIouOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ny-field bg-ny-card px-4 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
-          >
-            <Plus className="h-4 w-4" />
-            Add IOU
-          </MotionButton>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-[16px] bg-ny-mint-soft p-3.5">
-            <div className="text-[11px] font-bold text-ny-mint-text">Owed to You</div>
-            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-mint-text">
-              {format(iouSummary.totalOwedToMe)}
-            </div>
-          </div>
-          <div className="rounded-[16px] bg-ny-pink-soft p-3.5">
-            <div className="text-[11px] font-bold text-ny-pink-text">You Owe Others</div>
-            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-pink-text">
-              {format(iouSummary.totalIOwe)}
-            </div>
-          </div>
-          <div className="rounded-[16px] bg-ny-bg/60 p-3.5">
-            <div className="text-[11px] font-bold text-ny-muted">Net Balance</div>
-            <div className="mt-0.5 font-display text-base font-semibold tabular-nums text-ny-text">
-              {format(iouSummary.netReimbursable, { signed: true })}
-            </div>
-          </div>
-        </div>
-
-        {ious.length === 0 ? (
-          <p className="mt-4 text-xs text-ny-muted">
-            No IOUs tracked right now.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-2">
-            {ious.map((item) => {
-              const remaining = Math.max(0, item.amount - item.settledAmount);
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-ny-line bg-ny-bg/60 p-3 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 font-bold text-ny-text">
-                      <span>{item.personName}</span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          item.direction === 'owed_to_me'
-                            ? 'bg-ny-mint-soft text-ny-mint-text'
-                            : 'bg-ny-pink-soft text-ny-pink-text'
-                        }`}
-                      >
-                        {item.direction === 'owed_to_me' ? 'Owes you' : 'You owe'}
-                      </span>
-                      {item.status === 'settled' && (
-                        <span className="rounded-full bg-ny-track px-2.5 py-0.5 text-[10px] font-bold text-ny-muted">
-                          Settled
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-ny-muted">
-                      {item.description}
-                      {item.dueDate ? ` · Due ${item.dueDate}` : ''}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-display text-sm font-semibold tabular-nums text-ny-text">
-                      {format(item.status === 'settled' ? item.amount : remaining)}
-                    </span>
-                    {item.status !== 'settled' && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          burst(e);
-                          void handleSettleIou(item.id);
-                        }}
-                        className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint px-3 py-1 text-[11px] font-bold text-ny-ink"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Settle
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`Delete IOU ${item.personName}`}
-                      onClick={() => void handleDeleteIou(item.id)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-pink-soft hover:text-ny-pink-text"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </NyCard>
-
-      {/* Add IOU Modal */}
-      <AnimatedModal open={iouOpen} onClose={() => setIouOpen(false)} maxWidthClass="max-w-md">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-ny-text">Add IOU / Reimbursement</h2>
-          <button
-            type="button"
-            aria-label="Close IOU modal"
-            onClick={() => setIouOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ny-muted transition-colors hover:bg-ny-track hover:text-ny-text"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <form onSubmit={handleCreateIou} className="space-y-4">
-          <RadixSegmentedControl
-            layoutId="iou-dir-seg"
-            fullWidth
-            value={iouDir}
-            onValueChange={setIouDir}
-            options={[
-              { value: 'owed_to_me', label: 'Owed to Me' },
-              { value: 'i_owe', label: 'I Owe Someone' },
-            ]}
-          />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
-            <FormField label="Person or Work" required>
-              <input
-                type="text"
-                required
-                placeholder="e.g., Alex, Employer"
-                value={iouPerson}
-                onChange={(e) => setIouPerson(e.target.value)}
-                className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
-              />
-            </FormField>
-            <FormField label={`Amount (${currency})`} required>
-              <CurrencyInput
-                currency={currency}
-                required
-                value={iouAmount}
-                onChange={setIouAmount}
-              />
-            </FormField>
-          </div>
-          <FormField label="What is it for?" required>
-            <input
-              type="text"
-              required
-              placeholder="e.g., Concert tickets, travel reimbursement"
-              value={iouDesc}
-              onChange={(e) => setIouDesc(e.target.value)}
-              className="h-11 w-full rounded-[14px] border-[1.5px] border-ny-field bg-ny-card px-3 py-2 text-base text-ny-text outline-none focus:border-ny-guava sm:text-sm"
-            />
-          </FormField>
-          <FormField label="Due Date (optional)">
-            <DateInput value={iouDueDate} onChange={setIouDueDate} />
-          </FormField>
-          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => setIouOpen(false)}
-              className="min-h-10 rounded-full border-[1.5px] border-ny-field bg-ny-card px-5 py-2 text-xs font-bold text-ny-text transition-colors hover:border-ny-ink"
-            >
-              Cancel
-            </button>
-            <MotionButton
-              type="submit"
-              className="ny-press min-h-10 rounded-full bg-ny-guava px-5 py-2 text-xs font-bold text-ny-ink"
-            >
-              Save IOU
-            </MotionButton>
-          </div>
-        </form>
-      </AnimatedModal>
 
       {/* Add / Edit Loan Modal */}
       <AnimatedModal open={addOpen} onClose={closeLoanModal}>
