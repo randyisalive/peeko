@@ -60,16 +60,34 @@ export async function POST(req: NextRequest) {
       DEMO_SESSION_TTL_SECONDS
     );
 
-    const res = NextResponse.json({
-      user: {
-        id: identity.id,
-        email: identity.email,
-        name: identity.name,
-        avatarUrl: '',
-        isAdmin: false,
-        isDemo: true,
-      },
-    });
+    const isMobileClient =
+      req.headers.get('x-peeko-client') === 'mobile' ||
+      req.nextUrl.searchParams.get('client') === 'mobile';
+
+    const userPayload = {
+      id: identity.id,
+      email: identity.email,
+      name: identity.name,
+      avatarUrl: '',
+      isAdmin: false,
+      isDemo: true,
+    };
+
+    const res = NextResponse.json(
+      isMobileClient
+        ? {
+            token: rawToken,
+            tokenType: 'Bearer',
+            expiresIn: DEMO_SESSION_TTL_SECONDS,
+            user: userPayload,
+          }
+        : {
+            user: userPayload,
+          }
+    );
+    if (isMobileClient) {
+      res.headers.set('Cache-Control', 'no-store');
+    }
     setSessionCookie(res, rawToken, req, DEMO_SESSION_TTL_SECONDS);
     return res;
   } catch (err) {

@@ -6,13 +6,13 @@ import { isDemoUser } from '@/lib/auth/demo';
 import {
   clearSessionCookie,
   getSessionUser,
+  readRequestSessionToken,
   revokeSession,
-  SESSION_COOKIE_NAME,
 } from '@/lib/auth/session';
 
 export async function POST(req: NextRequest) {
   try {
-    const rawToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const rawToken = await readRequestSessionToken(req);
     const sessionUser = await getSessionUser(req).catch(() => null);
     await revokeSession(rawToken);
     if (isDemoUser(sessionUser) && sessionUser?.id) {

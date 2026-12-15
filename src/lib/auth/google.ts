@@ -1,14 +1,21 @@
 import crypto from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { isValidPkceChallenge, validateMobileRedirectUri } from '@/lib/auth/mobile';
 import { getAuthSecret, signHmacToken, verifyHmacToken } from '@/lib/security/crypto';
 
 export const OAUTH_STATE_COOKIE = 'finsight_oauth_state';
+
+export interface GoogleMobileOAuthState {
+  redirectUri: string;
+  codeChallenge: string;
+}
 
 export interface GoogleLoginOAuthState {
   state: string;
   codeVerifier: string;
   nextPath: string;
   exp: number;
+  mobile?: GoogleMobileOAuthState;
 }
 
 export interface GoogleUserProfile {
@@ -99,11 +106,28 @@ export function verifyLoginOAuthState(
   ) {
     return null;
   }
+
+  let mobile: GoogleMobileOAuthState | undefined;
+  if (parsed.mobile !== undefined) {
+    if (!parsed.mobile || typeof parsed.mobile !== 'object') {
+      return null;
+    }
+    const validRedirectUri = validateMobileRedirectUri(parsed.mobile.redirectUri);
+    if (!validRedirectUri || !isValidPkceChallenge(parsed.mobile.codeChallenge)) {
+      return null;
+    }
+    mobile = {
+      redirectUri: validRedirectUri,
+      codeChallenge: parsed.mobile.codeChallenge,
+    };
+  }
+
   return {
     state: parsed.state,
     codeVerifier: parsed.codeVerifier,
     nextPath: sanitizeNextPath(parsed.nextPath),
     exp: parsed.exp,
+    ...(mobile ? { mobile } : {}),
   };
 }
 

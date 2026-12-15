@@ -9,8 +9,9 @@ import { DEMO_SESSION_TTL_SECONDS, isDemoEmail } from './demo';
 
 export { SESSION_COOKIE_NAME };
 
-const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const LAST_SEEN_TOUCH_MS = 15 * 60 * 1000;
+const BEARER_HEADER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
 
 export interface AuthUser {
   id: string;
@@ -144,16 +145,23 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
-async function readSessionCookieToken(req?: NextRequest): Promise<string | undefined> {
+export function extractBearerToken(req: NextRequest): string | undefined {
+  const header = req.headers.get('authorization')?.trim();
+  if (!header) return undefined;
+  const match = BEARER_HEADER_RE.exec(header);
+  return match?.[1];
+}
+
+export async function readRequestSessionToken(req?: NextRequest): Promise<string | undefined> {
   if (req) {
-    return req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    return extractBearerToken(req) ?? req.cookies.get(SESSION_COOKIE_NAME)?.value;
   }
   const cookieStore = await cookies();
   return cookieStore.get(SESSION_COOKIE_NAME)?.value;
 }
 
 export async function getSessionUser(req?: NextRequest): Promise<AuthUser | null> {
-  const rawToken = await readSessionCookieToken(req);
+  const rawToken = await readRequestSessionToken(req);
   if (!rawToken) return null;
 
   await ensureDbReady();
