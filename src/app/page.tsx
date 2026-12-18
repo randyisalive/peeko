@@ -4,9 +4,12 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowLeftRight,
   ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -38,18 +41,74 @@ interface DashboardData {
   hasData: boolean;
   cashFlow: {
     monthlyIncome: number;
+    expectedMonthlyIncome: number;
+    receivedIncome: number;
+    pendingIncome: number;
+    surplusIncome: number;
     effectiveMonthlyIncome: number;
+    incomeRecognitionMode: 'planned' | 'received_only';
+    incomeSurplusBehavior: 'savings' | 'safe_to_spend';
     monthlyExpenses: number;
     monthlyLoanPaymentsActual: number;
     monthlySavingsTransfers: number;
     netSavings: number;
     savingsRate: number;
+    projectedExpenses: number;
+    projectedNetSavings: number;
+    projectedSavingsRate: number;
+  };
+  incomePlan?: {
+    mode: 'planned' | 'received_only';
+    surplusBehavior: 'savings' | 'safe_to_spend';
+    hasRecurringIncome: boolean;
+    expected: number;
+    received: number;
+    pending: number;
+    surplus: number;
+    recognized: number;
+    nextPayday: {
+      sourceId: number;
+      name: string;
+      date: string;
+      amount: number;
+      daysUntil: number;
+      isOverdue: boolean;
+    } | null;
+    overdueSources: Array<{
+      id: number;
+      name: string;
+      pendingAmount: number;
+      nextDueDate: string | null;
+    }>;
+  };
+  monthlyPlan?: {
+    maxSpendingMonthly: number;
+    maxSpendingWeekly: number;
+    maxSpendingDaily: number;
+    commitments: {
+      fixedBillsPaid: number;
+      fixedBillsRemaining: number;
+      fixedBillsTotal: number;
+      loansTotal: number;
+      goalsTotal: number;
+      bufferMinor: number;
+      extraSavingsMinor: number;
+      extraDebtMinor: number;
+      totalCommitments: number;
+    };
+    cashGap: {
+      liquidCashBalance: number;
+      dueBeforePaydayTotal: number;
+      cashGapAmount: number;
+      paydayDate: string | null;
+    };
   };
   safeToSpend: {
     monthlyIncome: number;
     fixedBills: number;
     minimumLoanPayments: number;
     savingsTargets: number;
+    extraCommitments?: number;
     spentSoFar: number;
     monthlyDiscretionaryBudget: number;
     remainingMonthly: number;
@@ -145,13 +204,40 @@ export default function DashboardPage() {
   });
 
   const sts = data?.safeToSpend;
+  const incomePlan = data?.incomePlan;
+  const isPlannedWithPending =
+    data?.cashFlow.incomeRecognitionMode === 'planned' &&
+    (data?.cashFlow.pendingIncome ?? 0) > 0;
+  const kpiIncomeTarget =
+    data?.cashFlow.incomeRecognitionMode === 'planned' &&
+    (data?.cashFlow.expectedMonthlyIncome ?? 0) > 0
+      ? data.cashFlow.effectiveMonthlyIncome
+      : (data?.cashFlow.monthlyIncome ?? 0);
+  const kpiNetTarget = isPlannedWithPending
+    ? (data?.cashFlow.projectedNetSavings ?? 0)
+    : (data?.cashFlow.netSavings ?? 0);
+
   const tweenDaily = useTween(sts?.remainingDaily ?? 0);
   const tweenWeekly = useTween(sts?.remainingWeekly ?? 0);
   const tweenMonthly = useTween(sts?.remainingMonthly ?? 0);
-  const tweenIncome = useTween(data?.cashFlow.monthlyIncome ?? 0);
+  const tweenIncome = useTween(kpiIncomeTarget);
   const tweenExpenses = useTween(data?.cashFlow.monthlyExpenses ?? 0);
-  const tweenNet = useTween(data?.cashFlow.netSavings ?? 0);
+  const tweenNet = useTween(kpiNetTarget);
   const tweenWealth = useTween(data?.netWorth.netWorth ?? 0);
+  const [loggingIncomeId, setLoggingIncomeId] = useState<number | null>(null);
+
+  async function handleLogIncomeSource(id: number, e?: React.MouseEvent<HTMLElement>) {
+    if (e) burst(e);
+    setLoggingIncomeId(id);
+    try {
+      const res = await fetch(`/api/recurring/${id}/log`, { method: 'POST' });
+      if (res.ok) {
+        bumpDataVersion();
+      }
+    } finally {
+      setLoggingIncomeId(null);
+    }
+  }
 
   async function handleLogOverdue(id: number, e?: React.MouseEvent<HTMLElement>) {
     if (e) burst(e);
@@ -271,13 +357,21 @@ export default function DashboardPage() {
                       : 'On Track'}
                 </span>
               </div>
-              <Link
-                href="/ai-advisor"
-                className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-guava hover:text-ny-ink dark:bg-ny-track"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Ask Peeko
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/plan"
+                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-mint hover:text-ny-ink dark:bg-ny-track"
+                >
+                  Monthly Plan →
+                </Link>
+                <Link
+                  href="/ai-advisor"
+                  className="ny-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ny-sidebar-hover px-3.5 py-1.5 text-xs font-bold text-ny-milk transition-colors hover:bg-ny-guava hover:text-ny-ink dark:bg-ny-track"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ask Peeko
+                </Link>
+              </div>
             </div>
 
             <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -293,11 +387,68 @@ export default function DashboardPage() {
                   {format(Math.round(tweenDaily))}
                 </div>
                 <p className="mt-1 text-xs tabular-nums text-ny-sidebar-text">
+                  Max spending: <strong className="text-ny-milk">{format(sts.monthlyDiscretionaryBudget)}</strong>/mo ·
                   Per week: <strong className="text-ny-milk">{format(Math.round(tweenWeekly))}</strong> ·
-                  This month:{' '}
-                  <strong className="text-ny-milk">{format(Math.round(tweenMonthly))}</strong> of{' '}
-                  {format(sts.monthlyDiscretionaryBudget)} ({sts.daysRemainingInMonth}d left)
+                  Left this month:{' '}
+                  <strong className="text-ny-milk">{format(Math.round(tweenMonthly))}</strong> ({sts.daysRemainingInMonth}d left)
                 </p>
+
+                {incomePlan && (incomePlan.expected > 0 || incomePlan.received > 0) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ny-sidebar-hover bg-ny-sidebar-hover/65 px-3 py-2 text-xs dark:border-ny-line dark:bg-ny-track/70">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                      <span className="text-ny-sidebar-text">
+                        Expected:{' '}
+                        <strong className="text-ny-milk">{format(incomePlan.expected)}</strong>
+                      </span>
+                      <span className="text-ny-mint">
+                        Received: <strong>{format(incomePlan.received)}</strong>
+                      </span>
+                      {incomePlan.pending > 0 && (
+                        <span className="text-ny-sidebar-text">
+                          Pending: <strong className="text-ny-milk">{format(incomePlan.pending)}</strong>
+                        </span>
+                      )}
+                      {incomePlan.surplus > 0 && (
+                        <span className="rounded-full bg-ny-mint/20 px-2 py-0.5 text-[11px] font-bold text-ny-mint">
+                          +{format(incomePlan.surplus)} surplus ({incomePlan.surplusBehavior === 'safe_to_spend' ? 'in Safe to Spend' : 'to Savings'})
+                        </span>
+                      )}
+                    </div>
+                    {incomePlan.nextPayday && (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            incomePlan.nextPayday.isOverdue
+                              ? 'bg-ny-pink-soft text-ny-pink-text'
+                              : 'bg-ny-sidebar text-ny-milk'
+                          }`}
+                        >
+                          <CalendarClock className="h-3 w-3" />
+                          {incomePlan.nextPayday.isOverdue
+                            ? `Expected income overdue (${incomePlan.nextPayday.date})`
+                            : incomePlan.nextPayday.daysUntil === 0
+                              ? `Payday today · ${incomePlan.nextPayday.name}`
+                              : `Payday ${incomePlan.nextPayday.date} (${incomePlan.nextPayday.daysUntil}d)`}
+                        </span>
+                        {(incomePlan.nextPayday.isOverdue || incomePlan.nextPayday.daysUntil <= 1) && (
+                          <button
+                            type="button"
+                            disabled={loggingIncomeId === incomePlan.nextPayday.sourceId}
+                            onClick={(e) =>
+                              void handleLogIncomeSource(incomePlan.nextPayday!.sourceId, e)
+                            }
+                            className="ny-press inline-flex min-h-7 items-center gap-1 rounded-full bg-ny-mint px-2.5 py-0.5 text-[11px] font-bold text-ny-ink transition-opacity hover:opacity-90 disabled:opacity-60"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            {loggingIncomeId === incomePlan.nextPayday.sourceId
+                              ? 'Logging...'
+                              : 'Record Received'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-4">
                   <div className="mb-1.5 flex justify-between text-xs tabular-nums text-ny-sidebar-text">
@@ -316,7 +467,13 @@ export default function DashboardPage() {
 
             <div className="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
               <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
-                <div className="text-ny-sidebar-text">Income</div>
+                <div className="text-ny-sidebar-text">
+                  {data?.cashFlow.incomeRecognitionMode === 'received_only'
+                    ? 'Income (Received)'
+                    : isPlannedWithPending
+                      ? 'Income (Planned)'
+                      : 'Income'}
+                </div>
                 <div className="truncate font-bold tabular-nums text-ny-mint">
                   +{format(sts.monthlyIncome)}
                 </div>
@@ -328,12 +485,23 @@ export default function DashboardPage() {
               <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
                 <div className="text-ny-sidebar-text">Loan Payments</div>
                 <div className="truncate font-bold tabular-nums text-ny-milk">
-                  −{format(sts.minimumLoanPayments)}
+                  −{format(sts.minimumLoanPayments + (data?.monthlyPlan?.commitments.extraDebtMinor ?? 0))}
                 </div>
               </div>
               <div className="min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90">
-                <div className="text-ny-sidebar-text">Savings Goals</div>
-                <div className="truncate font-bold tabular-nums text-ny-milk">−{format(sts.savingsTargets)}</div>
+                <div className="text-ny-sidebar-text">
+                  {(data?.monthlyPlan?.commitments.bufferMinor ?? 0) > 0 ||
+                  (data?.monthlyPlan?.commitments.extraSavingsMinor ?? 0) > 0
+                    ? 'Savings & Buffer'
+                    : 'Savings Goals'}
+                </div>
+                <div className="truncate font-bold tabular-nums text-ny-milk">
+                  −{format(
+                    sts.savingsTargets +
+                      (data?.monthlyPlan?.commitments.bufferMinor ?? 0) +
+                      (data?.monthlyPlan?.commitments.extraSavingsMinor ?? 0)
+                  )}
+                </div>
               </div>
               <div className="col-span-2 min-w-0 rounded-[14px] bg-ny-sidebar-hover/90 px-3 py-2 dark:bg-ny-track/90 sm:col-span-1">
                 <div className="text-ny-sidebar-text">Extra Spending</div>
@@ -420,6 +588,20 @@ export default function DashboardPage() {
                 </ul>
               )}
             </div>
+            {(data?.monthlyPlan?.cashGap.cashGapAmount ?? 0) > 0 && data?.monthlyPlan?.cashGap.paydayDate && (
+              <div className="mt-3 rounded-[14px] border border-ny-blush/50 bg-ny-pink-soft/50 px-3 py-2 text-[11px] text-ny-text">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ny-pink-text" />
+                  <div>
+                    <span className="font-bold text-ny-pink-text">Pre-payday cash gap:</span>{' '}
+                    {format(data.monthlyPlan.cashGap.dueBeforePaydayTotal)} due before payday (
+                    {data.monthlyPlan.cashGap.paydayDate}), liquid checking/cash is{' '}
+                    {format(data.monthlyPlan.cashGap.liquidCashBalance)}.
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 flex items-center justify-between border-t border-ny-line pt-3 text-xs text-ny-muted">
               <span>Free-to-spend left:</span>
               <NyPill tone={sts.remainingMonthly >= 0 ? 'mint' : 'pink'}>
@@ -438,8 +620,16 @@ export default function DashboardPage() {
             value={format(Math.round(tweenIncome))}
             tone="mint"
             icon={<ArrowUpRight className="h-4 w-4 text-ny-mint-text" />}
-            helpText="Total income received this month compared against your expected monthly baseline."
-            sub={`Expected monthly income: ${format(data.cashFlow.effectiveMonthlyIncome)}`}
+            helpText="Planned monthly income from scheduled salary/paychecks alongside cash already received."
+            sub={
+              data.cashFlow.incomeRecognitionMode === 'received_only'
+                ? `Planned expected: ${format(data.cashFlow.expectedMonthlyIncome)} (Received Only mode)`
+                : isPlannedWithPending
+                  ? `Received: ${format(data.cashFlow.receivedIncome)} · Pending: ${format(data.cashFlow.pendingIncome)}`
+                  : data.cashFlow.surplusIncome > 0
+                    ? `Received: ${format(data.cashFlow.receivedIncome)} (+${format(data.cashFlow.surplusIncome)} surplus)`
+                    : `Received: ${format(data.cashFlow.receivedIncome)} of ${format(data.cashFlow.expectedMonthlyIncome)} expected`
+            }
           />
 
           <NyStatCard
@@ -452,15 +642,31 @@ export default function DashboardPage() {
           />
 
           <NyStatCard
-            label="Money Left Over"
+            label={isPlannedWithPending ? 'Projected Left Over' : 'Money Left Over'}
             value={format(Math.round(tweenNet), { signed: true })}
-            tone={data.cashFlow.netSavings >= 0 ? 'mint' : 'pink'}
+            tone={
+              (isPlannedWithPending ? data.cashFlow.projectedNetSavings : data.cashFlow.netSavings) >= 0
+                ? 'mint'
+                : 'pink'
+            }
             icon={<TrendingUp className="h-4 w-4 text-ny-guava" />}
-            helpText="Monthly income minus total spending and loan payments, shown with your savings rate."
+            helpText="Monthly income minus spending and obligations, showing projected savings once expected income arrives."
             sub={
-              <span>
-                Saved: <strong className="text-ny-text">{data.cashFlow.savingsRate}%</strong> of income
-              </span>
+              isPlannedWithPending ? (
+                <span>
+                  Projected saved:{' '}
+                  <strong className="text-ny-text">{data.cashFlow.projectedSavingsRate}%</strong> ·
+                  Actual so far:{' '}
+                  <strong className="text-ny-text">
+                    {format(data.cashFlow.netSavings, { signed: true })}
+                  </strong>
+                </span>
+              ) : (
+                <span>
+                  Saved: <strong className="text-ny-text">{data.cashFlow.savingsRate}%</strong> of
+                  income
+                </span>
+              )
             }
           />
 

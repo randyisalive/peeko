@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Download,
@@ -142,6 +143,7 @@ interface RecurringRow {
   autoPost: boolean;
   isActive: boolean;
   isOverdue: boolean;
+  isPrimaryIncome?: boolean;
 }
 
 interface CsvPresetRow {
@@ -299,6 +301,7 @@ export default function TransactionsPage() {
   const [recCatId, setRecCatId] = useState('');
   const [recAccId, setRecAccId] = useState('');
   const [recAutoPost, setRecAutoPost] = useState(false);
+  const [recPrimaryIncome, setRecPrimaryIncome] = useState(false);
 
   const txFilterParams = {
     month: filteredCalendar || monthScope === 'month' ? month : 'all',
@@ -868,6 +871,7 @@ export default function TransactionsPage() {
       setRecCatId(existing.categoryId ? String(existing.categoryId) : '');
       setRecAccId(existing.accountId ? String(existing.accountId) : '');
       setRecAutoPost(existing.autoPost);
+      setRecPrimaryIncome(Boolean(existing.isPrimaryIncome));
     } else {
       setEditRec(null);
       setRecName('');
@@ -880,6 +884,7 @@ export default function TransactionsPage() {
       setRecCatId('');
       setRecAccId('');
       setRecAutoPost(false);
+      setRecPrimaryIncome(false);
     }
     setRecModalOpen(true);
   }
@@ -905,6 +910,7 @@ export default function TransactionsPage() {
         categoryId: recCatId ? parseInt(recCatId, 10) : null,
         accountId: recAccId ? parseInt(recAccId, 10) : null,
         autoPost: recAutoPost,
+        isPrimaryIncome: recType === 'income' ? recPrimaryIncome : false,
       }),
     });
     if (res.ok) {
@@ -915,6 +921,7 @@ export default function TransactionsPage() {
       setRecDateRule('fixed_day');
       setRecBusinessOffset(2);
       setRecAutoPost(false);
+      setRecPrimaryIncome(false);
       bumpDataVersion();
     }
   }
@@ -1897,6 +1904,33 @@ export default function TransactionsPage() {
 
             {/* Paycheck Planner Card */}
             <div className="rounded-[22px] border border-ny-line bg-ny-card p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-ny-text">Paycheck Planner</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {recurring.some((r) => r.isActive && r.type === 'income') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const primary =
+                          recurring.find((r) => r.isActive && r.type === 'income' && r.isPrimaryIncome) ??
+                          recurring.find((r) => r.isActive && r.type === 'income');
+                        if (primary) {
+                          setPaycheckInput(String(fromMinor(primary.amount)));
+                        }
+                      }}
+                      className="rounded-full border border-ny-field bg-ny-bg px-3 py-1 text-[11px] font-bold text-ny-text transition-colors hover:border-ny-ink"
+                    >
+                      Use Scheduled Paycheck
+                    </button>
+                  )}
+                  <Link
+                    href="/plan"
+                    className="text-xs font-bold text-ny-pink-text hover:underline"
+                  >
+                    Open Monthly Plan →
+                  </Link>
+                </div>
+              </div>
               <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
                 <div className="sm:col-span-4">
                   <FormField
@@ -1980,25 +2014,34 @@ export default function TransactionsPage() {
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
-                            r.type === 'income'
-                              ? 'bg-ny-mint-soft text-ny-mint-text'
-                              : 'bg-ny-track text-ny-muted'
-                          }`}
-                        >
-                          {r.frequency}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          {r.type === 'income' && r.isPrimaryIncome && (
+                            <span className="rounded-full bg-ny-guava/25 px-2 py-0.5 text-[10px] font-bold text-ny-text">
+                              Primary Salary
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                              r.type === 'income'
+                                ? 'bg-ny-mint-soft text-ny-mint-text'
+                                : 'bg-ny-track text-ny-muted'
+                            }`}
+                          >
+                            {r.frequency}
+                          </span>
+                        </div>
                         {r.isOverdue && (
                           <span className="rounded-full bg-ny-pink-soft px-2 py-0.5 text-[10px] font-bold text-ny-pink-text">
-                            Due Now
+                            {r.type === 'income' ? 'Expected income overdue' : 'Due Now'}
                           </span>
                         )}
                       </div>
                     </div>
                     <div className="mt-3 break-words font-display text-xl font-semibold tabular-nums text-ny-text">{format(r.amount)}</div>
                     <div className="mt-1 text-xs text-ny-muted">
-                      Next due: {r.nextDueDate}
+                      {r.frequency === 'monthly' && (!r.dateRule || r.dateRule === 'fixed_day')
+                        ? `Every month on day ${r.dayOfMonth} · Next: ${r.nextDueDate}`
+                        : `Next due: ${r.nextDueDate}`}
                     </div>
                     {ruleLabel && (
                       <div className="mt-1.5 inline-flex items-center rounded-full bg-ny-track px-2.5 py-0.5 text-[11px] font-semibold text-ny-text">
@@ -2025,7 +2068,7 @@ export default function TransactionsPage() {
                       className="ny-press inline-flex min-h-10 items-center gap-1 rounded-full bg-ny-mint-soft px-3.5 py-1.5 text-xs font-bold text-ny-mint-text hover:bg-ny-mint hover:text-ny-ink"
                     >
                       <Play className="h-3 w-3" />
-                      Record Now
+                      {r.type === 'income' ? 'Record Income Received' : 'Record Now'}
                     </MotionButton>
                     <div className="flex items-center gap-1">
                       <button
@@ -2709,12 +2752,22 @@ export default function TransactionsPage() {
             </FormField>
           </div>
 
-          <div className="rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2">
+          <div className="space-y-2 rounded-[16px] border border-ny-line bg-ny-bg/60 px-3 py-2">
             <RadixSwitch
               checked={recAutoPost}
               onCheckedChange={setRecAutoPost}
               label="Add automatically when due"
             />
+            {recType === 'income' && (
+              <div className="border-t border-ny-line pt-2">
+                <RadixSwitch
+                  checked={recPrimaryIncome}
+                  onCheckedChange={setRecPrimaryIncome}
+                  label="Primary salary / paycheck"
+                  description="Highlight this as your main monthly payday for countdowns and cash-gap checks."
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

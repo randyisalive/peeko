@@ -21,6 +21,7 @@ const patchSchema = z.object({
   accountId: z.number().int().positive().nullable().optional(),
   autoPost: z.boolean().optional(),
   isActive: z.boolean().optional(),
+  isPrimaryIncome: z.boolean().optional(),
 });
 
 export async function PATCH(

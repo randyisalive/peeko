@@ -33,6 +33,8 @@ export interface AppSettings {
   activeProfileId?: number;
   lastSeenVersion?: string;
   dailySpendingEnabled: boolean;
+  incomeRecognitionMode: 'planned' | 'received_only';
+  incomeSurplusBehavior: 'savings' | 'safe_to_spend';
   hasApiKey: boolean;
   maskedApiKey: string;
 }

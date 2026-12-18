@@ -13,6 +13,7 @@ import {
   fxRates,
   holdings,
   loans,
+  monthlyPlans,
   netWorthSnapshots,
   recurringTransactions,
   savingsGoals,
@@ -54,6 +55,7 @@ export const backupSnapshotSchema = z.object({
     accounts: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     categories: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     categoryBudgetOverrides: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+    monthlyPlans: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     loans: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     savingsGoals: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     recurringTransactions: z.array(z.record(z.string(), z.unknown())).optional().default([]),
@@ -128,6 +130,7 @@ export async function buildBackupSnapshotObject(
     accountRows,
     categoryRows,
     overrideRows,
+    monthlyPlanRows,
     loanRows,
     goalRows,
     recurringRows,
@@ -147,6 +150,7 @@ export async function buildBackupSnapshotObject(
     db.select().from(accounts).where(eq(accounts.userId, userId)),
     db.select().from(categories).where(eq(categories.userId, userId)),
     db.select().from(categoryBudgetOverrides).where(eq(categoryBudgetOverrides.userId, userId)),
+    db.select().from(monthlyPlans).where(eq(monthlyPlans.userId, userId)),
     db.select().from(loans).where(eq(loans.userId, userId)),
     db.select().from(savingsGoals).where(eq(savingsGoals.userId, userId)),
     db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId)),
@@ -186,6 +190,7 @@ export async function buildBackupSnapshotObject(
       accounts: accountRows,
       categories: categoryRows,
       categoryBudgetOverrides: overrideRows,
+      monthlyPlans: monthlyPlanRows,
       loans: loanRows,
       savingsGoals: goalRows,
       recurringTransactions: recurringRows,
@@ -231,6 +236,7 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
     await tx.delete(savingsGoals).where(eq(savingsGoals.userId, userId));
     await tx.delete(accounts).where(eq(accounts.userId, userId));
     await tx.delete(categoryBudgetOverrides).where(eq(categoryBudgetOverrides.userId, userId));
+    await tx.delete(monthlyPlans).where(eq(monthlyPlans.userId, userId));
     await tx.delete(categories).where(eq(categories.userId, userId));
     await tx.delete(csvPresets).where(eq(csvPresets.userId, userId));
     await tx.delete(netWorthSnapshots).where(eq(netWorthSnapshots.userId, userId));
@@ -264,6 +270,11 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
             s.nineRouterVisionModel,
             existingCfg?.nineRouterVisionModel ?? ''
           ),
+          dailySpendingEnabled: asBool(s.dailySpendingEnabled, true),
+          incomeRecognitionMode:
+            s.incomeRecognitionMode === 'received_only' ? 'received_only' : 'planned',
+          incomeSurplusBehavior:
+            s.incomeSurplusBehavior === 'safe_to_spend' ? 'safe_to_spend' : 'savings',
           updatedAt: new Date().toISOString(),
         })
         .where(eq(settings.userId, userId));
@@ -344,6 +355,26 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
         .onConflictDoNothing();
     }
 
+    for (const row of d.monthlyPlans) {
+      const monthStr = asStr(row.month, '');
+      if (!/^\d{4}-\d{2}$/.test(monthStr)) continue;
+      await tx
+        .insert(monthlyPlans)
+        .values({
+          userId,
+          profileId: targetProfileId,
+          month: monthStr,
+          expectedIncomeOverride: asOptionalInt(row.expectedIncomeOverride),
+          bufferMinor: asInt(row.bufferMinor, 0),
+          extraSavingsMinor: asInt(row.extraSavingsMinor, 0),
+          extraDebtMinor: asInt(row.extraDebtMinor, 0),
+          notes: asStr(row.notes, ''),
+          createdAt: asStr(row.createdAt, new Date().toISOString()),
+          updatedAt: asStr(row.updatedAt, new Date().toISOString()),
+        })
+        .onConflictDoNothing();
+    }
+
     const loanIdMap = new Map<number, number>();
     for (const row of d.loans) {
       const oldId = asOptionalInt(row.id);
@@ -411,6 +442,8 @@ export async function restoreBackupSnapshotObject(userId: string, snapshot: Back
           accountId: remapId(row.accountId, accIdMap),
           autoPost: asBool(row.autoPost, false),
           isActive: asBool(row.isActive, true),
+          profileId: targetProfileId,
+          isPrimaryIncome: asBool(row.isPrimaryIncome, false),
           createdAt: asStr(row.createdAt, new Date().toISOString()),
         })
         .returning({ id: recurringTransactions.id });

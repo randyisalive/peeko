@@ -18,7 +18,10 @@ import {
 import { handleApiError, requireUser } from '@/lib/auth/session';
 import { evaluateAlerts } from '@/lib/finance/alerts';
 import { resolveEffectiveCategoryBudget } from '@/lib/finance/budget-overrides';
-import { getCurrentYearMonth } from '@/lib/finance/dashboard-service';
+import {
+  getCurrentYearMonth,
+  getMonthlyDashboardData,
+} from '@/lib/finance/dashboard-service';
 import { calculateCreditUtilization } from '@/lib/finance/metrics';
 import { accountPosting, summarizeStatement, type Posting } from '@/lib/finance/statement-review';
 
@@ -160,6 +163,11 @@ export async function GET(req: NextRequest) {
       });
 
     const todayIso = new Date().toISOString().slice(0, 10);
+    const dashData = await getMonthlyDashboardData(
+      user.id,
+      month,
+      effectiveProfile <= 0 ? 'all' : effectiveProfile
+    );
     const alerts = evaluateAlerts({
       month,
       todayIso,
@@ -177,6 +185,8 @@ export async function GET(req: NextRequest) {
       syncTargets: allSyncTargets,
       rules: profileRules,
       dismissedKeys: allDismissals.map((d) => d.alertKey),
+      overdueIncomeSources: dashData.incomePlan.overdueSources,
+      cashGap: dashData.monthlyPlan.cashGap,
     });
 
     return NextResponse.json({

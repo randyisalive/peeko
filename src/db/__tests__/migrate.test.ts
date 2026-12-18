@@ -40,8 +40,9 @@ describe('versioned PostgreSQL migrations', () => {
     expect(firstRun.applied).toEqual([
       '0000_postgres_init', '0001_phase9', '0002_feature_requests', '0003_user_status',
       '0004_daily_spending', '0005_refund_links', '0006_saved_spending_filters',
+      '0007_income_and_monthly_plan', '0008_planned_cash_loan',
     ]);
-    expect(firstRun.totalApplied).toBe(7);
+    expect(firstRun.totalApplied).toBe(9);
 
     const tablesRes = await testPool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;`
@@ -72,6 +73,7 @@ describe('versioned PostgreSQL migrations', () => {
       'ious',
       'attachments',
       'category_budget_overrides',
+      'monthly_plans',
       'alert_rules',
       'alert_dismissals',
       'webhook_targets',
@@ -87,6 +89,8 @@ describe('versioned PostgreSQL migrations', () => {
     );
     expect(settingsColsRes.rows.some((c) => c.column_name === 'last_seen_version')).toBe(true);
     expect(settingsColsRes.rows.some((c) => c.column_name === 'daily_spending_enabled')).toBe(true);
+    expect(settingsColsRes.rows.some((c) => c.column_name === 'income_recognition_mode')).toBe(true);
+    expect(settingsColsRes.rows.some((c) => c.column_name === 'income_surplus_behavior')).toBe(true);
 
     const txColsRes = await testPool.query<{ column_name: string; data_type: string }>(
       `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions';`
@@ -99,7 +103,15 @@ describe('versioned PostgreSQL migrations', () => {
 
     const secondRun = await runVersionedMigrations(testPool);
     expect(secondRun.applied).toEqual([]);
-    expect(secondRun.totalApplied).toBe(7);
+    expect(secondRun.totalApplied).toBe(9);
+
+    const monthlyPlanColsRes = await testPool.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'monthly_plans';`
+    );
+    expect(
+      monthlyPlanColsRes.rows.some((c) => c.column_name === 'planned_loan_installment_minor')
+    ).toBe(true);
+    expect(monthlyPlanColsRes.rows.some((c) => c.column_name === 'planned_loan_name')).toBe(true);
 
     vi.stubEnv('DATABASE_URL', TEST_DB_URL);
     vi.resetModules();

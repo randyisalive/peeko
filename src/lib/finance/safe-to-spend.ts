@@ -9,6 +9,8 @@ export interface SafeToSpendInput {
   savingsTargets: number;
   /** Discretionary spending already spent this month (excluding fixed bills & loan minimums) */
   spentSoFar: number;
+  /** Optional extra monthly buffer / extra savings / extra debt commitments in minor units */
+  extraCommitments?: number;
   /** Days remaining in the selected month (inclusive of today; >= 1) */
   daysRemainingInMonth: number;
 }
@@ -20,6 +22,7 @@ export interface SafeToSpendResult {
   fixedBills: number;
   minimumLoanPayments: number;
   savingsTargets: number;
+  extraCommitments: number;
   spentSoFar: number;
   monthlyDiscretionaryBudget: number;
   remainingMonthly: number;
@@ -40,11 +43,12 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const fixedBills = Math.round(input.fixedBills);
   const minimumLoanPayments = Math.round(input.minimumLoanPayments);
   const savingsTargets = Math.round(input.savingsTargets);
+  const extraCommitments = Math.max(0, Math.round(input.extraCommitments ?? 0));
   const spentSoFar = Math.round(input.spentSoFar);
   const safeDays = Math.max(1, Math.round(input.daysRemainingInMonth));
 
   const monthlyDiscretionaryBudget =
-    monthlyIncome - fixedBills - minimumLoanPayments - savingsTargets;
+    monthlyIncome - fixedBills - minimumLoanPayments - savingsTargets - extraCommitments;
 
   const remainingMonthly = monthlyDiscretionaryBudget - spentSoFar;
   const remainingDaily = Math.trunc(remainingMonthly / safeDays);
@@ -77,6 +81,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     fixedBills,
     minimumLoanPayments,
     savingsTargets,
+    extraCommitments,
     spentSoFar,
     monthlyDiscretionaryBudget,
     remainingMonthly,

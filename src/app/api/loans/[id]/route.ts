@@ -10,7 +10,7 @@ const patchLoanSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   lender: z.string().max(120).optional(),
   loanType: z
-    .enum(['mortgage', 'auto', 'personal', 'student', 'credit_card', 'informal', 'other'])
+    .enum(['mortgage', 'auto', 'personal', 'cash', 'student', 'credit_card', 'informal', 'other'])
     .optional(),
   originalPrincipal: z.number().int().positive().optional(),
   currentBalance: z.number().int().min(0).optional(),

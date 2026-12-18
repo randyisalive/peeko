@@ -8,6 +8,7 @@ import {
   fxRates,
   holdings,
   loans,
+  monthlyPlans,
   netWorthSnapshots,
   recurringTransactions,
   savingsGoals,
@@ -16,6 +17,12 @@ import {
   transactionSplits,
 } from '@/db/schema';
 import { resolveEffectiveCategoryBudget } from './budget-overrides';
+import { convertToBaseMinor } from './currency';
+import {
+  buildMonthlyPlan,
+  type IncomeRecognitionMode,
+  type IncomeSurplusBehavior,
+} from './income-plan';
 import {
   calculateBudgetSplit,
   calculateCreditUtilization,
@@ -100,6 +107,7 @@ export async function getMonthlyDashboardData(
     allSnapshots,
     latestReports,
     allMonthOverrides,
+    allMonthPlans,
   ] = await Promise.all([
     db.select().from(settings).where(eq(settings.userId, userId)),
     db.select().from(accounts).where(eq(accounts.userId, userId)),
@@ -131,6 +139,10 @@ export async function getMonthlyDashboardData(
           eq(categoryBudgetOverrides.month, month)
         )
       ),
+    db
+      .select()
+      .from(monthlyPlans)
+      .where(and(eq(monthlyPlans.userId, userId), eq(monthlyPlans.month, month))),
   ]);
 
   const effectiveProfile =
@@ -155,6 +167,8 @@ export async function getMonthlyDashboardData(
   const allLoans = rawLoans.filter(matchProfile);
   const allGoals = rawGoals.filter(matchProfile);
   const allTransactions = rawTransactions.filter(matchProfile);
+  const profileRecurring = allRecurring.filter(matchProfile);
+  const monthPlanRow = allMonthPlans.find((p) => p.profileId === overrideProfileId) ?? null;
 
   const baseCurrency = cfg?.currency ?? 'USD';
   const fxMap = new Map(allFxRates.map((r) => [r.currency.toUpperCase(), r.rateToBase]));
@@ -234,51 +248,69 @@ export async function getMonthlyDashboardData(
   const activeLoans = allLoans.filter((l) => l.isActive && l.currentBalance > 0);
   const minimumLoanPayments = activeLoans.reduce((s, l) => s + l.minimumPayment, 0);
 
-  const activeFixedExpenseRecurring = allRecurring
-    .filter((r) => r.isActive && r.type === 'expense')
-    .reduce((sum, r) => {
-      if (r.frequency === 'weekly') return sum + r.amount * 4;
-      if (r.frequency === 'biweekly') return sum + r.amount * 2;
-      if (r.frequency === 'yearly') return sum + Math.round(r.amount / 12);
-      return sum + r.amount;
-    }, 0);
-
-  const overriddenFixedCategoryTotal = allCategories
-    .filter((c) => c.type === 'expense' && c.isFixed && monthOverrideMap.has(c.id))
-    .reduce((sum, c) => sum + (monthOverrideMap.get(c.id) ?? 0), 0);
-
-  const reservedFixedBills = Math.max(
-    fixedBillsActual,
-    activeFixedExpenseRecurring,
-    overriddenFixedCategoryTotal
+  const netWorthSummary = calculateNetWorth(allAccounts, activeLoans, baseCurrency, fxMap);
+  const operationalAccounts = allAccounts.filter(
+    (a) => a.type === 'checking' || a.type === 'cash'
   );
-  const reservedLoanPayments = Math.max(minimumLoanPayments, monthlyLoanPaymentsActual);
-  const plannedGoalSavings = allGoals.reduce((s, g) => s + g.monthlyContribution, 0);
-  const reservedSavingsTargets = Math.max(plannedGoalSavings, monthlySavingsTransfers);
+  const liquidCashBalance =
+    operationalAccounts.length > 0
+      ? operationalAccounts.reduce(
+          (sum, a) => sum + convertToBaseMinor(a.balance, a.currency, baseCurrency, fxMap),
+          0
+        )
+      : netWorthSummary.liquidSavings;
 
-  const recurringMonthlyIncome = allRecurring
-    .filter((r) => r.isActive && r.type === 'income')
-    .reduce((sum, r) => {
-      if (r.frequency === 'weekly') return sum + r.amount * 4;
-      if (r.frequency === 'biweekly') return sum + r.amount * 2;
-      if (r.frequency === 'yearly') return sum + Math.round(r.amount / 12);
-      return sum + r.amount;
-    }, 0);
-  const effectiveMonthlyIncome = monthlyIncome > 0 ? monthlyIncome : recurringMonthlyIncome;
+  const incomeRecognitionMode: IncomeRecognitionMode =
+    cfg?.incomeRecognitionMode === 'received_only' ? 'received_only' : 'planned';
+  const incomeSurplusBehavior: IncomeSurplusBehavior =
+    cfg?.incomeSurplusBehavior === 'safe_to_spend' ? 'safe_to_spend' : 'savings';
 
-  const safeToSpend = calculateSafeToSpend({
-    monthlyIncome: effectiveMonthlyIncome,
-    fixedBills: reservedFixedBills,
-    minimumLoanPayments: reservedLoanPayments,
-    savingsTargets: reservedSavingsTargets,
-    spentSoFar: discretionarySpentActual,
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+
+  const monthlyPlan = buildMonthlyPlan({
+    month,
+    todayIso: todayStr,
     daysRemainingInMonth: daysRemaining,
+    recurringItems: profileRecurring,
+    categories: allCategories,
+    categoryOverrides: monthOverrideMap,
+    loans: allLoans,
+    goals: allGoals,
+    transactions: allTransactions,
+    splitsByTransaction: splitsByTx,
+    liquidCashBalance,
+    incomeMode: incomeRecognitionMode,
+    incomeSurplusBehavior,
+    planConfig: monthPlanRow
+      ? {
+          expectedIncomeOverride: monthPlanRow.expectedIncomeOverride,
+          bufferMinor: monthPlanRow.bufferMinor,
+          extraSavingsMinor: monthPlanRow.extraSavingsMinor,
+          extraDebtMinor: monthPlanRow.extraDebtMinor,
+          plannedLoanInstallmentMinor: monthPlanRow.plannedLoanInstallmentMinor,
+          plannedLoanName: monthPlanRow.plannedLoanName,
+          notes: monthPlanRow.notes,
+        }
+      : undefined,
   });
+
+  const incomePlan = monthlyPlan.income;
+  const effectiveMonthlyIncome = incomePlan.recognized;
+  const reservedFixedBills = monthlyPlan.commitments.fixedBillsTotal;
+  const reservedLoanPayments = monthlyPlan.commitments.loansTotal;
+  const reservedSavingsTargets = monthlyPlan.commitments.goalsTotal;
+  const safeToSpend = monthlyPlan.safeToSpend;
 
   const netSavings = monthlyIncome - monthlyExpenses;
   const savingsRate = calculateSavingsRate(monthlyIncome, monthlyExpenses);
+  const projectedExpenses =
+    monthlyExpenses +
+    monthlyPlan.commitments.fixedBillsRemaining +
+    monthlyPlan.commitments.loansRemaining;
+  const projectedNetSavings = effectiveMonthlyIncome - projectedExpenses;
+  const projectedSavingsRate = calculateSavingsRate(effectiveMonthlyIncome, projectedExpenses);
 
-  const netWorthSummary = calculateNetWorth(allAccounts, activeLoans, baseCurrency, fxMap);
   const creditUtilization = calculateCreditUtilization(allAccounts, baseCurrency, fxMap);
   const portfolioSummary = calculatePortfolioSummary(allHoldings, baseCurrency, fxMap);
   const dti = calculateDTI(minimumLoanPayments, effectiveMonthlyIncome);
@@ -327,11 +359,14 @@ export async function getMonthlyDashboardData(
       if (tx.type === 'income') income += tx.amount;
       else if (tx.type === 'expense') expenses += tx.amount;
     }
+    const pendingIncome =
+      m === month && incomeRecognitionMode === 'planned' ? incomePlan.pending : 0;
     return {
       month: m,
       income,
+      pendingIncome,
       expenses,
-      netSavings: income - expenses,
+      netSavings: income + pendingIncome - expenses,
     };
   });
 
@@ -354,12 +389,10 @@ export async function getMonthlyDashboardData(
     };
   });
 
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
   const in30Days = new Date(today.getTime() + 30 * 86400000).toISOString().slice(0, 10);
 
-  const overdueRecurring = allRecurring
-    .filter((r) => r.isActive && !r.autoPost && r.nextDueDate < todayStr)
+  const overdueRecurring = profileRecurring
+    .filter((r) => r.isActive && r.type === 'expense' && !r.autoPost && r.nextDueDate < todayStr)
     .map((r) => ({
       id: r.id,
       name: r.name,
@@ -377,7 +410,7 @@ export async function getMonthlyDashboardData(
     amount: number;
   }> = [];
 
-  for (const r of allRecurring) {
+  for (const r of profileRecurring) {
     if (!r.isActive || r.type !== 'expense') continue;
     if (r.nextDueDate >= todayStr && r.nextDueDate <= in30Days) {
       upcomingItems.push({
@@ -429,16 +462,31 @@ export async function getMonthlyDashboardData(
   return {
     month,
     currency: baseCurrency,
-    hasData: allTransactions.length > 0 || allAccounts.length > 0 || activeLoans.length > 0,
+    hasData:
+      allTransactions.length > 0 ||
+      allAccounts.length > 0 ||
+      activeLoans.length > 0 ||
+      profileRecurring.length > 0,
     cashFlow: {
       monthlyIncome,
+      expectedMonthlyIncome: incomePlan.expected,
+      receivedIncome: incomePlan.received,
+      pendingIncome: incomePlan.pending,
+      surplusIncome: incomePlan.surplus,
       effectiveMonthlyIncome,
+      incomeRecognitionMode,
+      incomeSurplusBehavior,
       monthlyExpenses,
       monthlyLoanPaymentsActual,
       monthlySavingsTransfers,
       netSavings,
       savingsRate,
+      projectedExpenses,
+      projectedNetSavings,
+      projectedSavingsRate,
     },
+    incomePlan,
+    monthlyPlan,
     safeToSpend,
     netWorth: netWorthSummary,
     creditUtilization,

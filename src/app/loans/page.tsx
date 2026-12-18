@@ -709,6 +709,7 @@ export default function LoansPage() {
                 onValueChange={setLoanType}
                 options={[
                   { value: 'personal', label: 'Personal' },
+                  { value: 'cash', label: 'Cash Loan' },
                   { value: 'auto', label: 'Auto' },
                   { value: 'mortgage', label: 'Mortgage' },
                   { value: 'student', label: 'Student' },

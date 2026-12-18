@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, ensureDbReady } from '@/db';
+import { db, ensureDbReady, getUserActiveProfileId } from '@/db';
 import { accounts, categories, recurringTransactions } from '@/db/schema';
 import { validateOwnedReferences } from '@/lib/auth/ownership';
 import { handleApiError, requireUser } from '@/lib/auth/session';
@@ -26,13 +26,15 @@ const createRecurringSchema = z.object({
   accountId: z.number().int().positive().nullable().optional(),
   autoPost: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
+  isPrimaryIncome: z.boolean().optional().default(false),
 });
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req);
     await ensureDbReady();
-    const [rows, allCats, allAccs] = await Promise.all([
+    const [activeProfileId, rows, allCats, allAccs] = await Promise.all([
+      getUserActiveProfileId(user.id),
       db
         .select()
         .from(recurringTransactions)
@@ -45,12 +47,14 @@ export async function GET(req: NextRequest) {
     const accMap = new Map(allAccs.map((a) => [a.id, a]));
     const todayStr = new Date().toISOString().slice(0, 10);
 
-    const enriched = rows.map((r) => ({
-      ...r,
-      isOverdue: r.isActive && r.nextDueDate < todayStr,
-      categoryName: r.categoryId ? catMap.get(r.categoryId)?.name ?? 'Uncategorized' : 'Uncategorized',
-      accountName: r.accountId ? accMap.get(r.accountId)?.name ?? '—' : '—',
-    }));
+    const enriched = rows
+      .filter((r) => r.profileId === activeProfileId)
+      .map((r) => ({
+        ...r,
+        isOverdue: r.isActive && r.nextDueDate < todayStr,
+        categoryName: r.categoryId ? catMap.get(r.categoryId)?.name ?? 'Uncategorized' : 'Uncategorized',
+        accountName: r.accountId ? accMap.get(r.accountId)?.name ?? '—' : '—',
+      }));
 
     return NextResponse.json({ recurring: enriched });
   } catch (err) {
@@ -84,10 +88,12 @@ export async function POST(req: NextRequest) {
         : d.nextDueDate || todayStr;
     const resolvedDay = parseInt(resolvedNextDue.slice(8, 10), 10) || d.dayOfMonth;
 
+    const activeProfileId = await getUserActiveProfileId(user.id);
     const [created] = await db
       .insert(recurringTransactions)
       .values({
         userId: user.id,
+        profileId: activeProfileId,
         name: d.name.trim(),
         amount: d.amount,
         type: d.type,
@@ -100,6 +106,7 @@ export async function POST(req: NextRequest) {
         accountId: d.accountId ?? null,
         autoPost: d.autoPost,
         isActive: d.isActive,
+        isPrimaryIncome: d.type === 'income' ? Boolean(d.isPrimaryIncome) : false,
         createdAt: new Date().toISOString(),
       })
       .returning();

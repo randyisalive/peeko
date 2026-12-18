@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import {
   ArrowLeftRight,
   Bug,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Landmark,
@@ -55,6 +56,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/plan', label: 'Monthly Plan', icon: CalendarCheck },
   { href: '/transactions', label: 'Spending & Budgets', icon: ArrowLeftRight },
   { href: '/loans', label: 'Loans & Debt', icon: Landmark },
   { href: '/savings', label: 'Savings & Accounts', icon: Coins },

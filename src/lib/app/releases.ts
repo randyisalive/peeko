@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.9.3";
+export const APP_VERSION = "1.9.4";
 // Default support inbox for the Peeko brand. The peeko.app domain still needs to be registered;
 // set NEXT_PUBLIC_SUPPORT_EMAIL to override in any deployment.
 export const DEFAULT_SUPPORT_EMAIL = "support@peeko.app";
@@ -22,6 +22,30 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "1.9.4",
+    date: "2026-12-18",
+    title: "Planned Monthly Income & Monthly Plan Workspace",
+    summary:
+      "Counts scheduled monthly salary from day 1 with Expected, Received, and Pending income tracking, accurate weekly/biweekly/yearly occurrence math, a dedicated /plan Monthly Plan workspace, pre-payday cash gap alerts, zero-based envelope allocation, and a Cash Loan Affordability Simulator.",
+    highlights: [
+      "Added src/lib/finance/income-plan.ts as a single source of truth for Dashboard, Safe-to-Spend, DTI, 50/30/20 split, forecast, alerts, and Peeko Assistant summaries.",
+      "Added Income Recognition Mode (Planned vs Received Only) and bonus/surplus handling (Allocate to Savings vs Add to Safe to Spend) in Settings.",
+      "Added /plan Monthly Plan page and monthly_plans table for income overrides, safety buffers, extra savings/debt targets, paid vs due-before-payday commitment status, 3-month reality checks, and zero-based allocation.",
+      "Added a Cash Loan Simulator with annuity/effective and flat interest, admin fees, 1-60 month terms, DTI before/after, Max Spending impact, salary allocation, max safe loan by term, amortization schedule, Apply to Plan, and Create Loan without ever recording loan principal as income.",
+    ],
+    userCopy: {
+      title: "Plan your whole month from day 1",
+      summary:
+        "See your Expected, Received, and Pending income and your true Max Spending allowance even before payday arrives.",
+      highlights: [
+        "Set your recurring salary once and Peeko keeps your Safe-to-Spend and Projected Left Over steady from the 1st of the month.",
+        "Open Monthly Plan to set a safety buffer, see which bills are due before payday, and check for cash gaps.",
+        "Switch between Planned and Received Only income modes anytime in Settings.",
+        "Simulate a cash loan from Monthly Plan to see if the installment fits your salary and how much it lowers your Max Spending — loan principal is never counted as income.",
+      ],
+    },
+  },
   {
     version: "1.9.3",
     date: "2026-12-14",

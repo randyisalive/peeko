@@ -12,7 +12,7 @@ const createLoanSchema = z.object({
   name: z.string().min(1).max(120),
   lender: z.string().max(120).optional().default(''),
   loanType: z
-    .enum(['mortgage', 'auto', 'personal', 'student', 'credit_card', 'informal', 'other'])
+    .enum(['mortgage', 'auto', 'personal', 'cash', 'student', 'credit_card', 'informal', 'other'])
     .default('personal'),
   originalPrincipal: z.number().int().positive(),
   currentBalance: z.number().int().min(0),

@@ -32,6 +32,8 @@ const patchSettingsSchema = z.object({
   activeProfileId: z.number().int().min(1).optional(),
   lastSeenVersion: z.string().trim().max(40).optional(),
   dailySpendingEnabled: z.boolean().optional(),
+  incomeRecognitionMode: z.enum(['planned', 'received_only']).optional(),
+  incomeSurplusBehavior: z.enum(['savings', 'safe_to_spend']).optional(),
 });
 
 function formatSettingsResponse(row: typeof settings.$inferSelect) {
@@ -53,6 +55,10 @@ function formatSettingsResponse(row: typeof settings.$inferSelect) {
     activeProfileId: row.activeProfileId,
     lastSeenVersion: row.lastSeenVersion ?? '',
     dailySpendingEnabled: row.dailySpendingEnabled,
+    incomeRecognitionMode:
+      row.incomeRecognitionMode === 'received_only' ? 'received_only' : 'planned',
+    incomeSurplusBehavior:
+      row.incomeSurplusBehavior === 'safe_to_spend' ? 'safe_to_spend' : 'savings',
     hasApiKey: plainKey.length > 0,
     maskedApiKey: maskApiKey(plainKey),
     updatedAt: row.updatedAt,
@@ -140,6 +146,12 @@ export async function PATCH(req: NextRequest) {
     }
     if (d.dailySpendingEnabled !== undefined) {
       updateData.dailySpendingEnabled = d.dailySpendingEnabled;
+    }
+    if (d.incomeRecognitionMode !== undefined) {
+      updateData.incomeRecognitionMode = d.incomeRecognitionMode;
+    }
+    if (d.incomeSurplusBehavior !== undefined) {
+      updateData.incomeSurplusBehavior = d.incomeSurplusBehavior;
     }
 
     const [updated] = await db.transaction(async (tx) => {

@@ -20,6 +20,7 @@ import {
   holdings,
   ious,
   loans,
+  monthlyPlans,
   netWorthSnapshots,
   recurringTransactions,
   savingsGoals,
@@ -60,6 +61,7 @@ export async function resetAllData(userId: string): Promise<void> {
   await db.delete(savingsGoals).where(eq(savingsGoals.userId, userId));
   await db.delete(accounts).where(eq(accounts.userId, userId));
   await db.delete(categoryBudgetOverrides).where(eq(categoryBudgetOverrides.userId, userId));
+  await db.delete(monthlyPlans).where(eq(monthlyPlans.userId, userId));
   await db.delete(alertRules).where(eq(alertRules.userId, userId));
   await db.delete(alertDismissals).where(eq(alertDismissals.userId, userId));
   await db.delete(csvPresets).where(eq(csvPresets.userId, userId));
@@ -427,6 +429,8 @@ export async function loadSampleData(userId: string): Promise<void> {
       accountId: checkingAcc.id,
       autoPost: true,
       isActive: true,
+      profileId,
+      isPrimaryIncome: true,
       createdAt: nowIso,
     },
     {
@@ -441,6 +445,8 @@ export async function loadSampleData(userId: string): Promise<void> {
       accountId: checkingAcc.id,
       autoPost: true,
       isActive: true,
+      profileId,
+      isPrimaryIncome: true,
       createdAt: nowIso,
     },
     {

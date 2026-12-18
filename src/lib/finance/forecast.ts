@@ -1,8 +1,14 @@
+import { expandRecurringOccurrencesForMonth } from './income-plan';
+
 export interface ForecastRecurringInput {
   amount: number;
   type: string; // 'income' | 'expense'
   frequency: string; // 'weekly' | 'biweekly' | 'monthly' | 'yearly'
   isActive: boolean;
+  dayOfMonth?: number;
+  dateRule?: string | null;
+  businessDayOffset?: number | null;
+  nextDueDate?: string;
 }
 
 export interface ForecastLoanInput {
@@ -40,6 +46,25 @@ function toMonthlyEquivalent(amount: number, frequency: string): number {
   return amount;
 }
 
+function getRecurringAmountForMonth(item: ForecastRecurringInput, ym: string): number {
+  if (!item.isActive) return 0;
+  if (item.nextDueDate) {
+    const dates = expandRecurringOccurrencesForMonth(
+      {
+        frequency: item.frequency,
+        dayOfMonth: item.dayOfMonth ?? 1,
+        dateRule: item.dateRule,
+        businessDayOffset: item.businessDayOffset,
+        nextDueDate: item.nextDueDate,
+        isActive: item.isActive,
+      },
+      ym
+    );
+    return item.amount * dates.length;
+  }
+  return toMonthlyEquivalent(item.amount, item.frequency);
+}
+
 function addMonthsYm(startYm: string, offset: number): string {
   const [yStr, mStr] = startYm.split('-');
   const y = parseInt(yStr, 10) || new Date().getFullYear();
@@ -65,14 +90,6 @@ export function forecastCashFlow(params: {
     params.startMonth ||
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  const recurringIncome = params.recurringItems
-    .filter((r) => r.isActive && r.type === 'income')
-    .reduce((s, r) => s + toMonthlyEquivalent(r.amount, r.frequency), 0);
-
-  const recurringExpenses = params.recurringItems
-    .filter((r) => r.isActive && r.type === 'expense')
-    .reduce((s, r) => s + toMonthlyEquivalent(r.amount, r.frequency), 0);
-
   const discretionary = Math.max(0, Math.round(params.averageDiscretionaryExpenses ?? 0));
   const goalContributions = Math.max(0, Math.round(params.monthlyGoalContributions));
 
@@ -93,6 +110,14 @@ export function forecastCashFlow(params: {
 
   for (let i = 1; i <= horizon; i++) {
     const ym = addMonthsYm(baseYm, i);
+
+    const recurringIncome = params.recurringItems
+      .filter((r) => r.isActive && r.type === 'income')
+      .reduce((s, r) => s + getRecurringAmountForMonth(r, ym), 0);
+
+    const recurringExpenses = params.recurringItems
+      .filter((r) => r.isActive && r.type === 'expense')
+      .reduce((s, r) => s + getRecurringAmountForMonth(r, ym), 0);
 
     let loanPaymentThisMonth = 0;
     for (const loan of loanStates) {

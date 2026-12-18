@@ -143,12 +143,14 @@ export function CategorySpendDonut({
 export function CashFlowTrendChart({
   data,
 }: {
-  data: Array<{ month: string; income: number; expenses: number }>;
+  data: Array<{ month: string; income: number; pendingIncome?: number; expenses: number }>;
 }) {
   const { format } = useFinance();
+  const hasPending = data.some((d) => (d.pendingIncome ?? 0) > 0);
   const chartData = data.map((d) => ({
     month: d.month,
     Income: fromMinor(d.income),
+    PendingIncome: fromMinor(d.pendingIncome ?? 0),
     Expenses: fromMinor(d.expenses),
     rawIncome: d.income,
     rawExpenses: d.expenses,
@@ -174,7 +176,24 @@ export function CashFlowTrendChart({
             labelStyle={{ color: 'var(--ny-muted)' }}
           />
           <Legend wrapperStyle={{ fontSize: '12px' }} />
-          <Bar dataKey="Income" fill="var(--ny-mint)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
+          <Bar
+            dataKey="Income"
+            name={hasPending ? 'Received Income' : 'Income'}
+            stackId="income"
+            fill="var(--ny-mint)"
+            radius={hasPending ? [0, 0, 0, 0] : [8, 8, 0, 0]}
+            isAnimationActive={false}
+          />
+          {hasPending && (
+            <Bar
+              dataKey="PendingIncome"
+              name="Pending Expected"
+              stackId="income"
+              fill="var(--ny-lilac)"
+              radius={[8, 8, 0, 0]}
+              isAnimationActive={false}
+            />
+          )}
           <Bar dataKey="Expenses" fill="var(--ny-guava)" radius={[8, 8, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>

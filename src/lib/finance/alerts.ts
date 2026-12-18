@@ -4,6 +4,8 @@ export type AlertSeverity = 'info' | 'warning' | 'critical';
 
 export type AlertCategory =
   | 'recurring'
+  | 'income'
+  | 'cash_gap'
   | 'credit_card'
   | 'subscription'
   | 'reconciliation'
@@ -78,6 +80,17 @@ export interface EvaluateAlertsInput {
   }>;
   rules: AlertRuleInput[];
   dismissedKeys: Set<string> | string[];
+  overdueIncomeSources?: Array<{
+    id: number;
+    name: string;
+    pendingAmount: number;
+    nextDueDate: string | null;
+  }>;
+  cashGap?: {
+    cashGapAmount: number;
+    dueBeforePaydayTotal: number;
+    paydayDate: string | null;
+  };
 }
 
 function daysBetweenIso(a: string, b: string): number {
@@ -140,6 +153,33 @@ export function evaluateAlerts(input: EvaluateAlertsInput): EvaluatedAlert[] {
         amountMinor: rec.amount,
       });
     }
+  }
+
+  // 1b. Overdue expected income & pre-payday cash gap
+  for (const inc of input.overdueIncomeSources ?? []) {
+    if (inc.pendingAmount <= 0) continue;
+    const dueLabel = inc.nextDueDate || input.month;
+    alerts.push({
+      key: `income-overdue:${inc.id}:${dueLabel}`,
+      severity: 'warning',
+      category: 'income',
+      title: `Expected income overdue: ${inc.name}`,
+      message: `Scheduled for ${dueLabel} and not logged yet. Still included in your monthly plan.`,
+      href: '/transactions?tab=recurring',
+      amountMinor: inc.pendingAmount,
+    });
+  }
+
+  if (input.cashGap && input.cashGap.cashGapAmount > 0 && input.cashGap.paydayDate) {
+    alerts.push({
+      key: `cash-gap:${input.month}:${input.cashGap.paydayDate}`,
+      severity: 'warning',
+      category: 'cash_gap',
+      title: 'Pre-payday cash gap detected',
+      message: `Bills/loans due before payday (${input.cashGap.paydayDate}) exceed your liquid checking/cash balance.`,
+      href: '/plan',
+      amountMinor: input.cashGap.cashGapAmount,
+    });
   }
 
   // 2. Credit card utilization > 30%

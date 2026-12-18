@@ -5,6 +5,7 @@ export const queryKeys = {
   settings: ['settings'] as const,
   routerHealth: ['routerHealth'] as const,
   dashboard: (month: string) => ['dashboard', month] as const,
+  monthlyPlan: (month: string) => ['monthlyPlan', month] as const,
   transactions: (params: Record<string, string>) => ['transactions', params] as const,
   categories: ['categories'] as const,
   accounts: ['accounts'] as const,

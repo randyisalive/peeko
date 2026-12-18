@@ -8,12 +8,44 @@ export interface SanitizedFinancialSummary {
   note: string;
   cashFlow: {
     actualIncome: number;
+    expectedMonthlyIncome: number;
+    pendingIncome: number;
+    surplusIncome: number;
     projectedMonthlyIncome: number;
+    incomeRecognitionMode: string;
     totalExpenses: number;
     loanPaymentsMade: number;
     savingsTransfersMade: number;
     netCashFlow: number;
+    projectedNetCashFlow: number;
     savingsRatePct: number;
+    projectedSavingsRatePct: number;
+  };
+  incomePlan: {
+    mode: string;
+    expected: number;
+    received: number;
+    pending: number;
+    surplus: number;
+    recognized: number;
+    nextPaydayDate: string | null;
+    daysUntilNextPayday: number | null;
+    overdueCount: number;
+  };
+  monthlyPlan: {
+    maxSpendingMonthly: number;
+    maxSpendingWeekly: number;
+    maxSpendingDaily: number;
+    totalCommitments: number;
+    fixedBillsTotal: number;
+    loansTotal: number;
+    goalsTotal: number;
+    bufferMinor: number;
+    extraSavingsMinor: number;
+    extraDebtMinor: number;
+    cashGapAmount: number;
+    avgDiscretionary3Months: number;
+    unallocatedOrDeficit: number;
   };
   monthOverMonthVariance: {
     previousPeriod: string;
@@ -160,12 +192,44 @@ export async function buildFinancialSummaryForMonth(userId: string, month?: stri
     note: `All monetary values are expressed in ${curr.code} major units.`,
     cashFlow: {
       actualIncome: currInc,
+      expectedMonthlyIncome: fromMinor(data.cashFlow.expectedMonthlyIncome),
+      pendingIncome: fromMinor(data.cashFlow.pendingIncome),
+      surplusIncome: fromMinor(data.cashFlow.surplusIncome),
       projectedMonthlyIncome: fromMinor(data.cashFlow.effectiveMonthlyIncome),
+      incomeRecognitionMode: data.cashFlow.incomeRecognitionMode,
       totalExpenses: currExp,
       loanPaymentsMade: fromMinor(data.cashFlow.monthlyLoanPaymentsActual),
       savingsTransfersMade: fromMinor(data.cashFlow.monthlySavingsTransfers),
       netCashFlow: fromMinor(data.cashFlow.netSavings),
+      projectedNetCashFlow: fromMinor(data.cashFlow.projectedNetSavings),
       savingsRatePct: data.cashFlow.savingsRate,
+      projectedSavingsRatePct: data.cashFlow.projectedSavingsRate,
+    },
+    incomePlan: {
+      mode: data.incomePlan.mode,
+      expected: fromMinor(data.incomePlan.expected),
+      received: fromMinor(data.incomePlan.received),
+      pending: fromMinor(data.incomePlan.pending),
+      surplus: fromMinor(data.incomePlan.surplus),
+      recognized: fromMinor(data.incomePlan.recognized),
+      nextPaydayDate: data.incomePlan.nextPayday?.date ?? null,
+      daysUntilNextPayday: data.incomePlan.nextPayday?.daysUntil ?? null,
+      overdueCount: data.incomePlan.overdueSources.length,
+    },
+    monthlyPlan: {
+      maxSpendingMonthly: fromMinor(data.monthlyPlan.maxSpendingMonthly),
+      maxSpendingWeekly: fromMinor(data.monthlyPlan.maxSpendingWeekly),
+      maxSpendingDaily: fromMinor(data.monthlyPlan.maxSpendingDaily),
+      totalCommitments: fromMinor(data.monthlyPlan.commitments.totalCommitments),
+      fixedBillsTotal: fromMinor(data.monthlyPlan.commitments.fixedBillsTotal),
+      loansTotal: fromMinor(data.monthlyPlan.commitments.loansTotal),
+      goalsTotal: fromMinor(data.monthlyPlan.commitments.goalsTotal),
+      bufferMinor: fromMinor(data.monthlyPlan.commitments.bufferMinor),
+      extraSavingsMinor: fromMinor(data.monthlyPlan.commitments.extraSavingsMinor),
+      extraDebtMinor: fromMinor(data.monthlyPlan.commitments.extraDebtMinor),
+      cashGapAmount: fromMinor(data.monthlyPlan.cashGap.cashGapAmount),
+      avgDiscretionary3Months: fromMinor(data.monthlyPlan.realityCheck.avgDiscretionary3Months),
+      unallocatedOrDeficit: fromMinor(data.monthlyPlan.allocation.unallocatedOrDeficit),
     },
     monthOverMonthVariance: {
       previousPeriod: prevMonth,

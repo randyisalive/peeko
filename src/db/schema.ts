@@ -70,6 +70,8 @@ export const settings = pgTable(
     activeProfileId: integer('active_profile_id').notNull().default(1),
     lastSeenVersion: text('last_seen_version').notNull().default(''),
     dailySpendingEnabled: boolean('daily_spending_enabled').notNull().default(true),
+    incomeRecognitionMode: text('income_recognition_mode').notNull().default('planned'),
+    incomeSurplusBehavior: text('income_surplus_behavior').notNull().default('savings'),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [uniqueIndex('settings_user_id_idx').on(table.userId)]
@@ -233,6 +235,8 @@ export const recurringTransactions = pgTable(
     accountId: integer('account_id').references(() => accounts.id, { onDelete: 'set null' }),
     autoPost: boolean('auto_post').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
+    profileId: integer('profile_id').notNull().default(1),
+    isPrimaryIncome: boolean('is_primary_income').notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('recurring_transactions_user_id_idx').on(table.userId)]
@@ -505,6 +509,36 @@ export const categoryBudgetOverrides = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.profileId, table.categoryId, table.month] }),
+  ]
+);
+
+export const monthlyPlans = pgTable(
+  'monthly_plans',
+  {
+    id: serial('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    profileId: integer('profile_id').notNull().default(1),
+    month: text('month').notNull(),
+    expectedIncomeOverride: bigint('expected_income_override', { mode: 'number' }),
+    bufferMinor: bigint('buffer_minor', { mode: 'number' }).notNull().default(0),
+    extraSavingsMinor: bigint('extra_savings_minor', { mode: 'number' }).notNull().default(0),
+    extraDebtMinor: bigint('extra_debt_minor', { mode: 'number' }).notNull().default(0),
+    plannedLoanInstallmentMinor: bigint('planned_loan_installment_minor', { mode: 'number' })
+      .notNull()
+      .default(0),
+    plannedLoanName: text('planned_loan_name').notNull().default(''),
+    notes: text('notes').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('monthly_plans_user_profile_month_idx').on(
+      table.userId,
+      table.profileId,
+      table.month
+    ),
   ]
 );
 

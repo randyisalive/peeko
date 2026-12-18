@@ -88,6 +88,12 @@ export default function SettingsPage() {
   const [wantsPct, setWantsPct] = useState(30);
   const [savingsPct, setSavingsPct] = useState(20);
   const [dailySpendingEnabled, setDailySpendingEnabled] = useState(true);
+  const [incomeRecognitionMode, setIncomeRecognitionMode] = useState<'planned' | 'received_only'>(
+    'planned'
+  );
+  const [incomeSurplusBehavior, setIncomeSurplusBehavior] = useState<'savings' | 'safe_to_spend'>(
+    'savings'
+  );
 
   const [baseUrl, setBaseUrl] = useState('http://localhost:20128/v1');
   const [apiKey, setApiKey] = useState('');
@@ -197,6 +203,8 @@ export default function SettingsPage() {
     setWantsPct(settings.wantsTargetPct);
     setSavingsPct(settings.savingsTargetPct);
     setDailySpendingEnabled(settings.dailySpendingEnabled);
+    setIncomeRecognitionMode(settings.incomeRecognitionMode || 'planned');
+    setIncomeSurplusBehavior(settings.incomeSurplusBehavior || 'savings');
     setBaseUrl(settings.nineRouterBaseUrl);
     setApiKey(settings.hasApiKey ? settings.maskedApiKey : '');
     setModel(settings.nineRouterModel);
@@ -272,6 +280,8 @@ export default function SettingsPage() {
           nineRouterReasoningModel: reasoningModel,
           nineRouterVisionModel: visionModel,
           dailySpendingEnabled,
+          incomeRecognitionMode,
+          incomeSurplusBehavior,
         }),
       });
       if (res.ok) {
@@ -624,7 +634,7 @@ export default function SettingsPage() {
             </FormField>
           </div>
 
-          <div className="mt-5 border-t border-ny-line pt-4">
+          <div className="mt-5 border-t border-ny-line pt-4 space-y-4">
             <RadixSwitch
               checked={dailySpendingEnabled}
               onCheckedChange={setDailySpendingEnabled}
@@ -632,6 +642,40 @@ export default function SettingsPage() {
               description="Show day-by-day spending summaries and transaction review on the Spending page."
               accent="indigo"
             />
+
+            <div className="grid gap-4 border-t border-ny-line pt-4 sm:grid-cols-2">
+              <FormField
+                label="Monthly Income Recognition"
+                hint="Planned counts scheduled salary from day 1 so Safe-to-Spend stays accurate before payday."
+              >
+                <RadixSegmentedControl
+                  layoutId="settings-income-mode-seg"
+                  fullWidth
+                  value={incomeRecognitionMode}
+                  onValueChange={(v) => setIncomeRecognitionMode(v as 'planned' | 'received_only')}
+                  options={[
+                    { value: 'planned', label: 'Planned (Day 1)' },
+                    { value: 'received_only', label: 'Received Only' },
+                  ]}
+                />
+              </FormField>
+
+              <FormField
+                label="When Income Exceeds Plan (Bonus / Extra)"
+                hint="Choose whether extra or unplanned income goes to savings or expands Safe-to-Spend."
+              >
+                <RadixSegmentedControl
+                  layoutId="settings-surplus-seg"
+                  fullWidth
+                  value={incomeSurplusBehavior}
+                  onValueChange={(v) => setIncomeSurplusBehavior(v as 'savings' | 'safe_to_spend')}
+                  options={[
+                    { value: 'savings', label: 'Allocate to Savings' },
+                    { value: 'safe_to_spend', label: 'Add to Safe to Spend' },
+                  ]}
+                />
+              </FormField>
+            </div>
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-3 sm:items-end">
